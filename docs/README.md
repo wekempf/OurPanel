@@ -1,0 +1,42 @@
+# Documentation
+
+## Current documents
+
+- [Release tracker](christmas-release.md): active deliverables, dependencies, approval gates, acceptance checks and completion evidence.
+- [Product plan](plan.md): current requirements, architecture and planned behavior.
+- [Hardware and hosting guide](hardware.md): community-contributed display configurations, hosting recipes, compatibility status and PR report template.
+- [Development guidelines](../AGENTS.md): conventions for contributors and coding agents.
+
+Detailed architecture, setup, operations and testing documentation belongs under `docs/` as it is implemented. Keep the root README a short introduction and navigation aid. Document the implementation plan and current behavior, not conversation history or rejected alternatives. Track unresolved implementation details explicitly without presenting them as selected designs.
+
+## Repository layout
+
+The project will use one conventional Cargo package. Only documentation and agent resources exist today; add the other paths when their deliverables require them rather than creating empty scaffolding.
+
+```text
+README.md                  Brief introduction, status and documentation links
+AGENTS.md                  Development and agent instructions
+Cargo.toml                 Package and dependencies (not created yet)
+Cargo.lock                 Reproducible application dependencies (not created yet)
+src/
+  main.rs                  Executable entry point / composition
+  lib.rs                   Application modules exposed for testing where useful
+  domain/                  Pure domain types and functions
+  application/             Use cases and effect orchestration
+  adapters/                HTTP, storage and external-service implementations
+  telemetry/               Typed observability API and implementation
+# Additional implementation directories, when needed:
+templates/                 Askama templates
+web/                       Handwritten TypeScript and client styles/assets
+static/                    Served assets; generated/vendor policy to be agreed
+tests/                     Rust integration tests and synthetic fixtures
+e2e/                       Browser integration tests
+docs/                      Detailed documentation and planning
+deploy/                    Deployment examples
+.github/workflows/         GitHub Actions
+.pi/                       Project skills and prompt commands
+```
+
+Directory names and frontend tooling can be refined before those deliverables. Unit tests normally live alongside the Rust modules they test; network/filesystem/browser integration tests remain separate. Adapter-specific migrations should live with the chosen adapter or in a clearly scoped migrations directory once the storage library is selected.
+
+This layout does not choose a TypeScript compiler/bundler, database crate, migration framework or deployment automation policy. Those remain tracked decisions. Do not commit private configuration, runtime data, credentials or secret-manager data into these directories.

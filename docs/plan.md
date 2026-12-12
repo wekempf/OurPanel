@@ -1,0 +1,208 @@
+# OurPanel implementation plan
+
+OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen browser. Use **OurPanel** in prose and `ourpanel` for package, executable, repository and image identifiers.
+
+**Status:** pre-implementation. The exploratory skill and its command wrapper exist; application code and deployment tooling have not been implemented. Track progress in [christmas-release.md](christmas-release.md).
+
+## Product scope
+
+### Christmas release
+
+Deliver two usable pages on the installed in-home dashboard:
+
+- **Today:** a read-only view of one family iCloud calendar, with today's events and a short upcoming agenda.
+- **Whiteboard:** one shared persistent drawing surface, restored after navigation and service restart.
+
+Include first-run setup, protected calendar connection settings, passkey-capable administration, kiosk operation and recovery from ordinary service/network failures. The release targets home-network access on the installed dashboard. Existing calendar applications continue to serve phones.
+
+### Subsequent releases
+
+Extend the same application with adaptive landscape/portrait layouts, responsive mobile access, additional calendar sources and editing, tasks/chores, lists, richer shopping lists, meal planning, weather, photos and idle display. Layout will respond to available viewport size and input capability rather than assume a permanent orientation. Detailed behavior will be specified before those features are implemented.
+
+These first-party features run in process. Optional specialized integrations, including a Protect camera view, can use out-of-process HTML-island extensions. The core owns layout, navigation, access policy and routing; an extension owns its domain behavior, persistence and external access. The extension protocol is a later deliverable.
+
+Mobile access will distinguish personal browsers from enrolled in-home dashboards using explicit authenticated identities and capabilities. Screen size, source IP and hostname alone do not establish trust.
+
+## Hardware and hosting requirements
+
+The display client needs a maintained browser with canvas/Pointer Events support, suitable input, reliable power and network access to the application server. A touchscreen is the primary wall-display interaction. Minimum resource and resolution requirements will be established through testing, not assumed from one device.
+
+The host needs a compatible executable or OCI image, writable persistent storage, access to the secret manager and outbound connectivity for configured integrations. Hosting is independent of any particular hypervisor, NAS or container runtime. Keep supporting-service resources separate from application requirements.
+
+See the community-maintained [hardware and hosting guide](hardware.md) for device configurations, hosting options and PR contribution instructions. Reports distinguish planned setups from tested compatibility.
+
+Both portrait and landscape are product targets. The Christmas release optimizes for portrait; later layout work will adapt to orientation, viewport and input capability without requiring a hardware change.
+
+## Architecture
+
+### Package and module boundaries
+
+Use one Rust package with:
+
+- **Domain:** validated values, algebraic state models and pure functions.
+- **Application:** use-case orchestration, effect sequencing and explicit decisions.
+- **Adapters:** HTTP, storage, calendar integration, secret management and other external mechanisms.
+- **Telemetry:** strongly typed observability operations and their implementation.
+
+Use Tokio, Axum and server-rendered Askama templates. Use HTMX where it simplifies interaction and small TypeScript modules compiled to browser JavaScript where direct client interaction is necessary. Serve assets locally.
+
+Follow ports and adapters without adding abstractions that have no immediate purpose. Keep adapter/library-specific types out of domain APIs.
+
+### Functional design and dependency rejection
+
+Domain functions receive already-fetched values and return results or decisions. They do not receive service clients, configuration readers, flag providers or telemetry objects. Application orchestration performs effects through adapters.
+
+Closures and higher-order functions may compose behavior or partially apply immutable inputs. A closure that performs a hidden provider lookup is still a dependency; it is not a substitute for passing resolved data.
+
+Use structs for combinations and enums for alternatives. Put required data inside the variant that needs it. Validate constrained values at boundaries and preserve their invariants during deserialization. Model valid state transitions explicitly.
+
+### Errors
+
+Return typed `Result` errors carrying variants and structured data. Compose different errors through operation-specific sum enums and explicit conversions. Format text at presentation or telemetry boundaries; callers must not parse error messages to make decisions.
+
+Recoverable input and I/O failures produce results, not routine panics. Diagnostics must not expose credentials, private calendar content or raw sensitive upstream responses.
+
+## Calendar
+
+- Connect privately to iCloud using an Apple Account and app-specific password held by the secret manager.
+- Discover available calendars and select one family calendar.
+- Read events on the server; keep provider credentials out of the browser after submission.
+- Fetch outside page-request latency and cache the last successful result.
+- Show clear unconfigured, fresh, stale and failure states. An upstream outage must not erase cached events or prevent the rest of the app from working.
+- Handle all-day events, timezones, recurring events, exceptions, moved occurrences and cancellations. Bound queries and recurrence expansion to the display horizon.
+- Update the Today projection at date rollover even if upstream data has not changed.
+- Replacing credentials must not destroy a working connection before the replacement has been validated. Disconnecting or changing the selected calendar must have explicit cache semantics.
+
+Connection settings provide credential entry/replacement, connection testing, calendar selection, sync status, retry and disconnect. Never redisplay a stored app-specific password. Local disconnection and password revocation at Apple are distinct operations.
+
+Calendar parsing libraries, refresh cadence, display horizon and detailed retry policy remain implementation gates in the release tracker.
+
+## Whiteboard
+
+Maintain one shared board, without per-person ownership or a gallery.
+
+- Draw locally using a small canvas/Pointer Events component.
+- Provide a small set of colors, brush widths, eraser and confirm-clear behavior.
+- Save the board on the server and restore it on entry.
+- Expose saving/saved/failure feedback and preserve unsaved work after a failed request.
+- Preserve logical coordinates and aspect ratio across presentation-size changes.
+- Bound image dimensions, payload size and retained client state.
+- Prevent an older in-flight save from overwriting newer content.
+- Remove event handlers and inactive drawing work on navigation.
+
+Canvas format/dimensions, exact tools and save timing are open implementation details. Navigation must not depend on an unreliable browser-unload request to preserve work. Clear must persist an empty board rather than resurrect an older image on refresh.
+
+## Persistence and configuration
+
+SQLite is the default structured store. Storage adapters own their schemas and migrations and must preserve the application's atomicity and concurrency contracts. Domain APIs describe operations, not SQL.
+
+Application settings have one async-safe, UI-writable source of truth. Resolve stored configuration into validated immutable snapshots for an operation; avoid holding locks or transactions across network calls.
+
+Release toggles have a separate configuration/provider boundary and need not be stored with application settings. Each value has one authoritative owner, not competing file and UI definitions.
+
+First-run setup initializes settings through a browser while the server remains headless. Minimal startup defaults or inputs establish the data location, listener and bootstrap connectivity. Exact bootstrap details remain to be specified.
+
+Choose the SQLite library, migration tooling and whiteboard storage layout before their deliverables. Backups must cover persistent state and the required secret-manager configuration. Schema changes must preserve the documented deployment rollback window.
+
+## Secrets, authentication and setup
+
+### Secret management
+
+Use OpenBao as the initial secret-manager integration, behind a narrow secret-store adapter. Other managers can implement the same application contracts.
+
+Run OpenBao separately from the application. Support both connecting to an existing shared manager and provisioning a dedicated instance through clear setup documentation/tooling.
+
+- Store opaque secret references and connection metadata in application configuration.
+- Give the app a scoped service identity, not a retained root token.
+- Define replace/delete/unavailable behavior and handle partial cross-store updates honestly.
+- Document initialization, seal/unseal, persistent storage, restart behavior, identity rotation and backup responsibilities.
+- Keep integration credentials out of logs, traces, images, browser storage and example configuration.
+
+Authentication method, policies, seal strategy and setup tooling remain design gates. Secret-manager availability must not be mistaken for application initialization state.
+
+### Passkeys and installed dashboards
+
+Use an established WebAuthn implementation for passkeys. Support multiple labeled passkeys with individual revocation and explicit behavior when removing the last credential.
+
+Each installation configures its own relying-party ID and allowed HTTPS origins. Establish these before enrollment; do not hardcode a deployment domain or derive authorization from arbitrary request headers. LAN and external hostname differences require an explicit origin and kiosk-session design.
+
+Use an explicit limited dashboard session/device identity and separate authorization for credential administration. Enforce policy on server routes and actions, not just visible controls. Final session, enrollment and any password-fallback design remain open.
+
+### Initial setup and reset
+
+Provide a low-friction bootstrap-only web UI. Recommend completing initial setup before publishing external access; an exposed first-claim endpoint can be claimed by another visitor.
+
+- Claim initial administration atomically.
+- Persist completion and close initial setup afterward.
+- Do not reopen setup on database or secret-manager failure.
+- Require an explicit host-authorized reset to enable re-enrollment.
+- Reset replaces access and invalidates the specified old credentials/sessions; it does not reveal or recover old secrets.
+
+The exact reset/enrollment authorization mechanism remains to be designed.
+
+### External access
+
+Subsequent mobile access uses Cloudflare Tunnel with application-owned authentication and authorization. Keep private data protected on both tunnel and direct-origin paths. Trust forwarded headers only through a controlled proxy boundary. Telemetry and secret-manager administrative interfaces remain private.
+
+## Release toggles and trunk-based development
+
+Use short-lived PR branches and keep trunk buildable and deployable. Gate unfinished behavior with runtime release toggles at routes, actions and relevant background work.
+
+- Centralize identifiers, defaults and resolution.
+- Pass feature-specific decision types to functions that need them.
+- Use nested types for parent/subfeature decisions and model real dependencies between features explicitly.
+- Keep decisions consistent within an operation.
+- Test enabled and disabled behavior by passing values directly.
+- Track purpose, default and removal criteria; remove retired toggles and dead paths.
+- Treat release state, authorization, configuration and health as separate concepts.
+
+Flag storage/provider, reload behavior and outage policy remain open. No external flag service is required for unit tests. Release toggles do not reverse schema changes.
+
+## Resilience
+
+Provide reusable outbound retries and circuit breakers at application/adapter boundaries using suitable maintained components.
+
+Policies cover per-attempt and total time limits, bounded backoff/jitter, cancellation, transient/terminal classification, breaker scope and limited half-open probes. Define whether breakers count attempts or logical operations and prevent nested retry amplification.
+
+Retry only safe/idempotent operations. A timeout may follow a successful write, so save/replacement operations require explicit concurrency or idempotency guarantees.
+
+Keep background tasks tracked and shut them down deliberately. Bound CPU-heavy/blocking adapter work separately from async I/O. Pure policy tests use supplied inputs and deterministic time; no real sleeps or services.
+
+## Observability
+
+Use OpenTelemetry logs, traces and metrics through a central typed module. Feature code calls semantic operations rather than scattering message strings, attribute keys or SDK calls.
+
+Operation wrappers record outcome, duration and context consistently. Async instrumentation must propagate span context correctly; guard destruction must not imply success. Keep observability outside the pure domain.
+
+Use bounded export work and bounded shutdown flush. Sink failure must not block normal operation indefinitely. Avoid secret/private payloads and high-cardinality metric labels.
+
+- **Development:** application, OTEL Collector and standalone Aspire Dashboard, orchestrated with mise and Podman Compose.
+- **Reference production:** local Collector, Grafana, Loki, Tempo and Prometheus, with persistent storage and bounded retention.
+
+Exact versions, exporter bridges, Compose provider, storage limits and retention remain implementation details. Standard OTLP interfaces allow alternative backends. Unit tests need neither collectors nor containers.
+
+## Delivery and operations
+
+GitHub hosts the repository; GitHub Actions builds and verifies changes. Keep untrusted PR jobs separate from deployment authority and homelab access.
+
+Provide an executable and OCI build, with a reference Podman/Quadlet deployment and community hosting recipes in [hardware.md](hardware.md). These examples do not restrict supported hosting to one platform. Persistent data and secrets remain outside replaceable images. Updates need health verification, revision tracking and rollback documentation.
+
+Registry selection and deployment automation are open decisions. Routine app updates do not require access to the hosting platform's management interface.
+
+Development tasks start/stop the local stack, report readiness and show logs. Normal teardown preserves data; destructive reset is explicit. Keep development bindings local by default and use synthetic data.
+
+## Testing and acceptance
+
+- Unit tests are extremely fast and isolated from external services. Test pure behavior with values, not mock-service orchestration.
+- Aim for comprehensive meaningful coverage without a percentage gate.
+- Adapter integration tests use local fake servers and temporary stores; live iCloud checks are opt-in.
+- Browser integration tests use Playwright and synthetic data.
+- `/explore` runs adaptive, time-boxed browser exploration and reports reproducible observations; it is separate from scripted tests.
+- Physical acceptance verifies Pi performance, portrait touch, drawing, startup and outage behavior.
+- Validate backups/restoration and credential reset before release.
+
+## Documentation and implementation decisions
+
+Keep the root README a concise entry point. Detailed specifications, setup, testing and operations belong in `docs/`. Document current behavior and the plan, not conversation history or rejected alternatives.
+
+Unresolved choices are tracked explicitly in [christmas-release.md](christmas-release.md). They must be resolved before the affected implementation, not silently promoted into requirements. The project license must be selected before public distribution.

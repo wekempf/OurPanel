@@ -1,0 +1,87 @@
+# OurPanel development guidelines
+
+## Planning and scope
+- Read `docs/plan.md` before implementation. It defines the current product and architecture.
+- Use `docs/christmas-release.md` as the implementation tracker. Check dependencies and decision gates before starting. Update status, acceptance checkboxes and verification/PR evidence as work proceeds; mark complete only after acceptance checks pass.
+- Obtain approval before choosing or changing architecture. Open implementation questions are not permission to select an approach silently.
+- Use trunk-based development with short-lived PR branches. Keep trunk buildable and deployable; gate unfinished behavior with runtime release toggles.
+- Keep deliverables independently reviewable, runnable and tested. Split work when scope grows rather than adding unrelated changes to a PR.
+- Do not create commits, branches, tags, pushes or PRs without the applicable authorization.
+- Initial release: in-home Today/read-only iCloud calendar and one shared persistent whiteboard, including setup, protected connection settings and operational readiness. Optimize the Christmas release for portrait; the product must subsequently support adaptive landscape/portrait layouts rather than enforce one orientation.
+
+## Branding and documentation
+- Project name: **OurPanel**; use `ourpanel` for technical identifiers.
+- Leave the working directory unchanged unless a rename is explicitly requested.
+- Keep `README.md` lightweight: purpose, honest status, concise getting-started guidance, contribution/documentation links and license status.
+- Put detailed architecture, planning, setup, operations and testing documentation under `docs/`. Keep `AGENTS.md` at the root and `.pi/` resources in their standard locations.
+- Write documentation as a project specification: describe current decisions, planned deliverables and explicit unresolved implementation questions. Do not narrate conversations, describe requester preferences as conversation summaries, or retain rejected alternatives, naming searches, shopping history or superseded proposals.
+- Do not archive removed conversation history elsewhere in the repository. Update affected sections in place so there is one current plan.
+- Keep device-specific configurations and hosting recipes in the community-maintained `docs/hardware.md` (or linked reports under `docs/hardware/`), not the product plan. Invite focused PR contributions and distinguish planned, partially tested, verified and known-issue reports. Never describe an untested device/platform as supported merely because it is listed.
+- The product plan contains basic hardware/hosting requirements and links to the guide. Support deployment portability across suitable hosts, including NAS/container environments; reference tooling is not a mandatory infrastructure model.
+- Use generic deployment examples. Keep personal domains, private configuration and secrets outside the repository.
+- Update links when files move. Do not claim implemented capabilities or assign a project license without approval.
+
+## Layout and stack
+- Use one conventional Rust package: Cargo manifest/lockfile at the root, code under `src/`, Rust integration tests under `tests/`, and browser/deployment resources as needed. See `docs/README.md`.
+- Do not create empty speculative scaffolding.
+- Stack: Tokio, Axum, Askama, SQLite by default, HTMX and small handwritten TypeScript modules compiled to browser JavaScript.
+- Keep runtime assets local and lean. Development tooling does not imply a production Node runtime.
+- First-party features run in process; optional out-of-process integrations follow later.
+
+## Domain and application design
+- Separate domain, application and adapter modules. Keep HTTP/SQL/provider-specific types out of domain APIs.
+- Follow dependency rejection: domain functions receive already-fetched values and return results/decisions. Application orchestration performs effects through adapters. Do not inject service clients, telemetry objects or configuration readers into domain objects.
+- Closures may compose functions or capture immutable values; hiding an effectful lookup inside a closure does not remove the dependency.
+- Keep illegal states unrepresentable: structs represent combinations, enums represent alternatives, and variants carry the data required by their state. Use constrained newtypes and validated constructors where they establish meaningful invariants.
+- Preserve invariants through parsing/deserialization. Model state transitions explicitly rather than using contradictory flags or unrelated optional fields.
+- Reference: Scott Wlaschin's [designing with types](https://fsharpforfunandprofit.com/posts/designing-with-types-making-illegal-states-unrepresentable/). Prefer straightforward enums/functions to unnecessary type machinery.
+- Use typed `Result` errors with structured data. Compose errors through operation-specific sum enums/conversions. Format text at presentation/telemetry boundaries; never branch on error messages.
+- Avoid speculative abstractions beyond useful ports/adapters. Introduce reusable patterns when concrete operations justify them.
+
+## Release toggles
+- Runtime release decisions are distinct from application settings, authentication and health. Toggle storage/provider and reload policy require a decision before implementation.
+- Centralize keys/defaults; resolve decisions at application boundaries and pass feature-specific values to functions that need them. Pure behavior tests pass those values directly without a provider.
+- Prefer distinct decision types to interchangeable booleans. Model parent/subfeature behavior and genuinely invalid combinations explicitly.
+- Preserve one coherent decision snapshot per operation. Do not accidentally freeze reloadable settings in startup closures.
+- Gate routes/actions and relevant background work as well as navigation. A release toggle is never authorization.
+- Test enabled/disabled behavior and meaningful interactions without an exhaustive combinatorial matrix.
+- Track purpose, default and removal condition; remove completed release toggles and dead paths. Keep data migrations compatible independently of flag state.
+
+## Persistence and configuration
+- SQLite is the default behind use-case ports. Each backend owns its schema/migrations and preserves required atomicity/concurrency guarantees.
+- Application settings have one async-safe, UI-writable source of truth; release policy may have its own authoritative provider.
+- First-run initialization uses a bootstrap-only browser UI; the server remains headless. Define minimal startup defaults and bootstrap connectivity explicitly.
+- Claim initialization atomically and persist completion. Recommend setup before external exposure, document first-claim risk, and never reopen setup because a dependency is unavailable.
+- Avoid holding locks/transactions across network awaits. Bound blocking/CPU-heavy adapter work and keep saved-state ordering explicit.
+- Version migrations, document rollback compatibility, and test backup/restore of persistent state and required secret-manager configuration.
+
+## Resilience and observability
+- Provide reusable retries and circuit breakers at external-operation boundaries. Evaluate maintained components before building abstractions.
+- Bound attempts, total time and concurrency; propagate cancellation; classify transient versus terminal failures explicitly. Retrying writes requires idempotency or another documented safety guarantee.
+- Define breaker scope, half-open behavior and policy ordering; avoid multiplied retries across layers.
+- Track background tasks and implement bounded shutdown. Domain code remains synchronous and pure where possible.
+- Use OpenTelemetry logs/traces/metrics through a central strongly typed module. Keep event names, attributes, units and outcome policy centralized.
+- Instrument operation boundaries, not every pure helper. Async scopes must propagate context correctly; do not hold entered tracing guards across `.await` or treat guard drop as successful completion.
+- Keep queues/retries/flush bounded. Sink failures must not block ordinary application behavior indefinitely.
+- Exclude secrets/private payloads and uncontrolled high-cardinality labels. Use isolated no-op/in-memory telemetry in unit tests.
+
+## Testing
+- Prioritize extremely fast isolated unit tests and meaningful confidence. Aim for 100% meaningful coverage without extraordinary measures; there is no hard percentage gate. Lower coverage can be appropriate for integration-heavy code. Do not add artificial tests to inflate metrics.
+- Unit tests MUST be isolated from all external services: no real iCloud, network services, production credentials or developer infrastructure. Supply deterministic inputs/time where needed.
+- Keep integration tests separate. Use temporary resources and local fake servers for adapter tests, and Playwright with synthetic data for browser tests.
+- Default test runs require no production credentials. Live-provider verification is explicit and opt-in.
+- Assert observable behavior and failure states; wait for signals rather than arbitrary sleeps.
+- AI exploration is adaptive, time-boxed play, not a fixed checklist. `.pi/skills/explore/SKILL.md` and `.pi/prompts/explore.md` provide `/explore <focus and duration>`; CLI/runtime validation is tracked separately.
+- Report actual exploration duration and reproducible findings. Do not fix code or write regression tests during exploration unless asked.
+
+## Deployment and security
+- Reference tooling: Podman OCI containers with Quadlet/systemd; hosting recipes belong in `docs/hardware.md`. Keep application behavior independent of the hypervisor/NAS/runtime. Provide mise + Podman Compose development tasks with an explicit external Compose provider, readiness, logs and safe teardown.
+- Preserve ordinary executable deployment and configurable standard OTLP destinations. Containers/backends are not prerequisites for unit tests.
+- Development observability uses Aspire Dashboard; production telemetry is self-hosted. Confirm versions, resource budgets, persistence and retention before deployment.
+- GitHub Actions builds/verifies changes. Keep untrusted PR execution separate from privileged/homelab deployment; publication and deployment policy require approval.
+- Use OpenBao through a narrow secret-store adapter, in a separate container. Document both existing-manager and fresh-instance onboarding, scoped identity, initialization/unseal, backup and restart behavior. Do not retain root tokens or implement custom crypto/vault storage.
+- Support multiple labeled, individually revocable passkeys. Choose WebAuthn library, per-installation RP ID/origins and kiosk/session policy before implementation. Never hardcode a personal domain or infer authorization from a tunnel's local IP.
+- Passkey public records, password verifiers if supported, and retrievable integration secrets are distinct storage concerns.
+- Provide authorized reset/re-enrollment instead of revealing old credentials. Define credential/session invalidation and last-passkey behavior; no permanent public reset bypass.
+- Protect private reads and state-changing operations on the server, including direct-origin access. Enforce appropriate session, CSRF, input-size and origin protections.
+- Never commit credentials, private calendar data, drawing payloads or real-secret artifacts. Keep example data synthetic and diagnostics redacted.
