@@ -1,0 +1,87 @@
+use std::{env, error::Error, fmt, io, net::AddrParseError, process::ExitCode, time::Duration};
+
+use ourpanel::{
+    adapters::{http, server},
+    application::configuration,
+};
+use tokio::net::TcpListener;
+
+#[derive(Debug)]
+enum StartupError {
+    NonUnicodeAddress,
+    InvalidAddress(AddrParseError),
+    Bind(io::Error),
+    ListenerAddress(io::Error),
+    SignalRegistration(io::Error),
+    Serve(server::ServeError),
+}
+
+impl fmt::Display for StartupError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NonUnicodeAddress | Self::InvalidAddress(_) => f.write_str(
+                "OURPANEL_LISTEN must be an IP address and port (for example 127.0.0.1:3000)",
+            ),
+            Self::Bind(error) => {
+                write!(f, "could not bind the HTTP listener ({})", error.kind())
+            }
+            Self::ListenerAddress(error) => {
+                write!(
+                    f,
+                    "could not determine the listener address ({})",
+                    error.kind()
+                )
+            }
+            Self::SignalRegistration(error) => {
+                write!(f, "could not register shutdown signals ({})", error.kind())
+            }
+            Self::Serve(error) => error.fmt(f),
+        }
+    }
+}
+
+impl Error for StartupError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::NonUnicodeAddress => None,
+            Self::InvalidAddress(error) => Some(error),
+            Self::Bind(error) | Self::ListenerAddress(error) | Self::SignalRegistration(error) => {
+                Some(error)
+            }
+            Self::Serve(error) => Some(error),
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("OurPanel: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run() -> Result<(), StartupError> {
+    let configured = match env::var("OURPANEL_LISTEN") {
+        Ok(value) => Some(value),
+        Err(env::VarError::NotPresent) => None,
+        Err(env::VarError::NotUnicode(_)) => return Err(StartupError::NonUnicodeAddress),
+    };
+    let address = configuration::listen_address(configured.as_deref())
+        .map_err(StartupError::InvalidAddress)?;
+    let listener = TcpListener::bind(address)
+        .await
+        .map_err(StartupError::Bind)?;
+    let address = listener
+        .local_addr()
+        .map_err(StartupError::ListenerAddress)?;
+    let shutdown = server::shutdown_signal().map_err(StartupError::SignalRegistration)?;
+
+    println!("OurPanel listening on http://{address}");
+    server::serve(listener, http::router(), shutdown, Duration::from_secs(10))
+        .await
+        .map_err(StartupError::Serve)
+}

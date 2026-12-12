@@ -1,0 +1,27 @@
+name: Feature request
+description: Propose a focused improvement or discuss an implementation decision.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the product plan and release tracker before proposing work. A request is not approval to change architecture or scope.
+        Do not include private household data or credentials.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and desired outcome
+      description: Who encounters the problem, and what would a successful outcome look like?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed scope
+      description: Describe the smallest useful improvement and what should remain out of scope.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and context (optional)
+      description: Existing workarounds, alternatives, or related issues and tracker deliverables.

@@ -1,0 +1,56 @@
+name: Hardware or hosting report
+description: Share a compatibility result, limitation or proposed test configuration.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Follow the hardware guide in docs/hardware.md. Reports apply only to the versions and workloads actually tested, not blanket platform support.
+        Share only configurations you deliberately make public. Remove credentials, personal domains, private hostnames and household data.
+  - type: dropdown
+    id: status
+    attributes:
+      label: Verification status
+      options:
+        - Planned
+        - Partial
+        - Verified
+        - Known issue
+    validations:
+      required: true
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Scope
+      multiple: true
+      options:
+        - Display client
+        - Application host
+        - Supporting services
+    validations:
+      required: true
+  - type: textarea
+    id: configuration
+    attributes:
+      label: Hardware and software
+      description: Exact model, CPU architecture, RAM, relevant storage, OS/firmware and browser/runtime versions. For displays include resolution, orientation and input connections.
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: Tested commit and date
+      description: For a Planned report, explicitly state that no testing has occurred.
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: Checks completed and limitations
+      description: Workload, actual results, untested behavior and reproducible issues. Distinguish physical testing from browser simulation. For Planned reports, describe intended checks only.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Setup, workarounds and safe evidence (optional)
+      description: Build method, setup steps, measurements and redacted evidence. For hosts, describe persistence and restart behavior when tested. Use generic configuration placeholders.

@@ -1,0 +1,9 @@
+# Allow neutral private-contact requests and reports that do not fit a form.
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/wekempf/OurPanel/security/advisories/new
+    about: Do not disclose vulnerabilities or sensitive data in public issues.
+  - name: Community expectations and contact guidance
+    url: https://github.com/wekempf/OurPanel/blob/main/CODE_OF_CONDUCT.md
+    about: Read conduct expectations and how to request private contact without posting incident details.

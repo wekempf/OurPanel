@@ -2,8 +2,12 @@
 
 ## Current documents
 
+- [Contributing](../CONTRIBUTING.md): contributor setup, mandatory hooks and PR expectations.
+- [Security policy](../SECURITY.md): security status and vulnerability-reporting guidance.
+- [Community expectations](../CODE_OF_CONDUCT.md): conduct, reporting and interim enforcement contact.
 - [Release tracker](christmas-release.md): active deliverables, dependencies, approval gates, acceptance checks and completion evidence.
 - [Product plan](plan.md): current requirements, architecture and planned behavior.
+- [Development](development.md): runnable foundation, startup configuration, tests, coverage and CI.
 - [Hardware and hosting guide](hardware.md): community-contributed display configurations, hosting recipes, compatibility status and PR report template.
 - [Development guidelines](../AGENTS.md): conventions for contributors and coding agents.
 
@@ -17,22 +21,27 @@ Never commit or force-add these files, and do not copy private details into PRs,
 
 ## Repository layout
 
-The project will use one conventional Cargo package. Only documentation and agent resources exist today; add the other paths when their deliverables require them rather than creating empty scaffolding.
+The project uses one conventional Cargo package. The foundation implements executable composition, startup configuration and HTTP/server adapters. Add domain/telemetry modules and other directories when their deliverables require them rather than creating empty scaffolding. The layout below includes both implemented and future paths.
 
 ```text
 README.md                  Brief introduction, status and documentation links
 AGENTS.md                  Development and agent instructions
-Cargo.toml                 Package and dependencies (not created yet)
-Cargo.lock                 Reproducible application dependencies (not created yet)
+CONTRIBUTING.md            Contributor entry point and PR requirements
+SECURITY.md                Security status and vulnerability reporting
+CODE_OF_CONDUCT.md         Community expectations and enforcement
+LICENSE                    MIT project license
+Cargo.toml                 Package and dependencies
+Cargo.lock                 Reproducible application dependencies
+rust-toolchain.toml         Pinned compiler and check/coverage components
 src/
   main.rs                  Executable entry point / composition
   lib.rs                   Application modules exposed for testing where useful
-  domain/                  Pure domain types and functions
+  domain/                  Future pure product-domain types and functions
   application/             Use cases and effect orchestration
   adapters/                HTTP, storage and external-service implementations
-  telemetry/               Typed observability API and implementation
-# Additional implementation directories, when needed:
+  telemetry/               Future typed observability API and implementation
 templates/                 Askama templates
+# Additional implementation directories, when needed:
 web/                       Handwritten TypeScript and client styles/assets
 static/                    Served assets; generated/vendor policy to be agreed
 tests/                     Rust integration tests and synthetic fixtures

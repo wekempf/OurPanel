@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a reproducible problem with implemented behavior.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, use **Security → Report a vulnerability**, not this public form.
+        Use synthetic data. Remove credentials, private hostnames, calendar contents and drawings from all text and attachments.
+  - type: input
+    id: revision
+    attributes:
+      label: Affected commit or version
+      description: Include the commit SHA if building from source.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Relevant OS, architecture, browser, build method and versions. Use placeholders for private configuration.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: Steps and synthetic inputs that reproduce the problem, including how often it occurs.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+      description: What should happen, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics (optional)
+      description: Relevant errors, logs or screenshots only. Inspect attachments for private data before uploading.
