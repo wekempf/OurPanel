@@ -2,6 +2,7 @@
 
 ## Planning and scope
 - Read `docs/plan.md` before implementation. It defines the current product and architecture.
+- When present, also read `local/installation.md` before planning or implementation to understand installation-specific context. `/local/` is Git-ignored private context; its absence is normal for other contributors. Treat it as installation preferences, not shared requirements or approval to change architecture. Never stage it (including force-add), publish it, or copy private details into tracked files, PRs, logs or test artifacts. Keep credentials out of these notes.
 - Use `docs/christmas-release.md` as the implementation tracker. Check dependencies and decision gates before starting. Update status, acceptance checkboxes and verification/PR evidence as work proceeds; mark complete only after acceptance checks pass.
 - Obtain approval before choosing or changing architecture. Open implementation questions are not permission to select an approach silently.
 - Use trunk-based development with short-lived PR branches. Keep trunk buildable and deployable; gate unfinished behavior with runtime release toggles.
@@ -16,9 +17,9 @@
 - Put detailed architecture, planning, setup, operations and testing documentation under `docs/`. Keep `AGENTS.md` at the root and `.pi/` resources in their standard locations.
 - Write documentation as a project specification: describe current decisions, planned deliverables and explicit unresolved implementation questions. Do not narrate conversations, describe requester preferences as conversation summaries, or retain rejected alternatives, naming searches, shopping history or superseded proposals.
 - Do not archive removed conversation history elsewhere in the repository. Update affected sections in place so there is one current plan.
-- Keep device-specific configurations and hosting recipes in the community-maintained `docs/hardware.md` (or linked reports under `docs/hardware/`), not the product plan. Invite focused PR contributions and distinguish planned, partially tested, verified and known-issue reports. Never describe an untested device/platform as supported merely because it is listed.
+- Keep explicitly contributed device configurations and hosting recipes in the community-maintained `docs/hardware.md` (or linked reports under `docs/hardware/`), not the product plan. Personal installation targets belong in ignored local notes until deliberately shared. Invite focused PR contributions and distinguish planned, partially tested, verified and known-issue reports. Never describe an untested device/platform as supported merely because it is listed.
 - The product plan contains basic hardware/hosting requirements and links to the guide. Support deployment portability across suitable hosts, including NAS/container environments; reference tooling is not a mandatory infrastructure model.
-- Use generic deployment examples. Keep personal domains, private configuration and secrets outside the repository.
+- Use generic deployment examples. Keep personal deployment choices in ignored `local/installation.md` or separately maintained private notes, not tracked documentation. Keep personal domains, private configuration and secrets out of Git history. Ignore rules are not a security boundary; inspect staged paths/content before publishing.
 - Update links when files move. Do not claim implemented capabilities or assign a project license without approval.
 
 ## Layout and stack

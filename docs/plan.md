@@ -8,12 +8,12 @@ OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen browse
 
 ### Christmas release
 
-Deliver two usable pages on the installed in-home dashboard:
+Deliver two usable pages for in-home dashboards:
 
 - **Today:** a read-only view of one family iCloud calendar, with today's events and a short upcoming agenda.
 - **Whiteboard:** one shared persistent drawing surface, restored after navigation and service restart.
 
-Include first-run setup, protected calendar connection settings, passkey-capable administration, kiosk operation and recovery from ordinary service/network failures. The release targets home-network access on the installed dashboard. Existing calendar applications continue to serve phones.
+Include first-run setup, protected calendar connection settings, passkey-capable administration, kiosk operation and recovery from ordinary service/network failures. The release targets home-network access. Existing calendar applications continue to serve phones.
 
 ### Subsequent releases
 
@@ -142,7 +142,7 @@ The exact reset/enrollment authorization mechanism remains to be designed.
 
 ### External access
 
-Subsequent mobile access uses Cloudflare Tunnel with application-owned authentication and authorization. Keep private data protected on both tunnel and direct-origin paths. Trust forwarded headers only through a controlled proxy boundary. Telemetry and secret-manager administrative interfaces remain private.
+Subsequent mobile access supports optional remote deployment with application-owned authentication and authorization. No particular tunnel or proxy provider is required. Keep private data protected on both proxied and direct-origin paths, with HTTPS and explicitly configured allowed origins. Trust forwarded headers only through a controlled proxy boundary. Telemetry and secret-manager administrative interfaces remain private. Installation-specific network choices belong in private local notes; optional community deployment recipes belong in the [hardware and hosting guide](hardware.md).
 
 ## Release toggles and trunk-based development
 
@@ -198,11 +198,11 @@ Development tasks start/stop the local stack, report readiness and show logs. No
 - Adapter integration tests use local fake servers and temporary stores; live iCloud checks are opt-in.
 - Browser integration tests use Playwright and synthetic data.
 - `/explore` runs adaptive, time-boxed browser exploration and reports reproducible observations; it is separate from scripted tests.
-- Physical acceptance verifies Pi performance, portrait touch, drawing, startup and outage behavior.
+- Physical acceptance verifies representative dashboard performance, portrait touch, drawing, startup and outage behavior. Record tested hardware/software versions and limitations without making one installation mandatory.
 - Validate backups/restoration and credential reset before release.
 
 ## Documentation and implementation decisions
 
-Keep the root README a concise entry point. Detailed specifications, setup, testing and operations belong in `docs/`. Document current behavior and the plan, not conversation history or rejected alternatives.
+Keep the root README a concise entry point. Detailed specifications, setup, testing and operations belong in `docs/`. Document current behavior and the plan, not conversation history or rejected alternatives. This plan is a maintained project specification, not a personal deployment checklist. Optional, Git-ignored `local/installation.md` supplies private installation context for local work; it is not required to contribute and must not be published.
 
 Unresolved choices are tracked explicitly in [christmas-release.md](christmas-release.md). They must be resolved before the affected implementation, not silently promoted into requirements. The project license must be selected before public distribution.

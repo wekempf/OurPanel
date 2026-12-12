@@ -4,7 +4,7 @@ OurPanel separates the display client from the application server. A touchscreen
 
 This is a community-maintained guide. **Contribute devices, hosting recipes, corrections and compatibility reports through pull requests.** A listing here is not a certification or purchase recommendation.
 
-**Current status:** OurPanel is pre-implementation. There are no completed application compatibility reports yet. The initial setup below is a validation target, not a tested configuration. Container images, platform-specific instructions and measured requirements will be documented as they become available.
+**Current status:** OurPanel is pre-implementation. There are no completed application compatibility reports yet. Container images, platform-specific instructions and measured requirements will be documented as they become available. Personal validation targets belong in private installation notes until an explicitly contributed report is ready.
 
 ## General requirements
 
@@ -43,20 +43,13 @@ Use these labels consistently:
 
 A Verified report is specific to its versions and workload, not a guarantee for every future release or feature. Distinguish browser simulation from actual physical touchscreen testing.
 
-## Initial display validation target
+## Community display reports
 
-| Component | Planned configuration | Status / notes |
-|---|---|---|
-| Browser client | Raspberry Pi 5, 4GB, supported Raspberry Pi OS and Chromium | Planned; record actual OS/browser versions when tested. |
-| Enclosure/power | CanaKit Pi 5 Essentials case/cooling and included power supply | Planned; verify ventilation, power stability and access to the Pi power button. |
-| Touch display | ViewSonic TD2465, nominal 24-inch / 23.8-inch viewable, 1080p | Planned; test USB touch, drawing, sleep/wake and mounting clearance. |
-| Video and touch | Pi micro-HDMI to monitor HDMI; USB-A to monitor USB 3.x Type-B upstream | Planned; monitor and Pi require separate power. Confirm the exact monitor revision/connectors. |
-| Connectivity/layout | Wi-Fi; portrait for first-release acceptance | Planned; test mounted signal quality and matching display/touch rotation. |
-| Optional pen input | Soft-tip passive capacitive stylus | Planned; basic drawing only. Pen modes/driver behavior require device-specific verification. |
+No reports have been contributed yet. Add an explicitly shared configuration using the report template below, with its actual verification status. Do not publish somebody else's private installation notes as a community report.
 
-The low-profile mounting arrangement must leave sufficient connector, cable-bend and ventilation clearance. Test the whole setup on a desk before installing it on a wall.
+Wall-mounted setups must leave sufficient connector, cable-bend and ventilation clearance. Test the whole setup on a desk before installing it on a wall.
 
-## Other display-client categories
+## Display-client categories
 
 Reports are welcome for mini PCs, other single-board computers, tablets, integrated touch displays and repurposed computers. Include exact hardware and software versions rather than assuming compatibility from a category.
 
@@ -78,6 +71,12 @@ These are deployment paths to evaluate and document, **not currently verified su
 | Other OCI environments | Use the release image with persistent state and runtime configuration | Required environment/configuration, readiness, secret-manager access, image updates and rollback. |
 
 The maintained development workflow will use mise and Podman Compose. The reference production workflow will use Podman and Quadlet/systemd. Community recipes for other runtimes must state their tested versions and differences rather than assuming Compose compatibility is universal.
+
+### Optional remote access
+
+Remote access is a later product capability, not required for the LAN-first Christmas release. Community recipes may document an HTTPS reverse proxy or a tunnel such as Cloudflare Tunnel. These are optional deployment mechanisms, not dependencies of the application or substitutes for its authentication and authorization.
+
+Recipes should explain certificate trust, allowed origins, trusted proxy headers and direct-origin protection without publishing personal domains or tunnel credentials. Verify passkey enrollment and session behavior against the actual installation origins. Do not claim remote deployment is supported before the relevant application security work is complete.
 
 ### Supporting services
 

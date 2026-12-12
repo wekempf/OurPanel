@@ -9,6 +9,12 @@
 
 Detailed architecture, setup, operations and testing documentation belongs under `docs/` as it is implemented. Keep the root README a short introduction and navigation aid. Document the implementation plan and current behavior, not conversation history or rejected alternatives. Track unresolved implementation details explicitly without presenting them as selected designs.
 
+## Private installation context
+
+Optionally maintain `local/installation.md` for installation-specific hardware, hosting, networking and validation notes. `/local/` is ignored by Git. Coding agents read these notes when relevant, but shared project requirements remain in the tracked plan. A fresh clone does not need local notes to contribute.
+
+Never commit or force-add these files, and do not copy private details into PRs, logs or tracked documentation. Keep actual credentials out of the notes. Gitignore only prevents ordinary staging; it does not encrypt files or remove anything already committed. Contribute sanitized hardware/hosting reports separately and deliberately.
+
 ## Repository layout
 
 The project will use one conventional Cargo package. Only documentation and agent resources exist today; add the other paths when their deliverables require them rather than creating empty scaffolding.

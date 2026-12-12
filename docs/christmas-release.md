@@ -6,7 +6,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 
 ## Release scope
 
-- Portrait-optimized, touch-friendly Today and Whiteboard pages on the installed dashboard. Landscape/portrait adaptation is a subsequent layout milestone, not a permanent portrait-only restriction. See [hardware.md](hardware.md) for the initial validation target.
+- Portrait-optimized, touch-friendly Today and Whiteboard pages for in-home dashboards. Landscape/portrait adaptation is a subsequent layout milestone, not a permanent portrait-only restriction. See [hardware.md](hardware.md) for community compatibility-report guidance; personal validation targets stay in private local notes.
 - One private, read-only family iCloud calendar with cached data and honest sync status.
 - Persistent shared drawing, including failure feedback and protection against lost/stale saves.
 - First-run setup, protected calendar settings, passkey-capable administration and authorized reset.
@@ -267,8 +267,8 @@ These are concrete implementation questions, not competing architecture proposal
 
 - [ ] Run formatting/linting, fast unit, adapter and browser suites; record coverage and runtime.
 - [ ] Run time-boxed exploration and resolve blocking findings; record limitations.
-- [ ] Verify physical portrait touch, readability, drawing and navigation on the initial setup listed in [hardware.md](hardware.md); add an accurate versioned compatibility report with limitations and evidence.
-- [ ] Exercise reload, Pi/server restart, Wi-Fi failure and iCloud outage without losing saved state or misreporting status.
+- [ ] Verify physical portrait touch, readability, drawing and navigation on representative dashboard hardware; record versions, limitations and safe evidence. Publish a community report in [hardware.md](hardware.md) only with explicit authorization to share the installation details.
+- [ ] Exercise reload, client/server restart, network failure and iCloud outage without losing saved state or misreporting status.
 - [ ] Verify private calendar synchronization and protected credential replacement.
 - [ ] Measure representative performance/thermals and check for excessive polling/uploads/listeners.
 - [ ] Rehearse backup/restore and authorized credential reset; provide a short operating guide.
