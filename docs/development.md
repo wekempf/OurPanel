@@ -161,7 +161,7 @@ GitHub `main` protection is configured to require PRs, resolved review conversat
 
 Protection applies to administrators; force pushes and branch deletion are disabled. Linear history is required. Squash and rebase merges are available; merge commits are disabled. Squash summaries default to the validated PR title. Maintainer review remains contribution policy; a second-person approval is not enforced while the repository has only one collaborator. No Dependabot status-check or branch-protection bypass is configured.
 
-These settings were applied through GitHub administration, not local hook installation. The workflow is not yet published or observed on GitHub; required checks will remain pending until it runs. Do not weaken protection to merge unverified changes. Verify actual check names and outcomes on the first hosted PR.
+These settings were applied through GitHub administration, not local hook installation. The workflow is published in [PR #2](https://github.com/wekempf/OurPanel/pull/2); push and PR events created the expected named checks, but hosted jobs were blocked before execution. Required checks remain unsatisfied until jobs can run successfully. Do not weaken protection to merge unverified changes.
 
 `.github/dependabot.yml` schedules weekly Cargo and GitHub Actions updates, limited to five open version-update PRs per ecosystem, with the `chore(deps)` message prefix. It takes effect on the default branch. Dependabot alerts and security updates are enabled in GitHub; they still depend on GitHub's dependency graph and advisory coverage. No automatic merging is enabled by this configuration. Review dependency changes and correct any generated messages that exceed the project's 72-character limit.
 

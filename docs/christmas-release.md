@@ -25,13 +25,13 @@ Mobile access, additional organizer features and extension infrastructure follow
 
 | Done | ID | Deliverable | Depends on | Status | PR / evidence |
 |---|---|---|---|---|---|
-| [ ] | D01 | Runnable foundation and fast checks | A1, A12 (D01 decisions resolved) | In review | Local evidence below; hosted review pending |
+| [ ] | D01 | Runnable foundation and fast checks | A1, A12 (D01 decisions resolved) | Blocked | [PR #2](https://github.com/wekempf/OurPanel/pull/2); hosted jobs blocked before execution |
 | [ ] | D01a | Typed telemetry API and operation scopes | D01, A8 | Not started | — |
 | [ ] | D01b | OTEL export and lifecycle | D01a, A8 | Not started | — |
 | [ ] | D01c | Local container stack and tasks | D01b, A7, A9 | Not started | — |
 | [ ] | D01d | Typed runtime release decisions | D01, A11 | Not started | — |
 | [ ] | D01e | Reusable outbound resilience | D01a, A14 | Not started | — |
-| [ ] | D01f | Conventional Commit enforcement | D01 | In review | Local installation and isolated rejection verified; hosted CI pending |
+| [ ] | D01f | Conventional Commit enforcement | D01 | Blocked | [PR #2](https://github.com/wekempf/OurPanel/pull/2); local hooks verified, hosted execution blocked |
 | [ ] | D02 | Touch-first application shell | D01, D01d | Not started | — |
 | [ ] | D03 | Fixture browser-test harness | D02, A1 | Not started | — |
 | [ ] | D04 | Today page with synthetic events | D02 | Not started | — |
@@ -304,14 +304,16 @@ Investigate private calendar connectivity early after its decision gate is resol
 
 ### D01 — locally reviewed, awaiting hosted CI
 
-Review branch: `feature/runnable-foundation`. Hosted CI evidence and PR reference are recorded after publication.
+Review branch: `feature/runnable-foundation`; [PR #2](https://github.com/wekempf/OurPanel/pull/2). Foundation commit: `b2a6283c61f43e1e2e6d14f02300914997a6303d`.
+
+Push and PR workflows triggered, but GitHub could not start any jobs. [PR workflow run](https://github.com/wekempf/OurPanel/actions/runs/49031827211). Hosted infrastructure availability must be restored and checks rerun; no hosted build/test success is claimed.
 
 - Rust 1.97.1; `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo build --locked` and `cargo test --locked --all-targets` pass locally.
 - 17 tests pass: 4 pure unit tests, 5 in-memory HTTP tests, 4 loopback lifecycle tests and 4 executable-boundary tests (Linux).
 - HTTP checks cover HTML/liveness responses, HEAD, 404 and method rejection. Lifecycle checks cover actual HTTP, graceful in-flight completion, forced drain deadline, structured signal failure, invalid/non-Unicode startup configuration, occupied port and real SIGINT/SIGTERM process exits.
 - `cargo llvm-cov` 0.9.4 produces `target/coverage/lcov.info`: 83.21% line coverage without a percentage gate. Coverage includes application/executable code and excludes integration-test source files.
 - Warm offline unit-command wall time: median 0.1068 seconds across five runs; pure harness under 0.01 seconds. See [development.md](development.md) for commands and limitations.
-- Workflow syntax passes actionlint 1.7.7. Hosted execution remains pending publication; no deployment credentials or homelab access are configured.
+- Workflow syntax passes actionlint 1.7.7. Hosted execution remains blocked before job startup; no deployment credentials or homelab access are configured.
 - Local Markdown links and whitespace checks pass. Gitleaks 8.24.3 finds no secrets in the tracked/new publishable file set; ignored installation notes and build outputs are excluded.
 - Commit-hook enforcement is implemented separately in D01f below; D01 itself does not install hooks.
 - Local implementation review found no blocking architectural issues in D01. Corrected loss of actionable I/O failure categories in startup/server diagnostics without printing raw error chains or configured addresses; strengthened the occupied-port executable test and documented the diagnostic rule in `AGENTS.md`.
@@ -324,7 +326,7 @@ Review branch: `feature/runnable-foundation`. Hosted CI evidence and PR referenc
 - Message policy requires lowercase standard type and scope, a nonempty description, and at most 72 summary characters. Merge/revert messages have no exemption; imperative wording remains a review rule. CI validates new commit ranges and PR titles, without shell interpolation of event text.
 - `mise exec -- python3 -m unittest discover -s scripts/tests -v`: 12 tests pass, including real Lefthook installation and successful/rejected Git commits in isolated temporary repositories, unchanged index/worktree on rejection, Cargo failure propagation, cocogitto type rejection, CI bypass detection and synthetic GitHub event handling. Cargo is stubbed only in hook orchestration tests; no project history is modified.
 - `mise exec -- python3 scripts/guardrails.py check` and `cargo build --locked --offline` pass against the real application: 17 Rust tests. Three warm shared-check runs took 1.13, 1.06 and 1.15 seconds (median 1.13 seconds), excluding hook dispatch/index inspection. Tooling tests took about 5.4 seconds.
-- `lefthook validate` and actionlint 1.7.7 pass. GitHub API verification confirms `main` requires PRs, up-to-date branches, resolved conversations and all three named GitHub Actions checks, including for administrators; force pushes and deletion are disabled. Linear history is required, with squash/rebase merges and PR-title squash summaries. Required second-person approvals remain zero for the single-collaborator repository. Hosted workflow execution remains unverified; D01f remains In review.
+- `lefthook validate` and actionlint 1.7.7 pass. GitHub API verification confirms `main` requires PRs, up-to-date branches, resolved conversations and all three named GitHub Actions checks, including for administrators; force pushes and deletion are disabled. Linear history is required, with squash/rebase merges and PR-title squash summaries. Required second-person approvals remain zero for the single-collaborator repository. Hosted workflows triggered but jobs could not start; D01f is blocked on hosted execution.
 - `README.md` documents manually installed prerequisites, mise-managed tools, optional verification tools and per-clone hook installation. Contribution guidance and `AGENTS.md` require hook use for human/AI contributors; passing CI is not proof that local hooks ran. Only GitHub Dependabot-generated commits are exempt from local hook execution, never from CI/message checks or maintainer review.
 - Root `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` provide contributor requirements, honest pre-release security status and community expectations. GitHub private vulnerability reporting is verified enabled; dedicated security/conduct email addresses remain TBD.
 - Dependabot alerts were already enabled; security-update PRs are now enabled and verified through GitHub's API. `.github/dependabot.yml` configures weekly Cargo/GitHub Actions updates and scoped messages. Version updates await publication of the configuration on `main`. Mise/toolchain/coverage-tool pins and license review remain separate concerns.
