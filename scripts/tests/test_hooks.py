@@ -1,10 +1,8 @@
-"""Isolated Git/tool integration tests. Requires mise, Lefthook and cocogitto.
-
-Cargo is a recording stub here: application checks run separately on real code.
-"""
+"""Isolated Git integration tests with real hooks and a recording Cargo stub."""
 
 import os
 from pathlib import Path
+from secrets import token_hex
 import shutil
 import subprocess
 import tempfile
@@ -15,9 +13,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 class HookTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(prefix="ourpanel-hooks-")
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        temp = tempfile.TemporaryDirectory(prefix="ourpanel-hooks-")
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
         self.env = {key: value for key, value in os.environ.items() if not key.startswith(("GIT_", "LEFTHOOK"))}
         self.env.update({
             "GIT_CONFIG_GLOBAL": os.devnull,
@@ -29,6 +27,7 @@ class HookTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, target)
         (self.root / ".gitignore").write_text("__pycache__/\n/tools/\n/cargo-calls\n", encoding="utf-8")
+        self.calls = self.root / "cargo-calls"
         tools = self.root / "tools"
         tools.mkdir()
         cargo = tools / "cargo"
@@ -36,62 +35,97 @@ class HookTests(unittest.TestCase):
         cargo.chmod(0o755)
         self.env["PATH"] = str(tools) + os.pathsep + self.env["PATH"]
         self.call("git", "init", "--initial-branch=main")
-        self.call("git", "config", "user.name", "Hook Test")
-        self.call("git", "config", "user.email", "hook-test@example.invalid")
+        self.call("git", "config", "user.name", token_hex(8))
+        self.call("git", "config", "user.email", f"{token_hex(8)}@example.invalid")
         self.call("mise", "exec", "--", "lefthook", "install")
         self.call("git", "add", ".")
 
-    def call(self, *args, success=True):
-        result = subprocess.run(args, cwd=self.root, env=self.env, capture_output=True, text=True, timeout=30)
-        if success:
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        else:
-            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
-        return result
+    def call(self, *args, check=True):
+        return subprocess.run(args, cwd=self.root, env=self.env, capture_output=True,
+                              text=True, timeout=30, check=check)
 
-    def test_real_commit_rejection_and_acceptance(self):
-        self.call("git", "commit", "-m", "invalid message", success=False)
-        self.call("git", "rev-parse", "--verify", "HEAD", success=False)
-        self.call("git", "commit", "-m", "test(hooks): verify installation")
-        calls = (self.root / "cargo-calls").read_text().splitlines()
-        self.assertEqual(calls[:3], [
+    def test_invalid_message_leaves_head_unborn(self):
+        invalid = "invalid message"
+
+        commit = self.call("git", "commit", "-m", invalid, check=False)
+        head = self.call("git", "rev-parse", "--verify", "HEAD", check=False)
+
+        self.assertNotEqual(commit.returncode, 0)
+        self.assertNotEqual(head.returncode, 0)
+
+    def test_valid_commit_runs_all_checks_and_leaves_clean_tree(self):
+        valid = "test(hooks): verify installation"
+
+        commit = self.call("git", "commit", "-m", valid, check=False)
+        status = self.call("git", "status", "--porcelain")
+
+        self.assertEqual(commit.returncode, 0, commit.stdout + commit.stderr)
+        self.assertEqual(self.calls.read_text().splitlines(), [
             "fmt --all --check",
             "clippy --locked --offline --all-targets -- -D warnings",
             "test --locked --offline --all-targets",
         ])
-        self.call("git", "status", "--porcelain")
-        self.assertEqual(self.call("git", "status", "--porcelain").stdout, "")
+        self.assertEqual(status.stdout, "")
 
     def test_cargo_failure_blocks_commit(self):
         self.env["TEST_CARGO_EXIT"] = "1"
-        self.call("git", "commit", "-m", "test(hooks): reject failing checks", success=False)
-        self.call("git", "rev-parse", "--verify", "HEAD", success=False)
-        self.assertEqual((self.root / "cargo-calls").read_text().splitlines(), ["fmt --all --check"])
 
-    def test_unstaged_and_untracked_work_is_not_silently_checked(self):
+        commit = self.call("git", "commit", "-m", "test(hooks): reject failing checks", check=False)
+        head = self.call("git", "rev-parse", "--verify", "HEAD", check=False)
+
+        self.assertNotEqual(commit.returncode, 0)
+        self.assertNotEqual(head.returncode, 0)
+        self.assertEqual(self.calls.read_text().splitlines(), ["fmt --all --check"])
+
+    def test_unstaged_work_blocks_commit_without_changing_index_or_worktree(self):
         config = self.root / "lefthook.yml"
-        original = config.read_text()
-        config.write_text(original + "\n# unstaged\n")
+        unstaged = config.read_text() + f"\n# {token_hex(8)}\n"
+        config.write_text(unstaged)
         before = self.call("git", "write-tree").stdout
-        self.call("git", "commit", "-m", "test(hooks): reject unstaged changes", success=False)
-        self.assertEqual(before, self.call("git", "write-tree").stdout)
-        self.assertFalse((self.root / "cargo-calls").exists())
-        self.assertEqual(config.read_text(), original + "\n# unstaged\n")
-        config.write_text(original)
-        (self.root / "untracked template.html").write_text("synthetic")
-        self.call("git", "commit", "-m", "test(hooks): reject untracked input", success=False)
-        self.assertFalse((self.root / "cargo-calls").exists())
 
-    def test_cocogitto_and_range_use_same_validator(self):
-        # Valid project shape, but not a Conventional Commit type accepted by cog.
-        self.call("git", "commit", "-m", "nonsense(hooks): reject unknown type", success=False)
+        commit = self.call("git", "commit", "-m", "test(hooks): reject unstaged changes", check=False)
+        after = self.call("git", "write-tree").stdout
+
+        self.assertNotEqual(commit.returncode, 0)
+        self.assertEqual(after, before)
+        self.assertEqual(config.read_text(), unstaged)
+        self.assertFalse(self.calls.exists())
+
+    def test_untracked_work_blocks_commit_before_cargo(self):
+        (self.root / "untracked template.html").write_text(token_hex(8))
+
+        commit = self.call("git", "commit", "-m", "test(hooks): reject untracked input", check=False)
+
+        self.assertNotEqual(commit.returncode, 0)
+        self.assertFalse(self.calls.exists())
+
+    def test_cocogitto_rejects_unknown_type_with_valid_project_shape(self):
+        unknown_type = "nonsense(hooks): reject unknown type"
+
+        commit = self.call("git", "commit", "-m", unknown_type, check=False)
+
+        self.assertNotEqual(commit.returncode, 0)
+        self.assertIn("cocogitto rejected", commit.stdout + commit.stderr)
+
+    def test_range_accepts_breaking_change_accepted_by_hooks(self):
         self.call("git", "commit", "-m", "test(hooks): establish base")
         base = self.call("git", "rev-parse", "HEAD").stdout.strip()
-        self.call("git", "commit", "--allow-empty", "-m", "fix(hooks)!: change behavior\n\nBREAKING CHANGE: synthetic behavior")
-        self.call("mise", "exec", "--", "python3", "scripts/guardrails.py", "range", base, "HEAD")
-        # Explicit bypass in this disposable fixture demonstrates CI catches it.
-        self.call("git", "-c", "core.hooksPath=/dev/null", "commit", "--allow-empty", "-m", "invalid bypass")
-        self.call("mise", "exec", "--", "python3", "scripts/guardrails.py", "range", base, "HEAD", success=False)
+        breaking = "fix(hooks)!: change behavior\n\nBREAKING CHANGE: synthetic behavior"
+        self.call("git", "commit", "--allow-empty", "-m", breaking)
+
+        result = self.call("mise", "exec", "--", "python3", "scripts/guardrails.py", "range", base, "HEAD", check=False)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_range_rejects_invalid_message_in_incoming_history(self):
+        self.call("git", "commit", "-m", "test(hooks): establish base")
+        base = self.call("git", "rev-parse", "HEAD").stdout.strip()
+        incoming = self.call("git", "commit-tree", "HEAD^{tree}", "-p", base, "-m", "invalid message").stdout.strip()
+
+        result = self.call("mise", "exec", "--", "python3", "scripts/guardrails.py", "range", base, incoming, check=False)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Commit message", result.stderr)
 
 
 if __name__ == "__main__":

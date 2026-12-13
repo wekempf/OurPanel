@@ -26,7 +26,7 @@ Mobile access, additional organizer features and extension infrastructure follow
 | Done | ID | Deliverable | Depends on | Status | PR / evidence |
 |---|---|---|---|---|---|
 | [ ] | D01 | Runnable foundation and fast checks | A1, A12 (D01 decisions resolved) | Blocked | [PR #2](https://github.com/wekempf/OurPanel/pull/2); hosted jobs blocked before execution |
-| [ ] | D01a | Typed telemetry API and operation scopes | D01, A8 | Not started | — |
+| [ ] | D01a | Typed telemetry API and operation scopes | D01, A8 | In review | [PR #3](https://github.com/wekempf/OurPanel/pull/3); [local verification](#d01a--typed-operation-scopes) |
 | [ ] | D01b | OTEL export and lifecycle | D01a, A8 | Not started | — |
 | [ ] | D01c | Local container stack and tasks | D01b, A7, A9 | Not started | — |
 | [ ] | D01d | Typed runtime release decisions | D01, A11 | Not started | — |
@@ -61,7 +61,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A5 | One shared persistent whiteboard with a small tool set | Canvas dimensions/encoding, exact controls, save cadence and navigation behavior |
 | A6 | Adaptive Playwright CLI exploration through `/explore` | CLI/package/version, fixture launch commands and runtime verification |
 | A7 | Portable executable/OCI deployment; reference Podman/Quadlet tooling; hosting recipes in hardware guide | Service permissions, LAN hostname/TLS, startup, kiosk management and reference-host details |
-| A8 | Typed OpenTelemetry logs/traces/metrics | SDK/bridge versions, semantic API, resources, exporter lifecycle and limits |
+| A8 | Native OpenTelemetry Rust 0.33.x; [typed scopes and no-op defaults](development.md#typed-telemetry) | D01b: resources, export configuration, lifecycle and limits |
 | A9 | mise + Podman Compose; Aspire dev backend; local production telemetry | Compose provider/version, backend configuration, storage/resource limits, retention |
 | A10 | GitHub Actions builds and OCI deployment support | Registry/publication policy, deployment trigger/authority, execution and rollback flow |
 | A11 | Typed immutable release decisions, independent of ordinary settings | Service-free toggle provider/storage, defaults, editing/seeding, reload/error policy |
@@ -97,11 +97,11 @@ These are concrete implementation questions, not competing architecture proposal
 
 ### D01a — Typed telemetry API
 
-- [ ] Define semantic operations/outcomes and centralize names, attributes, severity, units and bounded labels.
-- [ ] Instrument startup and a representative operation; other features adopt the API as they land.
-- [ ] Keep domain behavior independent of telemetry effects.
-- [ ] Correctly propagate async context and distinguish success, failure and cancellation.
-- [ ] Test observable telemetry semantics with isolated in-memory/no-op facilities.
+- [x] Define semantic operations/outcomes and centralize names, attributes, severity, units and bounded labels.
+- [x] Instrument startup and a representative operation; other features adopt the API as they land.
+- [x] Keep domain behavior independent of telemetry effects.
+- [x] Correctly propagate async context and distinguish success, failure and cancellation.
+- [x] Test observable telemetry semantics with isolated in-memory/no-op facilities.
 
 ### D01b — OTEL export
 
@@ -318,6 +318,13 @@ Push and PR workflows triggered, but GitHub could not start any jobs. [PR workfl
 - Commit-hook enforcement is implemented separately in D01f below; D01 itself does not install hooks.
 - Local implementation review found no blocking architectural issues in D01. Corrected loss of actionable I/O failure categories in startup/server diagnostics without printing raw error chains or configured addresses; strengthened the occupied-port executable test and documented the diagnostic rule in `AGENTS.md`.
 - Post-review verification: formatting, offline locked Clippy (`--all-targets`, warnings denied), build and all 17 tests pass. Coverage and runtime figures above are the original baseline, not remeasured after the diagnostic changes. Hosted CI remains unverified.
+
+### D01a — typed operation scopes
+
+[PR #3](https://github.com/wekempf/OurPanel/pull/3) builds on the foundation merged in [PR #2](https://github.com/wekempf/OurPanel/pull/2). The executable uses no-op telemetry; D01b owns export. Hosted verification remains pending.
+
+- `cargo build --locked --offline` passes. All 31 Rust tests passed five consecutive offline runs with randomized incidental data. `mise exec -- python3 -m unittest discover -s scripts/tests` passed all 19 contributor-tool tests. The [coverage commands](development.md#coverage) report 89.26% line coverage overall and 98.97% in `telemetry.rs`.
+- In-memory SDK checks cover startup start/end timestamps, elapsed seconds, bounded histogram attributes, failure redaction, cancellation and context across suspension. Router tests cover successful and unknown paths without capturing request input. Executable tests exercise the no-op path.
 
 ### D01f — local verification, awaiting hosted CI
 

@@ -1,14 +1,30 @@
+use crate::telemetry::Telemetry;
 use askama::Template;
-use axum::{Router, http::StatusCode, response::Html, routing::get};
+use axum::{
+    Router,
+    extract::Request,
+    http::StatusCode,
+    middleware::{self, Next},
+    response::Html,
+    routing::get,
+};
 
 #[derive(Template)]
 #[template(path = "index.html")]
 struct Index;
 
 pub fn router() -> Router {
+    router_with_telemetry(Telemetry::default())
+}
+
+pub fn router_with_telemetry(telemetry: Telemetry) -> Router {
     Router::new()
         .route("/", get(index))
         .route("/health", get(|| async { "ok\n" }))
+        .layer(middleware::from_fn(move |request: Request, next: Next| {
+            let telemetry = telemetry.clone();
+            async move { telemetry.http_request(next.run(request)).await }
+        }))
 }
 
 async fn index() -> Result<Html<String>, StatusCode> {

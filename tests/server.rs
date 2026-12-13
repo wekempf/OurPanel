@@ -1,7 +1,7 @@
-//! Real loopback adapter tests with explicit readiness and completion signals.
-use std::{io, sync::Arc, time::Duration};
+use std::{io, net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{Router, routing::get};
+use fake::{Fake, Faker};
 use ourpanel::adapters::{
     http,
     server::{ServeError, serve},
@@ -13,122 +13,142 @@ use tokio::{
     time::timeout,
 };
 
-#[tokio::test]
-async fn serves_http_and_stops_when_signaled() {
-    timeout(Duration::from_secs(5), async {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
-        let (stop, stopped) = oneshot::channel();
-        let task = tokio::spawn(serve(
-            listener,
-            http::router(),
-            async {
-                stopped.await.unwrap();
-                Ok(())
-            },
-            Duration::from_secs(1),
-        ));
+const DEADLINE: Duration = Duration::from_secs(5);
 
-        let mut client = TcpStream::connect(address).await.unwrap();
-        client
-            .write_all(b"GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
-            .await
-            .unwrap();
-        let mut response = String::new();
-        client.read_to_string(&mut response).await.unwrap();
-        assert!(response.starts_with("HTTP/1.1 200 OK\r\n"));
-        assert!(response.ends_with("ok\n"));
-
-        stop.send(()).unwrap();
-        task.await.unwrap().unwrap();
-        assert!(TcpStream::connect(address).await.is_err());
-    })
-    .await
-    .expect("server did not complete within the test deadline");
+async fn send_get(address: SocketAddr, path: &str) -> TcpStream {
+    let mut stream = TcpStream::connect(address).await.unwrap();
+    let request = format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    stream.write_all(request.as_bytes()).await.unwrap();
+    stream
 }
 
-async fn in_flight_request(grace: Duration, finish: bool) -> Result<(), ServeError> {
-    let started = Arc::new(Notify::new());
-    let released = Arc::new(Notify::new());
-    let handler_started = started.clone();
-    let handler_released = released.clone();
-    let router = Router::new().route(
-        "/",
-        get(move || async move {
-            handler_started.notify_one();
-            handler_released.notified().await;
-            "completed"
-        }),
-    );
+#[tokio::test]
+async fn running_server_answers_health_requests() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let (stop, stopped) = oneshot::channel();
-    let acknowledged = Arc::new(Notify::new());
-    let signal_acknowledged = acknowledged.clone();
-    let task = tokio::spawn(serve(
-        listener,
-        router,
-        async move {
-            stopped.await.unwrap();
-            signal_acknowledged.notify_one();
-            Ok(())
-        },
-        grace,
-    ));
+    let shutdown = async {
+        stopped.await.unwrap();
+        Ok(())
+    };
+    let server = serve(listener, http::router(), shutdown, DEADLINE);
+    let client = async {
+        let mut stream = send_get(address, "/health").await;
+        let mut response = String::new();
+        stream.read_to_string(&mut response).await.unwrap();
+        stop.send(()).unwrap();
+        response
+    };
 
-    let mut client = TcpStream::connect(address).await.unwrap();
-    client
-        .write_all(b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+    let (result, response) = timeout(DEADLINE, async { tokio::join!(server, client) })
         .await
         .unwrap();
-    started.notified().await;
-    stop.send(()).unwrap();
-    acknowledged.notified().await;
-    if finish {
-        released.notify_one();
-        let mut response = String::new();
-        client.read_to_string(&mut response).await.unwrap();
-        assert!(response.ends_with("completed"));
-    }
-    task.await.unwrap()
+
+    assert!(result.is_ok());
+    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"));
+    assert!(response.ends_with("ok\n"));
+}
+
+#[tokio::test]
+async fn shutdown_closes_the_listener() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let shutdown = std::future::ready(Ok(()));
+
+    let result = timeout(
+        DEADLINE,
+        serve(listener, http::router(), shutdown, DEADLINE),
+    )
+    .await
+    .unwrap();
+    let reconnect = timeout(DEADLINE, TcpStream::connect(address))
+        .await
+        .unwrap();
+
+    assert!(result.is_ok());
+    assert!(reconnect.is_err());
 }
 
 #[tokio::test]
 async fn shutdown_allows_in_flight_requests_to_complete() {
-    timeout(
-        Duration::from_secs(5),
-        in_flight_request(Duration::from_secs(2), true),
-    )
-    .await
-    .unwrap()
-    .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let expected = Faker.fake::<String>();
+    let body = expected.clone();
+    let started = Arc::new(Notify::new());
+    let handler_started = started.clone();
+    let release = Arc::new(Notify::new());
+    let released = release.clone();
+    let router = Router::new().route(
+        "/",
+        get(move || async move {
+            started.notify_one();
+            released.notified().await;
+            body
+        }),
+    );
+    let shutdown = async {
+        handler_started.notified().await;
+        release.notify_one();
+        Ok(())
+    };
+    let server = serve(listener, router, shutdown, Duration::from_secs(2));
+    let client = async {
+        let mut stream = send_get(address, "/").await;
+        let mut response = String::new();
+        stream.read_to_string(&mut response).await.unwrap();
+        response
+    };
+
+    let (result, response) = timeout(DEADLINE, async { tokio::join!(server, client) })
+        .await
+        .unwrap();
+
+    assert!(result.is_ok());
+    assert!(response.ends_with(&expected));
 }
 
 #[tokio::test]
 async fn stalled_requests_cannot_extend_shutdown_indefinitely() {
-    let result = timeout(
-        Duration::from_secs(5),
-        in_flight_request(Duration::ZERO, false),
-    )
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let started = Arc::new(Notify::new());
+    let handler_started = started.clone();
+    let router = Router::new().route(
+        "/",
+        get(move || async move {
+            handler_started.notify_one();
+            std::future::pending::<()>().await
+        }),
+    );
+    let shutdown = async {
+        started.notified().await;
+        Ok(())
+    };
+    let server = serve(listener, router, shutdown, Duration::ZERO);
+
+    let (result, _client) = timeout(DEADLINE, async {
+        tokio::join!(server, send_get(address, "/"))
+    })
     .await
     .unwrap();
+
     assert!(matches!(result, Err(ServeError::ShutdownDeadline)));
 }
 
 #[tokio::test]
 async fn signal_failure_is_a_structured_error() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let failure = io::Error::other(Faker.fake::<String>());
+    let shutdown = std::future::ready(Err(failure));
+
     let result = timeout(
-        Duration::from_secs(5),
-        serve(
-            listener,
-            http::router(),
-            async { Err(io::Error::other("synthetic signal failure")) },
-            Duration::from_secs(1),
-        ),
+        DEADLINE,
+        serve(listener, http::router(), shutdown, DEADLINE),
     )
     .await
     .unwrap();
+
     assert!(
         matches!(result, Err(ServeError::ShutdownSignal(error)) if error.kind() == io::ErrorKind::Other)
     );

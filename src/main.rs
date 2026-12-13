@@ -3,6 +3,7 @@ use std::{env, error::Error, fmt, io, net::AddrParseError, process::ExitCode, ti
 use ourpanel::{
     adapters::{http, server},
     application::configuration,
+    telemetry::Telemetry,
 };
 use tokio::net::TcpListener;
 
@@ -65,23 +66,31 @@ async fn main() -> ExitCode {
 }
 
 async fn run() -> Result<(), StartupError> {
-    let configured = match env::var("OURPANEL_LISTEN") {
-        Ok(value) => Some(value),
-        Err(env::VarError::NotPresent) => None,
-        Err(env::VarError::NotUnicode(_)) => return Err(StartupError::NonUnicodeAddress),
-    };
-    let address = configuration::listen_address(configured.as_deref())
-        .map_err(StartupError::InvalidAddress)?;
-    let listener = TcpListener::bind(address)
-        .await
-        .map_err(StartupError::Bind)?;
-    let address = listener
-        .local_addr()
-        .map_err(StartupError::ListenerAddress)?;
-    let shutdown = server::shutdown_signal().map_err(StartupError::SignalRegistration)?;
+    let telemetry = Telemetry::default();
+    let (listener, address, router, shutdown) = telemetry
+        .startup(async {
+            let configured = match env::var("OURPANEL_LISTEN") {
+                Ok(value) => Some(value),
+                Err(env::VarError::NotPresent) => None,
+                Err(env::VarError::NotUnicode(_)) => return Err(StartupError::NonUnicodeAddress),
+            };
+            let address = configuration::listen_address(configured.as_deref())
+                .map_err(StartupError::InvalidAddress)?;
+            let listener = TcpListener::bind(address)
+                .await
+                .map_err(StartupError::Bind)?;
+            let address = listener
+                .local_addr()
+                .map_err(StartupError::ListenerAddress)?;
+            let shutdown = server::shutdown_signal().map_err(StartupError::SignalRegistration)?;
+
+            let router = http::router_with_telemetry(telemetry.clone());
+            Ok((listener, address, router, shutdown))
+        })
+        .await?;
 
     println!("OurPanel listening on http://{address}");
-    server::serve(listener, http::router(), shutdown, Duration::from_secs(10))
+    server::serve(listener, router, shutdown, Duration::from_secs(10))
         .await
         .map_err(StartupError::Serve)
 }
