@@ -6,6 +6,28 @@ OurPanel currently serves an Askama-rendered introduction at `/` and a plain-tex
 
 This is a development foundation, not a usable household dashboard. Calendar, whiteboard, persistence, authentication, setup, runtime release decisions and telemetry export are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
+## Repository layout
+
+OurPanel uses one Rust package. `Cargo.toml`, `Cargo.lock` and `rust-toolchain.toml` at the root define the package, dependency versions and toolchain.
+
+| Path | Responsibility |
+|---|---|
+| `src/main.rs` | Compose the executable and manage startup and shutdown. |
+| `src/lib.rs` | Expose application modules to the executable and integration tests. |
+| `src/application/` | Resolve configuration and orchestrate use cases. |
+| `src/adapters/` | Handle HTTP requests and the server lifecycle. |
+| `src/telemetry.rs` | Define typed operation scopes. |
+| `templates/` | Render HTML with Askama. |
+| `tests/` | Exercise adapters and the executable. Rust unit tests live alongside their modules. |
+| `scripts/` | Run contributor checks and their Python tests. |
+| `.github/workflows/` | Run hosted checks. |
+
+### Private installation notes
+
+Optionally keep hardware, hosting, networking and validation notes in `local/installation.md`. Coding agents read this file when present; the [product plan](plan.md) defines shared requirements. A fresh clone needs no private notes.
+
+Git ignores `/local/` but does not encrypt files or remove tracked content. Never force-add these files, include credentials or copy private details into PRs, logs or tracked documentation. Share sanitized [hardware reports](hardware.md) separately.
+
 ## Toolchain and startup
 
 Install [rustup](https://rustup.rs/) and the platform's native Rust build prerequisites. `rust-toolchain.toml` pins **Rust 1.97.1** with rustfmt, Clippy and LLVM tools. Rustup downloads the specified components when needed. `Cargo.lock` is checked in; routine builds use `--locked`.

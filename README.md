@@ -97,7 +97,7 @@ The current server uses Tokio, Axum and Askama. Storage, browser interactions, d
 - [Product and architecture plan](docs/plan.md) — scope, design and planned capabilities.
 - [Release tracker](docs/christmas-release.md) — deliverables and verification evidence.
 - [Hardware and hosting guide](docs/hardware.md) — requirements and community compatibility reports, not blanket support claims.
-- [Documentation index](docs/README.md) — repository layout and detailed documentation.
+- [Documentation index](docs/README.md) — project guides and contribution resources.
 
 ## License
 

@@ -27,7 +27,7 @@
 - Update links when files move. Do not claim implemented capabilities or assign a project license without approval.
 
 ## Layout and stack
-- Use one conventional Rust package: Cargo manifest/lockfile at the root, code under `src/`, Rust integration tests under `tests/`, and browser/deployment resources as needed. See `docs/README.md`.
+- Use one conventional Rust package: Cargo manifest/lockfile at the root, code under `src/`, Rust integration tests under `tests/`, and browser/deployment resources as needed. See the [repository layout](docs/development.md#repository-layout).
 - Do not create empty speculative scaffolding.
 - Stack: Tokio, Axum, Askama, SQLite by default, HTMX and small handwritten TypeScript modules compiled to browser JavaScript.
 - Keep runtime assets local and lean. Development tooling does not imply a production Node runtime.
@@ -76,7 +76,22 @@
 - Unit tests MUST be isolated from all external services: no real iCloud, network services, production credentials or developer infrastructure. Supply deterministic inputs/time where needed.
 - Keep integration tests separate. Use temporary resources and local fake servers for adapter tests, and Playwright with synthetic data for browser tests.
 - Default test runs require no production credentials. Live-provider verification is explicit and opt-in.
-- Assert observable behavior and failure states; wait for signals rather than arbitrary sleeps.
+- Keep tests independent of order, parallel execution and previous runs. Use owned resources and Rust's automatic cleanup where possible. Wait for signals rather than arbitrary sleeps.
+
+### Test design
+- Keep tests as short as possible without hiding intent. There is no line limit. A long test is a reason to look for several simpler tests, not to obscure relevant setup. Some scenarios genuinely require extensive arrangement.
+- Write tests as executable examples. Put unit tests alongside the code in `#[cfg(test)]` modules. Use the module path and a descriptive `snake_case` name to identify the operation, condition and expected behavior in test reports.
+- Follow Arrange–Act–Assert by default. Separate the phases with blank lines, not comments. Use precise names and explanatory local variables so the test reads without commentary. Reserve comments for rare cases where a surprising choice needs a reason.
+- Exercise one behavior per test. Keep the action distinct from the assertions. Several assertions may establish one logical result; split unrelated expectations into separate tests.
+- For async and lifecycle tests, capture intermediate observations during Act and assert them together at the end. Verify an intermediate state in place only when deferring it would make the interaction unsafe or harder to understand.
+- Keep the relevant setup, inputs, relationships and expected result visible in the test itself, even when repeated. Prefer duplication to shared fixtures, builders or helpers that require reading another function to understand the scenario. Do not reproduce the production algorithm to compute the expected result.
+- Assert observable outcomes, including boundaries and specific failure variants, not implementation details, incidental ordering or unrelated fields. Prefer `assert_eq!` for useful value differences and `matches!` for typed patterns. Add safe failure context when the assertion alone would not explain what broke.
+
+### Incidental test data
+- Always use randomly generated data for values that cannot affect the outcome. Generate incidental data in a single call where possible; do not substitute fixed placeholders or defaults. Explicit values should signal what matters. For example, when testing event ordering, specify the timestamps and expected order inline and generate random titles.
+- Use an existing dev-only crate such as [`fake`](https://docs.rs/fake/), not a project-specific generator. Constrain generated values to preserve invariants and ensure every possible sample yields the same verdict. Make significant relationships explicit; never rely on chance for uniqueness, ordering or boundary coverage.
+
+### Exploration
 - AI exploration is adaptive, time-boxed play, not a fixed checklist. `.pi/skills/explore/SKILL.md` and `.pi/prompts/explore.md` provide `/explore <focus and duration>`; CLI/runtime validation is tracked separately.
 - Report actual exploration duration and reproducible findings. Do not fix code or write regression tests during exploration unless asked.
 
