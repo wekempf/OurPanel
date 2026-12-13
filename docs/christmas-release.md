@@ -26,7 +26,7 @@ Mobile access, additional organizer features and extension infrastructure follow
 | Done | ID | Deliverable | Depends on | Status | PR / evidence |
 |---|---|---|---|---|---|
 | [ ] | D01 | Runnable foundation and fast checks | A1, A12 (D01 decisions resolved) | Blocked | [PR #2](https://github.com/wekempf/OurPanel/pull/2); hosted jobs blocked before execution |
-| [ ] | D01a | Typed telemetry API and operation scopes | D01, A8 | In progress | [Local verification](#d01a--typed-operation-scopes); stacked on #2 |
+| [ ] | D01a | Typed telemetry API and operation scopes | D01, A8 | In review | [PR #3](https://github.com/wekempf/OurPanel/pull/3); [local verification](#d01a--typed-operation-scopes) |
 | [ ] | D01b | OTEL export and lifecycle | D01a, A8 | Not started | — |
 | [ ] | D01c | Local container stack and tasks | D01b, A7, A9 | Not started | — |
 | [ ] | D01d | Typed runtime release decisions | D01, A11 | Not started | — |
@@ -321,9 +321,9 @@ Push and PR workflows triggered, but GitHub could not start any jobs. [PR workfl
 
 ### D01a — typed operation scopes
 
-`feature/typed-telemetry` builds on [PR #2](https://github.com/wekempf/OurPanel/pull/2). The executable uses no-op providers; D01b owns export. Hosted verification and parent acceptance remain pending.
+[PR #3](https://github.com/wekempf/OurPanel/pull/3) builds on the foundation merged in [PR #2](https://github.com/wekempf/OurPanel/pull/2). The executable uses no-op telemetry; D01b owns export. Hosted verification remains pending.
 
-- `cargo build --locked --offline` passes. The [coverage commands](development.md#coverage) ran all 22 Rust tests successfully (88.67% line coverage overall, 98.97% in `telemetry.rs`).
+- `cargo build --locked --offline` passes. All 31 Rust tests passed five consecutive offline runs with randomized incidental data. `mise exec -- python3 -m unittest discover -s scripts/tests` passed all 19 contributor-tool tests. The [coverage commands](development.md#coverage) report 89.26% line coverage overall and 98.97% in `telemetry.rs`.
 - In-memory SDK checks cover startup start/end timestamps, elapsed seconds, bounded histogram attributes, failure redaction, cancellation and context across suspension. Router tests cover successful and unknown paths without capturing request input. Executable tests exercise the no-op path.
 
 ### D01f — local verification, awaiting hosted CI

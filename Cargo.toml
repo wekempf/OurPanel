@@ -22,6 +22,7 @@ axum = { version = "0.8.9", default-features = false, features = ["http1", "toki
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 
 [dev-dependencies]
+fake = { version = "4.4", default-features = false }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["testing"] }
 http-body-util = "0.1"
 tokio = { version = "1", features = ["io-util", "process"] }

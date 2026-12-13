@@ -12,37 +12,56 @@ pub fn listen_address(value: Option<&str>) -> Result<SocketAddr, AddrParseError>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fake::Fake;
 
     #[test]
     fn absent_address_defaults_to_loopback() {
-        assert_eq!(
-            listen_address(None).unwrap(),
-            SocketAddr::from((Ipv4Addr::LOCALHOST, 3000))
-        );
+        let configured = None;
+
+        let address = listen_address(configured).unwrap();
+
+        assert_eq!(address, SocketAddr::from((Ipv4Addr::LOCALHOST, 3000)));
     }
 
     #[test]
     fn explicit_ipv4_and_ipv6_addresses_are_preserved() {
-        for value in ["127.0.0.1:8080", "[::1]:8080", "0.0.0.0:3000"] {
-            assert_eq!(listen_address(Some(value)).unwrap().to_string(), value);
-        }
+        let port = (1..=u16::MAX).fake::<u16>();
+        let configured = [
+            format!("127.0.0.1:{port}"),
+            format!("[::1]:{port}"),
+            format!("0.0.0.0:{port}"),
+        ];
+
+        let parsed = configured
+            .each_ref()
+            .map(|value| listen_address(Some(value)).unwrap().to_string());
+
+        assert_eq!(parsed, configured);
     }
 
     #[test]
     fn zero_port_requests_an_ephemeral_listener() {
-        assert_eq!(listen_address(Some("127.0.0.1:0")).unwrap().port(), 0);
+        let ephemeral = "127.0.0.1:0";
+
+        let address = listen_address(Some(ephemeral)).unwrap();
+
+        assert_eq!(address.port(), 0);
     }
 
     #[test]
     fn malformed_values_do_not_fall_back_to_a_default() {
-        for value in [
+        let malformed = [
             "",
             "localhost:3000",
             "127.0.0.1",
             "127.0.0.1:65536",
             " 127.0.0.1:3000",
-        ] {
-            assert!(listen_address(Some(value)).is_err(), "accepted {value:?}");
+        ];
+
+        let results = malformed.map(|value| listen_address(Some(value)));
+
+        for (value, result) in malformed.into_iter().zip(results) {
+            assert!(result.is_err(), "accepted {value:?}");
         }
     }
 }
