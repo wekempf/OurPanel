@@ -4,7 +4,29 @@
 
 OurPanel currently serves an Askama-rendered introduction at `/` and a plain-text liveness response (`ok` followed by a newline) at `/health`. HEAD requests are supported. Unsupported methods return 405; unimplemented pages return 404.
 
-This is a development foundation, not a usable household dashboard. Calendar, whiteboard, persistence, authentication, setup, runtime release decisions and telemetry are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
+This is a development foundation, not a usable household dashboard. Calendar, whiteboard, persistence, authentication, setup, runtime release decisions and telemetry export are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
+
+## Repository layout
+
+OurPanel uses one Rust package. `Cargo.toml`, `Cargo.lock` and `rust-toolchain.toml` at the root define the package, dependency versions and toolchain.
+
+| Path | Responsibility |
+|---|---|
+| `src/main.rs` | Compose the executable and manage startup and shutdown. |
+| `src/lib.rs` | Expose application modules to the executable and integration tests. |
+| `src/application/` | Resolve configuration and orchestrate use cases. |
+| `src/adapters/` | Handle HTTP requests and the server lifecycle. |
+| `src/telemetry.rs` | Define typed operation scopes. |
+| `templates/` | Render HTML with Askama. |
+| `tests/` | Exercise adapters and the executable. Rust unit tests live alongside their modules. |
+| `scripts/` | Run contributor checks and their Python tests. |
+| `.github/workflows/` | Run hosted checks. |
+
+### Private installation notes
+
+Optionally keep hardware, hosting, networking and validation notes in `local/installation.md`. Coding agents read this file when present; the [product plan](plan.md) defines shared requirements. A fresh clone needs no private notes.
+
+Git ignores `/local/` but does not encrypt files or remove tracked content. Never force-add these files, include credentials or copy private details into PRs, logs or tracked documentation. Share sanitized [hardware reports](hardware.md) separately.
 
 ## Toolchain and startup
 
@@ -28,9 +50,18 @@ The release binary is built with `cargo build --locked --release` and runs direc
 
 On Unix, register SIGINT and SIGTERM handlers before announcing startup. On other platforms, use Tokio's Ctrl-C handling. Shutdown stops accepting new work and gives existing requests **10 seconds** to drain. Exceeding that deadline exits unsuccessfully; process/runtime termination ends remaining connection work. Signal and startup errors also produce a nonzero exit status.
 
-Errors remain typed through composition and are formatted only at the executable boundary. Startup failures do not echo invalid environment values. I/O failures report safe error categories (such as address-in-use or permission-denied), not raw underlying error messages. Minimal startup/error console output is temporary boundary diagnostics; the typed telemetry API is a separate deliverable.
+Errors remain typed through composition and are formatted only at the executable boundary. Startup failures do not echo invalid environment values. I/O failures report safe error categories (such as address-in-use or permission-denied), not raw underlying error messages. Console diagnostics remain independent of telemetry.
 
 There are no application background jobs in this foundation. Job supervision, cancellation of integrations, blocking work and broader error policies will be designed with the operations that need them.
+
+## Typed telemetry
+
+`Telemetry::default()` runs work without recording or exporting data. `Telemetry::from_providers` accepts caller-owned OpenTelemetry SDK providers for isolated recording. The executable uses the no-op default until D01b; no collector, background exporter or extra configuration is required.
+
+- `ourpanel.startup` starts before reading listener configuration and ends when the listener, shutdown handling and router are ready, or on startup failure. Serving and shutdown are outside this interval.
+- `ourpanel.http.request` measures router processing through response creation, not body transfer. Only 5xx responses count as server failures. Paths, queries, headers, input values and error text are not telemetry fields.
+- Each operation uses a span and correlated `ourpanel.operation.start` and `ourpanel.operation.end` logs with matching wall-clock timestamps. The end log includes monotonic elapsed seconds (`duration_s`). The `ourpanel.operation.duration` histogram uses seconds (`s`) and only `operation` and `outcome` labels.
+- Start and success are informational, failure is an error, and dropping pending work records a cancellation warning. Context is attached per poll, not across suspension. Independently spawned tasks must explicitly propagate their parent context.
 
 ## Checks
 
@@ -39,7 +70,7 @@ cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
 cargo build --locked
 
-# Extremely fast pure tests; no environment mutation, sockets or services.
+# Isolated unit tests, including in-memory telemetry; no environment mutation, sockets or services.
 cargo test --locked --lib
 
 # Separate adapter tests: in-memory HTTP, loopback servers, child processes.

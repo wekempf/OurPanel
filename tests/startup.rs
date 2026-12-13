@@ -1,11 +1,13 @@
-//! Executable boundary tests use child-local environment, never global mutation.
 use std::{ffi::OsStr, process::Output, time::Duration};
 
+use fake::{Fake, Faker};
 use tokio::{net::TcpListener, process::Command, time::timeout};
+
+const DEADLINE: Duration = Duration::from_secs(5);
 
 async fn run(address: impl AsRef<OsStr>) -> Output {
     timeout(
-        Duration::from_secs(5),
+        DEADLINE,
         Command::new(env!("CARGO_BIN_EXE_ourpanel"))
             .env("OURPANEL_LISTEN", address)
             .kill_on_drop(true)
@@ -17,33 +19,48 @@ async fn run(address: impl AsRef<OsStr>) -> Output {
 }
 
 #[tokio::test]
-async fn invalid_configuration_exits_unsuccessfully_without_echoing_input() {
-    for address in ["", "not-an-address"] {
-        let output = run(address).await;
-        assert!(!output.status.success());
-        assert!(output.stdout.is_empty());
-        let stderr = String::from_utf8(output.stderr).unwrap();
-        assert!(stderr.contains("OURPANEL_LISTEN must be an IP address and port"));
-        assert!(!stderr.contains("not-an-address"));
-    }
+async fn empty_configuration_fails_instead_of_using_the_default() {
+    let empty = "";
+
+    let output = run(empty).await;
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(diagnostic.contains("OURPANEL_LISTEN must be an IP address and port"));
 }
 
 #[tokio::test]
-async fn occupied_port_exits_unsuccessfully() {
-    let occupied = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = occupied.local_addr().unwrap().to_string();
-    let output = run(&address).await;
+async fn invalid_configuration_exits_unsuccessfully_without_echoing_input() {
+    let invalid = format!("invalid-{}", Faker.fake::<u64>());
+
+    let output = run(&invalid).await;
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
-    let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains(&format!(
-        "could not bind the HTTP listener ({})",
-        std::io::ErrorKind::AddrInUse
-    )));
-    assert!(!stderr.contains(&address));
+    assert!(diagnostic.contains("OURPANEL_LISTEN must be an IP address and port"));
+    assert!(!diagnostic.contains(&invalid));
 }
 
-/// Unix process integration requires the system `kill` command.
+#[tokio::test]
+async fn occupied_port_reports_error_kind_without_echoing_address() {
+    let occupied = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = occupied.local_addr().unwrap().to_string();
+    let expected = format!(
+        "could not bind the HTTP listener ({})",
+        std::io::ErrorKind::AddrInUse
+    );
+
+    let output = run(&address).await;
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    assert!(diagnostic.contains(&expected));
+    assert!(!diagnostic.contains(&address));
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn termination_signals_exit_successfully_after_startup() {
@@ -57,26 +74,23 @@ async fn termination_signals_exit_successfully_after_startup() {
             .kill_on_drop(true)
             .spawn()
             .unwrap();
-        let stdout = child.stdout.take().unwrap();
-        timeout(Duration::from_secs(5), async {
-            let line = BufReader::new(stdout)
-                .lines()
-                .next_line()
-                .await
-                .unwrap()
-                .unwrap();
-            assert!(line.starts_with("OurPanel listening on http://127.0.0.1:"));
-            let status = Command::new("kill")
-                .args([signal, &child.id().unwrap().to_string()])
-                .kill_on_drop(true)
-                .status()
-                .await
-                .unwrap();
-            assert!(status.success());
-            assert!(child.wait().await.unwrap().success());
-        })
-        .await
-        .expect("startup/shutdown did not complete within the test deadline");
+        let pid = child.id().unwrap().to_string();
+        let mut stdout = BufReader::new(child.stdout.take().unwrap()).lines();
+        let ready = timeout(DEADLINE, stdout.next_line())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+
+        let sent = timeout(DEADLINE, Command::new("kill").args([signal, &pid]).status())
+            .await
+            .unwrap()
+            .unwrap();
+        let exit = timeout(DEADLINE, child.wait()).await.unwrap().unwrap();
+
+        assert!(ready.starts_with("OurPanel listening on http://127.0.0.1:"));
+        assert!(sent.success(), "could not send {signal}");
+        assert!(exit.success(), "exit after {signal}: {exit}");
     }
 }
 
@@ -84,13 +98,12 @@ async fn termination_signals_exit_successfully_after_startup() {
 #[tokio::test]
 async fn non_unicode_configuration_exits_unsuccessfully() {
     use std::{ffi::OsString, os::unix::ffi::OsStringExt};
+    let invalid = OsString::from_vec(vec![0xff]);
 
-    let output = run(OsString::from_vec(vec![0xff])).await;
+    let output = run(invalid).await;
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+
     assert!(!output.status.success());
     assert!(output.stdout.is_empty());
-    assert!(
-        String::from_utf8(output.stderr)
-            .unwrap()
-            .contains("OURPANEL_LISTEN must be an IP address and port")
-    );
+    assert!(diagnostic.contains("OURPANEL_LISTEN must be an IP address and port"));
 }

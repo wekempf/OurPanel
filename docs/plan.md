@@ -179,7 +179,7 @@ Use bounded export work and bounded shutdown flush. Sink failure must not block 
 - **Development:** application, OTEL Collector and standalone Aspire Dashboard, orchestrated with mise and Podman Compose.
 - **Reference production:** local Collector, Grafana, Loki, Tempo and Prometheus, with persistent storage and bounded retention.
 
-Exact versions, exporter bridges, Compose provider, storage limits and retention remain implementation details. Standard OTLP interfaces allow alternative backends. Unit tests need neither collectors nor containers.
+The typed operation API uses native OpenTelemetry Rust 0.33.x with no-op defaults. Export configuration, Compose provider, storage limits and retention remain implementation decisions. Standard OTLP interfaces allow alternative backends. Unit tests need neither collectors nor containers.
 
 ## Delivery and operations
 
