@@ -21,7 +21,7 @@ Never commit or force-add these files, and do not copy private details into PRs,
 
 ## Repository layout
 
-The project uses one conventional Cargo package. The foundation implements executable composition, startup configuration and HTTP/server adapters. Add domain/telemetry modules and other directories when their deliverables require them rather than creating empty scaffolding. The layout below includes both implemented and future paths.
+The project uses one conventional Cargo package. The foundation implements executable composition, startup configuration, typed telemetry and HTTP/server adapters. Add domain modules and other directories when their deliverables require them rather than creating empty scaffolding. The layout below includes both implemented and future paths.
 
 ```text
 README.md                  Brief introduction, status and documentation links
@@ -39,7 +39,7 @@ src/
   domain/                  Future pure product-domain types and functions
   application/             Use cases and effect orchestration
   adapters/                HTTP, storage and external-service implementations
-  telemetry/               Future typed observability API and implementation
+  telemetry.rs             Typed operation scopes (tests under telemetry/)
 templates/                 Askama templates
 # Additional implementation directories, when needed:
 web/                       Handwritten TypeScript and client styles/assets

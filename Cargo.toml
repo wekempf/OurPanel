@@ -15,11 +15,14 @@ todo = "deny"
 unimplemented = "deny"
 
 [dependencies]
+opentelemetry = { version = "0.33.1", default-features = false, features = ["trace", "logs", "metrics"] }
+opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace", "logs", "metrics"] }
 askama = { version = "0.16.1", default-features = false, features = ["derive", "std"] }
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 
 [dev-dependencies]
+opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["testing"] }
 http-body-util = "0.1"
 tokio = { version = "1", features = ["io-util", "process"] }
 tower = { version = "0.5", features = ["util"] }

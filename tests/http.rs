@@ -4,7 +4,16 @@ use axum::{
     http::{Method, Request, StatusCode, header},
 };
 use http_body_util::BodyExt;
-use ourpanel::adapters::http::router;
+use opentelemetry::{KeyValue, trace::Status};
+use opentelemetry_sdk::{
+    logs::{InMemoryLogExporter, SdkLoggerProvider},
+    metrics::SdkMeterProvider,
+    trace::{InMemorySpanExporter, SdkTracerProvider},
+};
+use ourpanel::{
+    adapters::http::{router, router_with_telemetry},
+    telemetry::Telemetry,
+};
 use tower::ServiceExt;
 
 async fn request(method: Method, path: &str) -> axum::response::Response {
@@ -18,6 +27,38 @@ async fn request(method: Method, path: &str) -> axum::response::Response {
         )
         .await
         .unwrap()
+}
+
+#[tokio::test]
+async fn telemetry_uses_one_operation_for_known_and_unknown_paths_without_recording_input() {
+    let spans = InMemorySpanExporter::default();
+    let logs = InMemoryLogExporter::default();
+    let traces = SdkTracerProvider::builder()
+        .with_simple_exporter(spans.clone())
+        .build();
+    let logger = SdkLoggerProvider::builder()
+        .with_simple_exporter(logs.clone())
+        .build();
+    let metrics = SdkMeterProvider::default();
+    let app = router_with_telemetry(Telemetry::from_providers(&traces, &logger, &metrics));
+    for (uri, expected) in [
+        ("/health?synthetic-private", StatusCode::OK),
+        ("/synthetic-private", StatusCode::NOT_FOUND),
+    ] {
+        let request = Request::builder().uri(uri).body(Body::empty()).unwrap();
+        assert_eq!(
+            app.clone().oneshot(request).await.unwrap().status(),
+            expected
+        );
+    }
+    let spans = spans.get_finished_spans().unwrap();
+    assert_eq!(spans.len(), 2);
+    for span in spans {
+        assert_eq!(span.name, "ourpanel.http.request");
+        assert_eq!(span.status, Status::Ok);
+        assert_eq!(span.attributes, [KeyValue::new("outcome", "success")]);
+    }
+    assert!(!format!("{:?}", logs.get_emitted_logs().unwrap()).contains("synthetic-private"));
 }
 
 #[tokio::test]
