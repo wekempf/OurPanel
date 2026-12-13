@@ -2,7 +2,7 @@
 
 Deliver the in-home Today/calendar page and shared persistent whiteboard described in [plan.md](plan.md). Follow [development guidelines](../AGENTS.md) for implementation and review.
 
-**Status:** application implementation has not started. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
+**Status:** D01's runnable foundation is implemented, locally verified and locally reviewed, pending hosted CI verification. Calendar, whiteboard and deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
 
 ## Release scope
 
@@ -25,12 +25,13 @@ Mobile access, additional organizer features and extension infrastructure follow
 
 | Done | ID | Deliverable | Depends on | Status | PR / evidence |
 |---|---|---|---|---|---|
-| [ ] | D01 | Runnable foundation and fast checks | A1, A12 | Not started | — |
+| [ ] | D01 | Runnable foundation and fast checks | A1, A12 (D01 decisions resolved) | Blocked | [PR #2](https://github.com/wekempf/OurPanel/pull/2); hosted jobs blocked before execution |
 | [ ] | D01a | Typed telemetry API and operation scopes | D01, A8 | Not started | — |
 | [ ] | D01b | OTEL export and lifecycle | D01a, A8 | Not started | — |
 | [ ] | D01c | Local container stack and tasks | D01b, A7, A9 | Not started | — |
 | [ ] | D01d | Typed runtime release decisions | D01, A11 | Not started | — |
 | [ ] | D01e | Reusable outbound resilience | D01a, A14 | Not started | — |
+| [ ] | D01f | Conventional Commit enforcement | D01 | Blocked | [PR #2](https://github.com/wekempf/OurPanel/pull/2); local hooks verified, hosted execution blocked |
 | [ ] | D02 | Touch-first application shell | D01, D01d | Not started | — |
 | [ ] | D03 | Fixture browser-test harness | D02, A1 | Not started | — |
 | [ ] | D04 | Today page with synthetic events | D02 | Not started | — |
@@ -53,7 +54,7 @@ These are concrete implementation questions, not competing architecture proposal
 
 | ID | Established direction | Remaining decisions |
 |---|---|---|
-| A1 | Fast Rust unit tests, Playwright integration, GitHub Actions, no coverage percentage gate | Commands, coverage tool, TypeScript/browser toolchain, CI job boundaries |
+| A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | TypeScript/browser toolchain deferred to later deliverables |
 | A2 | LAN-first dashboard, passkeys, multiple credentials, limited kiosk session, protected settings, reset | Session/enrollment policy, password fallback if any, WebAuthn library, RP ID/origin setup, CSRF policy, reset authorization |
 | A3 | SQLite default, UI-owned application settings, OpenBao adapter, alternate-store boundary | SQLite crate, migrations, image placement, concurrency, manager authentication/policies, bootstrap and backup procedures |
 | A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence | Calendar/time libraries, refresh interval, horizon, cache and malformed-data policy |
@@ -64,8 +65,8 @@ These are concrete implementation questions, not competing architecture proposal
 | A9 | mise + Podman Compose; Aspire dev backend; local production telemetry | Compose provider/version, backend configuration, storage/resource limits, retention |
 | A10 | GitHub Actions builds and OCI deployment support | Registry/publication policy, deployment trigger/authority, execution and rollback flow |
 | A11 | Typed immutable release decisions, independent of ordinary settings | Service-free toggle provider/storage, defaults, editing/seeding, reload/error policy |
-| A12 | Tokio, pure domain, typed `Result` errors | Task supervision, cancellation/shutdown, blocking execution and error-boundary details |
-| A13 | Reproducible open-source application delivery | Project license, Rust toolchain/support policy, dependency/asset checks and artifact policy |
+| A12 | D01 resolved: Tokio, loopback default, typed startup/serve errors, SIGINT/SIGTERM with 10-second graceful drain; no application jobs | Job supervision, integration cancellation, blocking execution and broader error boundaries deferred to affected operations |
+| A13 | Rust 1.97.1 pinned for D01; locked dependencies and reproducible application builds; MIT project license recorded in `LICENSE` and Cargo metadata | Broader support policy, dependency/asset checks and release artifact policy |
 | A14 | Reusable retries and circuit breakers | Libraries, classifier, policy ordering, budgets, breaker accounting/scope and deterministic testing |
 
 ## Definition of done for every PR
@@ -85,12 +86,14 @@ These are concrete implementation questions, not competing architecture proposal
 
 ### D01 — Runnable foundation and fast checks
 
-- [ ] Create one Rust package with minimal Axum server, Askama page and health endpoint.
-- [ ] Document toolchain and local build/run/check commands.
-- [ ] Add GitHub Actions build/check workflow without deployment credentials or homelab access for PR jobs.
-- [ ] Distinguish pure unit tests from HTTP adapter tests; unit path performs no network I/O.
-- [ ] Produce a coverage report and record baseline unit runtime without a numeric gate.
-- [ ] Keep initial scope to executable composition, page/health behavior and quality checks.
+- [x] Create one Rust package with minimal Axum server, Askama page and health endpoint.
+- [x] Document toolchain and local build/run/check commands in [development.md](development.md).
+- [x] Add GitHub Actions build/check workflow without deployment credentials or homelab access for PR jobs; syntax and commands verified locally.
+- [x] Distinguish pure unit tests from HTTP adapter tests; unit path performs no network I/O.
+- [x] Produce a coverage report and record baseline unit runtime without a numeric gate.
+- [x] Keep initial scope to executable composition, page/health behavior and quality checks.
+- [x] Review the implementation and resolve identified D01 issues.
+- [ ] Observe the hosted workflow after publication before marking D01 Done.
 
 ### D01a — Typed telemetry API
 
@@ -136,6 +139,18 @@ These are concrete implementation questions, not competing architecture proposal
 - [ ] Prevent retry amplification and unsafe write replay.
 - [ ] Emit typed outcome/state telemetry without private payloads.
 - [ ] Use deterministic unit tests and separate local-server tests for actual timeout/failure behavior.
+
+### D01f — Conventional Commit enforcement
+
+Developer-workflow follow-up to D01's locally reviewed foundation; separate from application functionality. Both deliverables still await hosted CI verification.
+
+- [x] Select lightweight validation tooling and define the accepted Conventional Commit format consistently with `AGENTS.md`.
+- [x] Provide versioned commit-message validation and an explicit, documented local hook installation command; do not silently change contributors' Git configuration.
+- [x] Validate accepted/rejected messages with fast isolated tests and actionable error feedback.
+- [x] Configure the same policy in CI; define merge-commit/PR policy explicitly.
+- [x] Verify installation and a real local commit rejection in an isolated temporary repository.
+- [x] Configure required-check/branch protection and verify settings through GitHub's API.
+- [ ] Observe hosted workflow checks before claiming end-to-end enforcement.
 
 ### D02 — Application shell
 
@@ -287,4 +302,32 @@ Investigate private calendar connectivity early after its decision gate is resol
 
 ## Implementation evidence
 
-Add concise PR references, verification results and acceptance evidence here as deliverables are completed. Keep this section factual and current; it is not a conversation or alternative-design archive.
+### D01 — locally reviewed, awaiting hosted CI
+
+Review branch: `feature/runnable-foundation`; [PR #2](https://github.com/wekempf/OurPanel/pull/2). Foundation commit: `b2a6283c61f43e1e2e6d14f02300914997a6303d`.
+
+Push and PR workflows triggered, but GitHub could not start any jobs. [PR workflow run](https://github.com/wekempf/OurPanel/actions/runs/49031827211). Hosted infrastructure availability must be restored and checks rerun; no hosted build/test success is claimed.
+
+- Rust 1.97.1; `cargo fmt --all --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo build --locked` and `cargo test --locked --all-targets` pass locally.
+- 17 tests pass: 4 pure unit tests, 5 in-memory HTTP tests, 4 loopback lifecycle tests and 4 executable-boundary tests (Linux).
+- HTTP checks cover HTML/liveness responses, HEAD, 404 and method rejection. Lifecycle checks cover actual HTTP, graceful in-flight completion, forced drain deadline, structured signal failure, invalid/non-Unicode startup configuration, occupied port and real SIGINT/SIGTERM process exits.
+- `cargo llvm-cov` 0.9.4 produces `target/coverage/lcov.info`: 83.21% line coverage without a percentage gate. Coverage includes application/executable code and excludes integration-test source files.
+- Warm offline unit-command wall time: median 0.1068 seconds across five runs; pure harness under 0.01 seconds. See [development.md](development.md) for commands and limitations.
+- Workflow syntax passes actionlint 1.7.7. Hosted execution remains blocked before job startup; no deployment credentials or homelab access are configured.
+- Local Markdown links and whitespace checks pass. Gitleaks 8.24.3 finds no secrets in the tracked/new publishable file set; ignored installation notes and build outputs are excluded.
+- Commit-hook enforcement is implemented separately in D01f below; D01 itself does not install hooks.
+- Local implementation review found no blocking architectural issues in D01. Corrected loss of actionable I/O failure categories in startup/server diagnostics without printing raw error chains or configured addresses; strengthened the occupied-port executable test and documented the diagnostic rule in `AGENTS.md`.
+- Post-review verification: formatting, offline locked Clippy (`--all-targets`, warnings denied), build and all 17 tests pass. Coverage and runtime figures above are the original baseline, not remeasured after the diagnostic changes. Hosted CI remains unverified.
+
+### D01f — local verification, awaiting hosted CI
+
+- `mise.toml` pins Lefthook 2.3.2 and cocogitto 7.0.0. Explicit `mise exec -- lefthook install` installed `pre-commit` and `commit-msg` in the current clone.
+- `scripts/guardrails.py` is shared by hooks and CI. Pre-commit rejects index/working-tree discrepancies and non-ignored untracked files, then runs pure policy tests, formatting, offline locked Clippy and all Rust tests sequentially. No automatic formatting, staging or stashing occurs.
+- Message policy requires lowercase standard type and scope, a nonempty description, and at most 72 summary characters. Merge/revert messages have no exemption; imperative wording remains a review rule. CI validates new commit ranges and PR titles, without shell interpolation of event text.
+- `mise exec -- python3 -m unittest discover -s scripts/tests -v`: 12 tests pass, including real Lefthook installation and successful/rejected Git commits in isolated temporary repositories, unchanged index/worktree on rejection, Cargo failure propagation, cocogitto type rejection, CI bypass detection and synthetic GitHub event handling. Cargo is stubbed only in hook orchestration tests; no project history is modified.
+- `mise exec -- python3 scripts/guardrails.py check` and `cargo build --locked --offline` pass against the real application: 17 Rust tests. Three warm shared-check runs took 1.13, 1.06 and 1.15 seconds (median 1.13 seconds), excluding hook dispatch/index inspection. Tooling tests took about 5.4 seconds.
+- `lefthook validate` and actionlint 1.7.7 pass. GitHub API verification confirms `main` requires PRs, up-to-date branches, resolved conversations and all three named GitHub Actions checks, including for administrators; force pushes and deletion are disabled. Linear history is required, with squash/rebase merges and PR-title squash summaries. Required second-person approvals remain zero for the single-collaborator repository. Hosted workflows triggered but jobs could not start; D01f is blocked on hosted execution.
+- `README.md` documents manually installed prerequisites, mise-managed tools, optional verification tools and per-clone hook installation. Contribution guidance and `AGENTS.md` require hook use for human/AI contributors; passing CI is not proof that local hooks ran. Only GitHub Dependabot-generated commits are exempt from local hook execution, never from CI/message checks or maintainer review.
+- Root `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` provide contributor requirements, honest pre-release security status and community expectations. GitHub private vulnerability reporting is verified enabled; dedicated security/conduct email addresses remain TBD.
+- Dependabot alerts were already enabled; security-update PRs are now enabled and verified through GitHub's API. `.github/dependabot.yml` configures weekly Cargo/GitHub Actions updates and scoped messages. Version updates await publication of the configuration on `main`. Mise/toolchain/coverage-tool pins and license review remain separate concerns.
+- GitHub issue forms cover bugs, feature requests and hardware/hosting reports with synthetic/redacted evidence guidance. Issue configuration links private security reporting; the PR template records verification and mandatory hook use with the narrow Dependabot exception. Forms become available through GitHub after publication on the default branch.

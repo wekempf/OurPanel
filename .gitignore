@@ -1,2 +1,15 @@
 # Private installation context for local contributors and coding agents.
 /local/
+
+# Build outputs and local coverage artifacts.
+/target/
+*.profraw
+*.profdata
+
+# Local Python developer-tool caches.
+__pycache__/
+*.pyc
+
+# Local hook overrides must not become shared policy.
+/lefthook-local.yml
+/lefthook-local.yaml

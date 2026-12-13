@@ -4,7 +4,7 @@ OurPanel separates the display client from the application server. A touchscreen
 
 This is a community-maintained guide. **Contribute devices, hosting recipes, corrections and compatibility reports through pull requests.** A listing here is not a certification or purchase recommendation.
 
-**Current status:** OurPanel is pre-implementation. There are no completed application compatibility reports yet. Container images, platform-specific instructions and measured requirements will be documented as they become available. Personal validation targets belong in private installation notes until an explicitly contributed report is ready.
+**Current status:** OurPanel has a development HTTP/template foundation, not yet a functional household dashboard. There are no completed hardware or production-hosting compatibility reports yet. Container images, platform-specific instructions and measured requirements will be documented as they become available. Personal validation targets belong in private installation notes until an explicitly contributed report is ready.
 
 ## General requirements
 

@@ -2,7 +2,7 @@
 
 OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen browser. Use **OurPanel** in prose and `ourpanel` for package, executable, repository and image identifiers.
 
-**Status:** pre-implementation. The exploratory skill and its command wrapper exist; application code and deployment tooling have not been implemented. Track progress in [christmas-release.md](christmas-release.md).
+**Status:** the runnable HTTP/template foundation is implemented, locally verified and locally reviewed, pending hosted CI verification. Calendar, whiteboard, setup and deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
 
 ## Product scope
 
@@ -205,4 +205,4 @@ Development tasks start/stop the local stack, report readiness and show logs. No
 
 Keep the root README a concise entry point. Detailed specifications, setup, testing and operations belong in `docs/`. Document current behavior and the plan, not conversation history or rejected alternatives. This plan is a maintained project specification, not a personal deployment checklist. Optional, Git-ignored `local/installation.md` supplies private installation context for local work; it is not required to contribute and must not be published.
 
-Unresolved choices are tracked explicitly in [christmas-release.md](christmas-release.md). They must be resolved before the affected implementation, not silently promoted into requirements. The project license must be selected before public distribution.
+Unresolved choices are tracked explicitly in [christmas-release.md](christmas-release.md). They must be resolved before the affected implementation, not silently promoted into requirements. The project is licensed under the [MIT License](../LICENSE). Review third-party dependency and asset licenses and preserve required notices before distribution.

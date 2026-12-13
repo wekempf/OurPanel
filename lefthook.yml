@@ -1,0 +1,12 @@
+min_version: 2.3.2
+
+# Keep Cargo commands sequential: parallel jobs contend for its build lock.
+pre-commit:
+  commands:
+    checks:
+      run: mise exec -- python3 scripts/guardrails.py check --staged
+
+commit-msg:
+  commands:
+    conventional:
+      run: mise exec -- python3 scripts/guardrails.py message "{1}"
