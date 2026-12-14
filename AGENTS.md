@@ -30,6 +30,8 @@
 - Use one conventional Rust package: Cargo manifest/lockfile at the root, code under `src/`, Rust integration tests under `tests/`, and browser/deployment resources as needed. See the [repository layout](docs/development.md#repository-layout).
 - Do not create empty speculative scaffolding.
 - Stack: Tokio, Axum, Askama, SQLite by default, HTMX and small handwritten TypeScript modules compiled to browser JavaScript.
+- Pin external development tools in `mise.toml` and use `mise run` or `mise exec` locally and in CI, even if the host already has those tools. Keep Rust components in `rust-toolchain.toml`, libraries in the package manifest and lockfile, and container images pinned by digest. Avoid global tool installations.
+- List dependencies in `README.md`, separating genuine host/bootstrap requirements from project-managed tools, libraries and optional stack images. Keep versions and instructions aligned with the manifests. Never require Podman to run the bare server or unit tests.
 - Keep runtime assets local and lean. Development tooling does not imply a production Node runtime.
 - First-party features run in process; optional out-of-process integrations follow later.
 

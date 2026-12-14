@@ -1,103 +1,91 @@
 # OurPanel
 
-OurPanel is a self-hosted family dashboard project for a wall-mounted touchscreen. The first release will bring together a read-only family iCloud calendar and one shared, persistent whiteboard, with a portrait-optimized layout.
+OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen. The first release will combine a read-only iCloud family calendar and a shared, persistent whiteboard in a portrait-friendly layout.
 
-**Today, only the development foundation runs:** a Rust server with an introduction page and a health endpoint. Calendar, whiteboard, persistence, authentication and first-run setup are not implemented. Do not expose this server publicly or supply household credentials or private data.
-
-The instructions below are for local development, not a household installation. Follow the [release tracker](docs/christmas-release.md) for progress.
+**The development server currently serves an introduction page and `/health`.** You can inspect startup and HTTP telemetry in a local Aspire Dashboard. Calendar, whiteboard, storage, authentication and first-run setup are not implemented. Keep this development build private and use only synthetic data.
 
 ## Required tooling
 
-Linux is the locally verified development platform; other platforms are not yet verified. Install these prerequisites and make their commands available on `PATH`:
+### Bootstrap dependencies — install on the host
 
-| Prerequisite | What to install |
+Linux is the locally verified development platform. Keep these tools on `PATH`, including when Git runs from an editor.
+
+| Dependency | Purpose |
 |---|---|
-| [Git](https://git-scm.com/downloads) | Install through your OS package manager to clone the repository and contribute. |
-| Native build tools | A C compiler/linker and platform development libraries. On Ubuntu, use `build-essential`. |
-| [rustup](https://rustup.rs/) | Follow the official installer to get `rustup` and `cargo`. [`rust-toolchain.toml`](rust-toolchain.toml) selects Rust 1.97.1, rustfmt, Clippy and LLVM tools; rustup downloads them on demand. |
-| [Python 3.10+](https://www.python.org/downloads/) | Install `python3` through your OS package manager. Developer checks use only the standard library—no pip packages or virtual environment. |
-| [mise](https://mise.jdx.dev/getting-started.html) | Follow the installation instructions. Keep `mise` on `PATH` when running Git, including from an editor. |
-| POSIX shell and `kill` executable | Required by hooks and Unix process tests. Usually included with the OS; Ubuntu supplies `sh` through `dash` and `kill` through `procps`. |
+| [Git](https://git-scm.com/downloads) | Clone the repository and run contribution checks. |
+| [mise](https://mise.jdx.dev/getting-started.html) | Install project tools and run tasks. Local checks and CI use 2026.10.25. |
+| [rustup](https://rustup.rs/) | Supply Cargo and the Rust toolchain selected by the repository. |
+| Native build tools, POSIX shell and `kill` | Compile Rust and native dependencies, run hooks and test process shutdown. |
+| `curl` and CA certificates | Download installers over HTTPS. |
+| [Rootless Podman](https://podman.io/docs/installation) **only for the container stack** | Container builds and networking. On Ubuntu, use `podman`, `uidmap`, `slirp4netns`, `netavark` and `aardvark-dns`. See [host requirements](docs/development.md#local-development-stack). |
 
-On Ubuntu, install the OS packages first:
+On Ubuntu, install the base OS packages, then follow the mise and rustup links above:
 
 ```sh
 sudo apt update
-sudo apt install git build-essential python3 curl ca-certificates dash procps
+sudo apt install git build-essential curl ca-certificates dash procps
 ```
 
-Then install **rustup and mise** using the links above. `curl` and CA certificates support HTTPS installer downloads.
+### Project-managed dependencies — no separate installation
 
-The setup below uses mise to install pinned versions of **Lefthook** (Git hooks) and **cocogitto** (Conventional Commit validation). You do not need to install them separately. Initial tool and dependency downloads require network access; subsequent checks can run offline.
+| Managed by | Dependencies |
+|---|---|
+| [mise.toml](mise.toml) — scripts and Compose | Python 3.13.18, uv 0.13.15 and podman-compose 1.6.0. |
+| mise — Git hooks | Lefthook 2.3.2 and cocogitto 7.0.0 for commit validation. |
+| mise — verification | cargo-llvm-cov 0.9.4 for coverage, actionlint 1.7.7 for workflows and Gitleaks 8.24.3 for secret scanning. |
+| [rust-toolchain.toml](rust-toolchain.toml) | Rust 1.97.1, rustfmt, Clippy and LLVM tools, installed on demand by rustup. |
+| [Cargo.toml](Cargo.toml) and [Cargo.lock](Cargo.lock) | Tokio, Axum, Askama, OpenTelemetry API/SDK/OTLP and reqwest. Tests also use fake, http-body-util, Tower, opentelemetry-proto and prost. The lockfile records exact versions and transitive dependencies. |
+| [Development stack](deploy/dev/compose.yaml) and [Containerfile](deploy/dev/Containerfile) | Podman pulls digest-pinned Rust 1.97.1 and distroless CC Debian 13 images, OpenTelemetry Collector Contrib 0.167.0 and Aspire Dashboard 13.6.5. |
 
-Node.js, browser tooling, Podman, a database service and OpenBao are **not needed for the current foundation**.
+No system Python, global Compose provider, Node.js, database service or secret manager is needed. Initial downloads require network access.
 
 ## Getting started
 
-### 1. Clone the repository
+Clone the repository (or your fork), enter the checkout and review `mise.toml` before trusting it:
 
 ```sh
 git clone https://github.com/wekempf/OurPanel.git
 cd OurPanel
-```
-
-Use your fork's URL instead if you plan to contribute through a fork.
-
-### 2. Install development tools and hooks
-
-Review [`mise.toml`](mise.toml) and [`lefthook.yml`](lefthook.yml), then run from the repository root:
-
-```sh
 mise trust mise.toml
 mise install
-cargo fetch --locked
-mise exec -- lefthook install
 ```
 
-Install both hooks **in every clone before committing**. Cloning or building does not install them. If you already use Git hooks or `core.hooksPath`, reconcile that setup first; do not force an overwrite.
+Choose **one** way to run the server. Both use **http://127.0.0.1:3000**. Open `/health` to see `ok`; it indicates HTTP liveness, not application readiness.
 
-### 3. Run checks and start the server
+### Run directly
 
 ```sh
-mise exec -- python3 scripts/guardrails.py check
-cargo run --locked
+mise run run
 ```
 
-Open **http://127.0.0.1:3000** to see the introduction page. `/health` returns `ok`; it reports process liveness, not application readiness. Stop the server with **Ctrl-C**.
+Stop with **Ctrl-C**. This path needs no Podman or collector. [OTLP export](docs/development.md#otlp-export) is off by default.
 
-The shared check command runs formatting checks, Clippy with warnings denied, and all Rust tests. The pre-commit hook runs these checks too, but also requires the index and working tree to match, with no non-ignored untracked files. Stage only intended changes or manually set unrelated work aside; hooks never stage or stash for you. The commit-message hook checks scoped Conventional Commits.
+### Run with Aspire Dashboard
 
-See the [development guide](docs/development.md) for listener configuration, shutdown behavior and individual test commands.
+```sh
+mise run dev
+```
 
-## Optional developer tools
-
-These tools are not required to start the application or run the commit hooks:
-
-| Tool | Purpose and command |
-|---|---|
-| cargo-llvm-cov 0.9.4 | Local coverage reports. Install with `cargo install cargo-llvm-cov --version 0.9.4 --locked`, then follow the [coverage instructions](docs/development.md#coverage). CI installs it separately. |
-| actionlint 1.7.7 | Workflow syntax checks: `mise exec actionlint@1.7.7 -- actionlint .github/workflows/check.yml`. |
-| Gitleaks 8.24.3 | Secret scanning. Start with `mise exec gitleaks@8.24.3 -- gitleaks --help`; scan publishable content only, excluding private `local/` notes and build outputs. |
+This builds and starts the three containers, then waits for logs, traces and metrics in [Aspire Dashboard](http://127.0.0.1:18888). The dashboard is unauthenticated and bound to loopback for local development only. Use `mise run dev:logs` to follow container output and `mise run dev:down` to stop the stack. See the [stack guide](docs/development.md#local-development-stack) for troubleshooting and reset behavior.
 
 ## Contributing and getting help
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before starting work. Keep PRs focused and tested, discuss architectural changes first, and follow the [development guidelines](AGENTS.md). Use scoped Conventional Commit messages and PR titles, such as `fix(http): handle invalid requests`.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and review [lefthook.yml](lefthook.yml). Before committing in **every clone**, run:
 
-**Human and AI contributors must use the repository's pre-commit and commit-msg hooks. PRs submitted without using them will be rejected, even if CI passes.** Only GitHub Dependabot-generated commits are exempt from local hooks; all CI checks, message rules and maintainer review still apply.
+```sh
+cargo fetch --locked
+mise exec -- lefthook install
+mise run check
+```
 
-- **Bugs, ideas and compatibility reports:** use the [issue forms](https://github.com/wekempf/OurPanel/issues/new/choose). Include synthetic reproductions and redact private data.
-- **Security vulnerabilities:** follow [SECURITY.md](SECURITY.md) and report privately, not in public issues.
-- **Community conduct:** see the [community expectations and contact guidance](CODE_OF_CONDUCT.md).
+If you already use hooks or `core.hooksPath`, reconcile them first; never force an overwrite. **Human and AI contributors must use both `pre-commit` and `commit-msg`. PRs without hook use will be rejected even if CI passes.** Only GitHub Dependabot-generated commits are exempt from local hooks. All CI checks, message rules and maintainer review still apply.
 
-## Further reading
+Use scoped Conventional Commit messages and PR titles, for example `fix(http): handle invalid requests`. The pre-commit hook requires the working tree to match the index with no non-ignored untracked files. It never stages or stashes work for you. See the [development guide](docs/development.md) for checks, coverage and CI.
 
-The current server uses Tokio, Axum and Askama. Storage, browser interactions, deployment and observability remain planned; the documents below distinguish those decisions from implemented behavior.
-
-- [Development guide](docs/development.md) — configuration, checks, coverage and CI.
-- [Product and architecture plan](docs/plan.md) — scope, design and planned capabilities.
-- [Release tracker](docs/christmas-release.md) — deliverables and verification evidence.
-- [Hardware and hosting guide](docs/hardware.md) — requirements and community compatibility reports, not blanket support claims.
-- [Documentation index](docs/README.md) — project guides and contribution resources.
+- [Issue forms](https://github.com/wekempf/OurPanel/issues/new/choose) — bugs, ideas and compatibility reports. Use synthetic reproductions and redact private data.
+- [Security policy](SECURITY.md) — report vulnerabilities privately.
+- [Community expectations](CODE_OF_CONDUCT.md) and [development guidelines](AGENTS.md).
+- [Documentation index](docs/README.md), [product plan](docs/plan.md), [release tracker](docs/christmas-release.md) and [hardware and hosting guide](docs/hardware.md).
 
 ## License
 

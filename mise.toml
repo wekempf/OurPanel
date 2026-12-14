@@ -1,3 +1,41 @@
 [tools]
+python = "3.13.18"
+uv = "0.13.15"
+"pypi:podman-compose" = "1.6.0"
+"github:taiki-e/cargo-llvm-cov" = "0.9.4"
+actionlint = "1.7.7"
+gitleaks = "8.24.3"
 lefthook = "2.3.2"
 cocogitto = "7.0.0"
+
+[tasks.run]
+description = "Run the server directly, without Podman"
+run = "cargo run --locked"
+
+[tasks.dev]
+description = "Build and start OurPanel, the Collector and Aspire; verify telemetry"
+run = "python3 scripts/dev.py up"
+
+[tasks."dev:logs"]
+description = "Follow the development stack logs"
+run = "python3 scripts/dev.py logs"
+
+[tasks."dev:down"]
+description = "Stop the stack without deleting named volumes"
+run = "python3 scripts/dev.py down"
+
+[tasks."dev:reset"]
+description = "Remove this checkout's development containers and volumes"
+confirm = "Remove this checkout's development stack and its data volumes?"
+run = "python3 scripts/dev.py reset"
+
+[tasks.check]
+description = "Run the shared formatting, lint and test checks"
+run = "python3 scripts/guardrails.py check"
+
+[tasks.coverage]
+description = "Generate the LCOV report with the project coverage binary"
+run = '''
+mkdir -p target/coverage
+cargo-llvm-cov llvm-cov --locked --all-targets --ignore-filename-regex '(^|/)tests/' --lcov --output-path target/coverage/lcov.info
+'''

@@ -1,6 +1,9 @@
 # Private installation context for local contributors and coding agents.
 /local/
 
+# Temporary worktrees and local verification files.
+/.temp/
+
 # Build outputs and local coverage artifacts.
 /target/
 *.profraw

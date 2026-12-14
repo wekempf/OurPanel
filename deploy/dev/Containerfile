@@ -1,0 +1,12 @@
+FROM docker.io/library/rust:1.97.1-slim-trixie@sha256:8e8cf8f7fd54a2d23d5a743b3a03f56e26b6c774276c33fa0595111704ebb15c AS build
+WORKDIR /build
+COPY Cargo.toml Cargo.lock ./
+COPY src/ src/
+COPY templates/ templates/
+RUN CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0 cargo build --locked --bin ourpanel
+
+FROM gcr.io/distroless/cc-debian13@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
+COPY --from=build /build/target/debug/ourpanel /usr/local/bin/ourpanel
+USER 65532:65532
+EXPOSE 3000
+ENTRYPOINT ["/usr/local/bin/ourpanel"]

@@ -1,19 +1,23 @@
-//! Operation boundaries only. Inputs, responses and errors are never formatted here.
+//! Operation boundaries only. Never format raw request targets, payloads or errors.
 use std::{
     sync::Arc,
     time::{Instant, SystemTime},
 };
 
-use axum::response::Response;
+use axum::{
+    extract::MatchedPath,
+    http::{Method, StatusCode},
+    response::Response,
+};
 use opentelemetry::{
     Context, KeyValue,
     context::FutureExt,
     logs::{LogRecord, Logger, LoggerProvider, Severity},
     metrics::{Histogram, MeterProvider},
-    trace::{Status, TraceContextExt, Tracer, TracerProvider},
+    trace::{SpanKind, Status, TraceContextExt, Tracer, TracerProvider},
 };
 use opentelemetry_sdk::{
-    logs::{SdkLogger, SdkLoggerProvider},
+    logs::{SdkLogRecord, SdkLogger, SdkLoggerProvider},
     metrics::SdkMeterProvider,
     trace::{SdkTracer, SdkTracerProvider},
 };
@@ -27,17 +31,43 @@ struct Signals {
     duration: Histogram<f64>,
 }
 
-#[derive(Clone, Copy)]
 enum Operation {
     Startup,
-    HttpRequest,
+    HttpRequest {
+        method: &'static str,
+        route: Option<MatchedPath>,
+    },
 }
 
+const METHOD: &str = "http.request.method";
+const ROUTE: &str = "http.route";
+const STATUS_CODE: &str = "http.response.status_code";
+
 impl Operation {
-    fn name(self) -> &'static str {
+    fn name(&self) -> &'static str {
         match self {
             Self::Startup => "ourpanel.startup",
-            Self::HttpRequest => "ourpanel.http.request",
+            Self::HttpRequest { .. } => "ourpanel.http.request",
+        }
+    }
+
+    fn description(&self) -> String {
+        match self {
+            Self::Startup => self.name().into(),
+            Self::HttpRequest { method, route } => {
+                let template = route.as_ref().map_or("<unmatched>", MatchedPath::as_str);
+                format!("{method} {template}")
+            }
+        }
+    }
+
+    fn annotate(&self, record: &mut SdkLogRecord) {
+        record.add_attribute("operation", self.name());
+        if let Self::HttpRequest { method, route } = self {
+            record.add_attribute(METHOD, *method);
+            if let Some(template) = route {
+                record.add_attribute(ROUTE, template.as_str().to_owned());
+            }
         }
     }
 }
@@ -46,6 +76,7 @@ impl Operation {
 enum Outcome {
     Success,
     Failure,
+    Response(StatusCode),
     Cancelled,
 }
 
@@ -68,12 +99,36 @@ impl Telemetry {
     }
 
     pub async fn startup<T, E>(&self, work: impl Future<Output = Result<T, E>>) -> Result<T, E> {
-        self.observe(Operation::Startup, work, Result::is_err).await
+        self.observe(Operation::Startup, work, |result| {
+            if result.is_err() {
+                Outcome::Failure
+            } else {
+                Outcome::Success
+            }
+        })
+        .await
     }
 
-    pub(crate) async fn http_request(&self, work: impl Future<Output = Response>) -> Response {
-        self.observe(Operation::HttpRequest, work, |response| {
-            response.status().is_server_error()
+    pub(crate) async fn http_request(
+        &self,
+        method: Method,
+        route: Option<MatchedPath>,
+        work: impl Future<Output = Response>,
+    ) -> Response {
+        let method = match method {
+            Method::GET => "GET",
+            Method::HEAD => "HEAD",
+            Method::POST => "POST",
+            Method::PUT => "PUT",
+            Method::PATCH => "PATCH",
+            Method::DELETE => "DELETE",
+            Method::OPTIONS => "OPTIONS",
+            Method::CONNECT => "CONNECT",
+            Method::TRACE => "TRACE",
+            _ => "_OTHER",
+        };
+        self.observe(Operation::HttpRequest { method, route }, work, |response| {
+            Outcome::Response(response.status())
         })
         .await
     }
@@ -82,22 +137,33 @@ impl Telemetry {
         &self,
         operation: Operation,
         work: impl Future<Output = T>,
-        failed: impl FnOnce(&T) -> bool,
+        classify: impl FnOnce(&T) -> Outcome,
     ) -> T {
         let Some(signals) = self.0.as_deref() else {
             return work.await;
         };
         let start = SystemTime::now();
         let clock = Instant::now();
-        let span = signals
+        let description = operation.description();
+        let mut builder = signals
             .tracer
-            .span_builder(operation.name())
-            .with_start_time(start)
-            .start(&signals.tracer);
+            .span_builder(description.clone())
+            .with_start_time(start);
+        if let Operation::HttpRequest { method, route } = &operation {
+            let mut attributes = vec![KeyValue::new(METHOD, *method)];
+            if let Some(template) = route {
+                attributes.push(KeyValue::new(ROUTE, template.as_str().to_owned()));
+            }
+            builder = builder
+                .with_kind(SpanKind::Server)
+                .with_attributes(attributes);
+        }
+        let span = builder.start(&signals.tracer);
         let context = Context::current_with_span(span);
         let mut scope = Scope {
             signals,
             operation,
+            description,
             clock,
             context: context.clone(),
             outcome: Outcome::Cancelled,
@@ -106,17 +172,14 @@ impl Telemetry {
             let _entered = context.clone().attach();
             let mut record = signals.logger.create_log_record();
             record.set_event_name("ourpanel.operation.start");
+            record.set_body(format!("{} started", scope.description).into());
             record.set_timestamp(start);
             record.set_severity_number(Severity::Info);
-            record.add_attribute("operation", operation.name());
+            scope.operation.annotate(&mut record);
             signals.logger.emit(record);
         }
         let result = work.with_context(context).await;
-        scope.outcome = if failed(&result) {
-            Outcome::Failure
-        } else {
-            Outcome::Success
-        };
+        scope.outcome = classify(&result);
         result
     }
 }
@@ -125,6 +188,7 @@ impl Telemetry {
 struct Scope<'a> {
     signals: &'a Signals,
     operation: Operation,
+    description: String,
     clock: Instant,
     context: Context,
     outcome: Outcome,
@@ -136,7 +200,10 @@ impl Drop for Scope<'_> {
         let end = SystemTime::now();
         let _entered = self.context.clone().attach();
         let (outcome, severity, status) = match self.outcome {
-            Outcome::Success => ("success", Severity::Info, Status::Ok),
+            Outcome::Response(code) if code.is_server_error() => {
+                ("failure", Severity::Error, Status::error("failure"))
+            }
+            Outcome::Success | Outcome::Response(_) => ("success", Severity::Info, Status::Ok),
             Outcome::Failure => ("failure", Severity::Error, Status::error("failure")),
             Outcome::Cancelled => ("cancelled", Severity::Warn, Status::Unset),
         };
@@ -147,9 +214,20 @@ impl Drop for Scope<'_> {
         span.set_status(status);
         let mut record = self.signals.logger.create_log_record();
         record.set_event_name("ourpanel.operation.end");
+        let description = &self.description;
+        let message = match self.outcome {
+            Outcome::Response(code) => {
+                let number = i64::from(code.as_u16());
+                span.set_attribute(KeyValue::new(STATUS_CODE, number));
+                record.add_attribute(STATUS_CODE, number);
+                format!("{description} → {code} ({elapsed:.6} s)")
+            }
+            _ => format!("{description} ended: {outcome} ({elapsed:.6} s)"),
+        };
+        record.set_body(message.into());
         record.set_timestamp(end);
         record.set_severity_number(severity);
-        record.add_attribute("operation", name);
+        self.operation.annotate(&mut record);
         record.add_attribute("outcome", outcome);
         record.add_attribute("duration_s", elapsed);
         self.signals.logger.emit(record);
@@ -159,6 +237,8 @@ impl Drop for Scope<'_> {
         span.end_with_timestamp(end);
     }
 }
+
+pub mod export;
 
 #[cfg(test)]
 mod tests;

@@ -9,6 +9,7 @@ async fn run(address: impl AsRef<OsStr>) -> Output {
     timeout(
         DEADLINE,
         Command::new(env!("CARGO_BIN_EXE_ourpanel"))
+            .env("OTEL_SDK_DISABLED", "true")
             .env("OURPANEL_LISTEN", address)
             .kill_on_drop(true)
             .output(),
@@ -69,6 +70,7 @@ async fn termination_signals_exit_successfully_after_startup() {
 
     for signal in ["-TERM", "-INT"] {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ourpanel"))
+            .env("OTEL_SDK_DISABLED", "true")
             .env("OURPANEL_LISTEN", "127.0.0.1:0")
             .stdout(Stdio::piped())
             .kill_on_drop(true)

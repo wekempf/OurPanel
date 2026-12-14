@@ -224,7 +224,7 @@ async fn server_error_marks_the_request_failed_without_changing_the_response() {
     let telemetry = capture.telemetry();
     let request = ready(StatusCode::BAD_GATEWAY.into_response());
 
-    let response = telemetry.http_request(request).await;
+    let response = telemetry.http_request(Method::GET, None, request).await;
     let spans = capture.finished_spans();
 
     assert_eq!(response.status(), StatusCode::BAD_GATEWAY);
@@ -239,7 +239,7 @@ async fn nested_server_error_preserves_parent_across_yield() {
     let startup = async {
         let before = Context::current().span().span_context().span_id();
         tokio::task::yield_now().await;
-        telemetry.http_request(request).await;
+        telemetry.http_request(Method::GET, None, request).await;
         let after = Context::current().span().span_context().span_id();
         Ok::<_, ()>((before, after))
     };
@@ -249,7 +249,7 @@ async fn nested_server_error_preserves_parent_across_yield() {
 
     assert_eq!(before, after);
     assert_eq!(spans.len(), 2);
-    assert_eq!(spans[0].name, "ourpanel.http.request");
+    assert_eq!(spans[0].name, "GET <unmatched>");
     assert_eq!(spans[0].parent_span_id, spans[1].span_context.span_id());
     assert_eq!(spans[0].status, Status::error("failure"));
     assert_eq!(spans[1].status, Status::Ok);

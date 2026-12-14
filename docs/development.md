@@ -4,7 +4,7 @@
 
 OurPanel currently serves an Askama-rendered introduction at `/` and a plain-text liveness response (`ok` followed by a newline) at `/health`. HEAD requests are supported. Unsupported methods return 405; unimplemented pages return 404.
 
-This is a development foundation, not a usable household dashboard. Calendar, whiteboard, persistence, authentication, setup, runtime release decisions and telemetry export are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
+This is a development foundation, not a usable household dashboard. Calendar, whiteboard, persistence, authentication, setup and runtime release decisions are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
 ## Repository layout
 
@@ -16,10 +16,11 @@ OurPanel uses one Rust package. `Cargo.toml`, `Cargo.lock` and `rust-toolchain.t
 | `src/lib.rs` | Expose application modules to the executable and integration tests. |
 | `src/application/` | Resolve configuration and orchestrate use cases. |
 | `src/adapters/` | Handle HTTP requests and the server lifecycle. |
-| `src/telemetry.rs` | Define typed operation scopes. |
+| `src/telemetry.rs`, `src/telemetry/export.rs` | Define typed operation scopes and manage optional OTLP export. |
 | `templates/` | Render HTML with Askama. |
 | `tests/` | Exercise adapters and the executable. Rust unit tests live alongside their modules. |
-| `scripts/` | Run contributor checks and their Python tests. |
+| `scripts/` | Run contributor checks, orchestrate the dev stack and test the Python tooling. |
+| `deploy/dev/` | Build the application image and configure the local Compose services and Collector. |
 | `.github/workflows/` | Run hosted checks. |
 
 ### Private installation notes
@@ -30,7 +31,7 @@ Git ignores `/local/` but does not encrypt files or remove tracked content. Neve
 
 ## Toolchain and startup
 
-Install [rustup](https://rustup.rs/) and the platform's native Rust build prerequisites. `rust-toolchain.toml` pins **Rust 1.97.1** with rustfmt, Clippy and LLVM tools. Rustup downloads the specified components when needed. `Cargo.lock` is checked in; routine builds use `--locked`.
+Follow the [bootstrap and project setup](../README.md#required-tooling). `mise install` installs the tools in `mise.toml` into mise-managed storage; `mise run` and `mise exec` select them for this checkout without replacing system installations. `rust-toolchain.toml` pins **Rust 1.97.1** with rustfmt, Clippy and LLVM tools. Rustup downloads the specified components when needed. `Cargo.lock` is checked in; routine builds use `--locked`.
 
 ```sh
 cargo run --locked
@@ -54,14 +55,58 @@ Errors remain typed through composition and are formatted only at the executable
 
 There are no application background jobs in this foundation. Job supervision, cancellation of integrations, blocking work and broader error policies will be designed with the operations that need them.
 
+## Local development stack
+
+Use this only on a trusted local workstation with synthetic data. The stack has no login, TLS or durable telemetry store. Do not forward its ports or expose it through a tunnel. The bare server, unit tests and loopback OTLP tests do not require containers.
+
+After `mise install`, the stack needs **rootless Podman** with working user namespaces, subordinate UID/GID mappings, container DNS and cgroup v2 memory controls. On Ubuntu, install `podman`, `uidmap`, `slirp4netns`, `netavark` and `aardvark-dns` using the OS package manager. Verify `podman info` as your normal user. Linux with Podman 4.9.3 and netavark was tested locally; Docker and a system Compose provider are not required.
+
+| Task | Behavior |
+|---|---|
+| `mise run dev` | Build the app, recreate the development services, and check app liveness, Collector health and all three signals for `ourpanel` in Aspire. |
+| `mise run dev:logs` | Follow the last 100 lines and new container output. Ctrl-C stops following, not the services. |
+| `mise run dev:down` | Stop and remove this checkout's containers and network, retaining named volumes and build cache. |
+| `mise run dev:reset` | Confirm and tear down with `--volumes`. Only volumes of this Compose project are in scope. No application volumes exist yet. |
+| `mise run run` | Start the native binary in the foreground instead of using containers. |
+
+The [launcher](../scripts/dev.py) calls the mise-pinned `podman-compose` directly with the [development Compose file](../deploy/dev/compose.yaml), not the host's default provider. Project and image names include a hash of the checkout path. Stop the stack before moving the checkout. Different checkouts still share the same fixed ports, so run only one at a time.
+
+| Service | Loopback URL | Memory limit |
+|---|---|---|
+| OurPanel | `http://127.0.0.1:3000/health` | 128 MiB |
+| Collector | `http://127.0.0.1:13133/` (health only) | 256 MiB |
+| Aspire Dashboard | `http://127.0.0.1:18888` | 512 MiB |
+
+The app sends OTLP/HTTP to `collector:4318` on an internal network. The [Collector](../deploy/dev/collector.yaml) forwards uncompressed protobuf to `dashboard:18890`; neither ingestion port is published. Its memory limiter is 192 MiB, with a 32 MiB spike allowance. Each exporter queue holds at most 64 requests with two consumers and a ten-second retry window. Aspire keeps up to 5,000 logs, 2,000 traces, 5,000 metric points and 32 resources in memory. Recreating or removing the dashboard discards its history.
+
+The [multi-stage build](../deploy/dev/Containerfile) uses only the Cargo manifests, `src/` and `templates/` as application inputs; [`.containerignore`](../.containerignore) excludes everything else, including `.git/`, `local/`, `.temp/` and host builds. The runtime image contains the binary on a distroless base. It runs as UID/GID 65532 with a read-only root filesystem and no application data mounts. Development image builds require network access and additional memory beyond the running service limits.
+
+Open `/` to generate a request. In Aspire, select `ourpanel` and inspect **Structured logs**, **Traces** and **Metrics** for startup, HTTP requests and the duration histogram. Metrics normally arrive after the first 15-second export interval. After Compose startup, readiness polling has a 45-second budget. If it fails, check the reported service or missing signals, inspect `mise run dev:logs`, check for occupied ports and run `mise run dev:down` before retrying. Re-run `mise run dev` after code or configuration changes.
+
 ## Typed telemetry
 
-`Telemetry::default()` runs work without recording or exporting data. `Telemetry::from_providers` accepts caller-owned OpenTelemetry SDK providers for isolated recording. The executable uses the no-op default until D01b; no collector, background exporter or extra configuration is required.
+`Telemetry::default()` runs work without recording or exporting data. `Telemetry::from_providers` accepts caller-owned OpenTelemetry SDK providers for isolated recording. The executable defaults to no-op telemetry. No collector or additional configuration is required.
 
 - `ourpanel.startup` starts before reading listener configuration and ends when the listener, shutdown handling and router are ready, or on startup failure. Serving and shutdown are outside this interval.
-- `ourpanel.http.request` measures router processing through response creation, not body transfer. Only 5xx responses count as server failures. Paths, queries, headers, input values and error text are not telemetry fields.
+- `ourpanel.http.request` measures router processing through response creation, not body transfer. Only 5xx responses count as server failures. HTTP spans and logs use the standard method and Axum's matched route template, not the raw URL. For example, `GET /health → 200 OK (0.000069 s)` includes the status and elapsed time. Unmatched paths appear as `<unmatched>` and nonstandard methods as `_OTHER`. Structured fields are `http.request.method`, `http.route` (matched only) and `http.response.status_code` (once a response exists). Never include path parameter values, queries, headers, bodies or error text.
 - Each operation uses a span and correlated `ourpanel.operation.start` and `ourpanel.operation.end` logs with matching wall-clock timestamps. The end log includes monotonic elapsed seconds (`duration_s`). The `ourpanel.operation.duration` histogram uses seconds (`s`) and only `operation` and `outcome` labels.
 - Start and success are informational, failure is an error, and dropping pending work records a cancellation warning. Context is attached per poll, not across suspension. Independently spawned tasks must explicitly propagate their parent context.
+
+### OTLP export
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to a trusted collector's **base URL** before starting the executable. This enables logs, traces and metrics together over OTLP/HTTP with binary protobuf. For example, with a local HTTP receiver already running:
+
+```sh
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 cargo run --locked
+```
+
+Open `/health`, stop the server and look for `ourpanel.startup` and `GET /health` spans, correlated start/end events and `ourpanel.operation.duration` measurements. The executable does not start a collector. Remove the base endpoint or set `OTEL_SDK_DISABLED=true` and restart to disable export. No storage changes are involved.
+
+- The SDK appends `/v1/logs`, `/v1/traces` and `/v1/metrics` to the base URL. `OTEL_EXPORTER_OTLP_{LOGS,TRACES,METRICS}_ENDPOINT` overrides a signal with a complete URL, but does not enable export alone. Use HTTP or HTTPS without embedded credentials, query or fragment. Redirects are disabled. Use HTTPS beyond loopback.
+- Supply authentication through `OTEL_EXPORTER_OTLP_HEADERS` or the signal-specific `OTEL_EXPORTER_OTLP_{LOGS,TRACES,METRICS}_HEADERS` (comma-separated `key=value` pairs, percent-encode special characters). A signal-specific header list replaces the common list. Inject secrets through the deployment environment, never through tracked files, resource attributes or command examples.
+- All signals share `service.name=ourpanel` and the package version as `service.version` by default. `OTEL_RESOURCE_ATTRIBUTES` sets comma-separated deployment metadata; `OTEL_SERVICE_NAME` takes precedence for the name. Use only non-sensitive, low-cardinality values. Configuration is read at startup, outside the measured application startup interval.
+- SDK workers export logs and spans in batches of up to 128, triggered every second or when a batch fills. Each signal has its own 512-entry queue. Full queues can drop records. Metrics aggregate in memory and export every 15 seconds. HTTP attempts time out after 500 ms. The OTLP exporter permits one retry for transient failures within a 750 ms retry budget; an already-started attempt can finish after that budget. Client retries are disabled. These limits and the protocol are fixed, not selected by environment variables.
+- Invalid endpoints or exporter construction failures disable export with a redacted diagnostic. Delivery is best effort: collector availability does not control liveness or the application exit code. On startup failure or server exit, the process waits at most three additional seconds for provider shutdown and final export. Unsent data may be lost. The HTTP drain deadline is separate.
 
 ## Checks
 
@@ -74,7 +119,7 @@ cargo build --locked
 cargo test --locked --lib
 
 # Separate adapter tests: in-memory HTTP, loopback servers, child processes.
-cargo test --locked --test http --test server --test startup
+cargo test --locked --test http --test server --test startup --test otlp
 
 # Both groups, including any binary unit targets.
 cargo test --locked --all-targets
@@ -82,24 +127,17 @@ cargo test --locked --all-targets
 
 Once the pinned toolchain and locked dependencies have been downloaded, add `--offline` to Cargo build/test commands to avoid registry access. Initial toolchain/dependency acquisition is separate from test execution; no tests need iCloud, production credentials or developer infrastructure.
 
-HTTP tests exercise the actual Axum router and Askama rendering in memory. Server tests use ephemeral loopback ports, synthetic handlers, explicit readiness/completion signals and bounded deadlines. Executable tests provide child-local environment values; they never mutate the test runner's global environment. Unix process-signal tests also require the system `kill` command. No browser toolchain is selected or installed by these checks.
+HTTP tests exercise the actual Axum router and Askama rendering in memory. Server tests use ephemeral loopback ports, synthetic handlers, explicit readiness/completion signals and bounded deadlines. Executable tests provide child-local environment values; they never mutate the test runner's global environment. OTLP tests launch the binary with an isolated environment, decode protobuf at a loopback receiver and exercise unavailable sinks without production credentials. Unix process-signal tests also require the system `kill` command. No browser toolchain is selected or installed by these checks.
 
 ## Coverage
 
-Install the pinned reporting tool:
+Generate `target/coverage/lcov.info` with the project binary. Invoking it directly avoids Cargo selecting a different copy installed in the user's Cargo bin directory.
 
 ```sh
-cargo install cargo-llvm-cov --version 0.9.4 --locked
-```
-
-Generate a local report:
-
-```sh
-mkdir -p target/coverage
-cargo llvm-cov --locked --all-targets --ignore-filename-regex '(^|/)tests/' --lcov --output-path target/coverage/lcov.info
-cargo llvm-cov report --ignore-filename-regex '(^|/)tests/' --summary-only
+mise run coverage
+mise exec -- cargo-llvm-cov llvm-cov report --ignore-filename-regex '(^|/)tests/' --summary-only
 # Optional browsable report from the same captured run:
-cargo llvm-cov report --ignore-filename-regex '(^|/)tests/' --html
+mise exec -- cargo-llvm-cov llvm-cov report --ignore-filename-regex '(^|/)tests/' --html
 ```
 
 Coverage includes executable/library code, including startup and shutdown, but excludes integration-test source files from the report. There is no coverage percentage gate. Inspect missed behavior rather than adding contrived tests for a number. Build/coverage outputs are ignored by Git; do not attach artifacts produced with private data.
@@ -127,7 +165,7 @@ Use short-lived `feature/<description>` branches and Conventional Commits such a
 
 ### Install development guardrails
 
-Requires Git, Python 3.10+ (standard library only), [mise](https://mise.jdx.dev/) and the pinned Rust toolchain. Linux is the verified hook-test platform. `mise.toml` pins Lefthook 2.3.2 and cocogitto 7.0.0; these are development tools, not application runtime dependencies. Review the configuration before trusting it.
+Use the [host prerequisites](../README.md#required-tooling). Linux is the verified hook-test platform. `mise.toml` supplies Python, Lefthook and cocogitto; these are development tools, not application runtime dependencies. Review the configuration before trusting it.
 
 ```sh
 mise trust mise.toml
@@ -154,12 +192,14 @@ The conservative staging rule rejects unrelated unstaged changes too: otherwise 
 Run checks during development without the clean-index requirement:
 
 ```sh
-mise exec -- python3 scripts/guardrails.py check
+mise run check
+mise exec -- actionlint .github/workflows/check.yml
+mise exec -- gitleaks git --staged --redact
 # Tooling integration tests use disposable Git repositories, never this history:
 mise exec -- python3 -m unittest discover -s scripts/tests -v
 ```
 
-Warm shared checks measured 1.06–1.15 seconds over three local runs (median 1.13 seconds), including all 17 Rust tests. This excludes Git/Lefthook dispatch and index inspection; cold compilation is slower. The 12 tooling tests took about 5.4 seconds. Hook integration tests use real Git/Lefthook/cocogitto with a recording Cargo stub to verify orchestration and failures; the shared check command separately verifies real Cargo behavior.
+Hook integration tests use real Git/Lefthook/cocogitto with a recording Cargo stub to verify orchestration and failures; the shared check command separately verifies real Cargo behavior.
 
 ### Commit-message policy
 
