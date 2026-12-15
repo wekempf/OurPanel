@@ -153,7 +153,7 @@ The initial Linux baseline has 4 pure unit tests and 13 adapter/process tests. I
 - Coverage is retained as a GitHub artifact for seven days, not sent to an external telemetry service.
 - No image publishing, deployment, credentials, personal configuration or privileged PR jobs are involved.
 
-Local checks verify the commands and workflow syntax. A hosted workflow run must still be observed after publication; local success does not claim GitHub execution.
+See the [release tracker](christmas-release.md#d01f--conventional-commit-enforcement) for hosted enforcement status.
 
 ## Contribution workflow
 
@@ -203,7 +203,7 @@ Hook integration tests use real Git/Lefthook/cocogitto with a recording Cargo st
 
 ### Commit-message policy
 
-`commit-msg` and CI share `scripts/guardrails.py`: project shape checks followed by `cog verify --file`. No version/release automation is enabled.
+`commit-msg` and CI share `scripts/guardrails.py`: project shape checks followed by `cog verify --file`. Cocogitto 7 reads a Git identity even for verification. Only the validator subprocess gets a temporary home with a synthetic identity. No contributor, checkout or runner configuration is changed. An unexpected return code indicates a validator failure, not a policy rejection. No version/release automation is enabled.
 
 - Required shape: `type(scope): description`, or `type(scope)!: description` for breaking changes.
 - Lowercase standard types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
@@ -224,7 +224,7 @@ CI verifies committed code and messages, but cannot prove that local hooks ran; 
 
 ### Hosted repository protection and dependency updates
 
-GitHub `main` protection is configured to require PRs, resolved review conversations, an up-to-date branch and these checks from the GitHub Actions app:
+GitHub `main` protection requires PRs and resolved review conversations. It also requires an up-to-date branch and these checks from the GitHub Actions app:
 
 - **Build, lint and test**
 - **Commit policy and hook tests**
@@ -232,7 +232,7 @@ GitHub `main` protection is configured to require PRs, resolved review conversat
 
 Protection applies to administrators; force pushes and branch deletion are disabled. Linear history is required. Squash and rebase merges are available; merge commits are disabled. Squash summaries default to the validated PR title. Maintainer review remains contribution policy; a second-person approval is not enforced while the repository has only one collaborator. No Dependabot status-check or branch-protection bypass is configured.
 
-These settings were applied through GitHub administration, not local hook installation. The workflow is published in [PR #2](https://github.com/wekempf/OurPanel/pull/2); push and PR events created the expected named checks, but hosted jobs were blocked before execution. Required checks remain unsatisfied until jobs can run successfully. Do not weaken protection to merge unverified changes.
+GitHub administration controls these protections. Local hook installation does not configure branch protection.
 
 `.github/dependabot.yml` schedules weekly Cargo and GitHub Actions updates, limited to five open version-update PRs per ecosystem, with the `chore(deps)` message prefix. It takes effect on the default branch. Dependabot alerts and security updates are enabled in GitHub; they still depend on GitHub's dependency graph and advisory coverage. No automatic merging is enabled by this configuration. Review dependency changes and correct any generated messages that exceed the project's 72-character limit.
 

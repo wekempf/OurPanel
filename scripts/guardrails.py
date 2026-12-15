@@ -1,6 +1,7 @@
 """Shared local/CI checks. Python standard library only; no application runtime dependency."""
 
 import argparse
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -37,10 +38,18 @@ def validate_message(message):
     with tempfile.TemporaryDirectory(prefix="ourpanel-message-") as directory:
         path = Path(directory) / "message"
         path.write_text(message, encoding="utf-8")
-        result = subprocess.run(
-            ["cog", "verify", "--file", str(path)], capture_output=True
+        # Even for verify, cocogitto 7 reads a Git identity to format its output.
+        (path.parent / ".gitconfig").write_text(
+            "[user]\nname = Commit validation\nemail = validation@example.invalid\n", encoding="utf-8"
         )
-    if result.returncode:
+        result = subprocess.run(
+            ["cog", "verify", "--file", str(path)],
+            env={**os.environ, "HOME": directory, "XDG_CONFIG_HOME": directory},
+            capture_output=True,
+        )
+    if result.returncode not in (0, 1):
+        raise ValueError(f"Commit validation: cocogitto failed (return code {result.returncode})")
+    if result.returncode == 1:
         raise ValueError("Commit message: cocogitto rejected Conventional Commit syntax/type; run cog verify --file <message-file> for details")
 
 

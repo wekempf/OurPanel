@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 from secrets import token_hex
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -9,6 +10,35 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import ci_messages
+
+
+class ValidatorTests(unittest.TestCase):
+    def test_valid_message_needs_no_runner_git_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+            env.update(HOME=directory, XDG_CONFIG_HOME=directory, GIT_CONFIG_NOSYSTEM="1")
+            subprocess.run(["git", "init", "--quiet"], cwd=root, env=env, check=True)
+            config = root / ".git/config"
+            before = config.read_bytes()
+            message = root / "message"
+            message.write_text(f"fix(ci): validate {token_hex(8)}", encoding="utf-8")
+            validator = Path(ci_messages.__file__).with_name("guardrails.py")
+
+            result = subprocess.run([sys.executable, validator, "message", message],
+                                    cwd=root, env=env, capture_output=True, text=True, timeout=10)
+
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(config.read_bytes(), before)
+            self.assertFalse((root / ".gitconfig").exists())
+
+    @patch("guardrails.subprocess.run")
+    def test_validator_crash_is_not_reported_as_a_policy_rejection(self, run):
+        run.return_value.returncode = -6
+        message = f"fix(ci): validate {token_hex(8)}"
+
+        with self.assertRaisesRegex(ValueError, "cocogitto failed.*-6"):
+            ci_messages.validate_message(message)
 
 
 class EventTests(unittest.TestCase):
