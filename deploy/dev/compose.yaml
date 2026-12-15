@@ -1,0 +1,41 @@
+services:
+  dashboard:
+    # Aspire Dashboard 13.6.5
+    image: mcr.microsoft.com/dotnet/aspire-dashboard@sha256:e2b7cf9a4ead932de46c6fa2a289c7d6159cfcf06a51aa65f38253a8fae75407
+    environment:
+      DOTNET_DASHBOARD_UNSECURED_ALLOW_ANONYMOUS: "true"
+      DOTNET_DASHBOARD_TELEMETRY_OPTOUT: "true"
+      Dashboard__TelemetryLimits__MaxLogCount: "5000"
+      Dashboard__TelemetryLimits__MaxTraceCount: "2000"
+      Dashboard__TelemetryLimits__MaxMetricsCount: "5000"
+      Dashboard__TelemetryLimits__MaxResourceCount: "32"
+    ports:
+      - "127.0.0.1:18888:18888"
+    mem_limit: 512m
+  collector:
+    # OpenTelemetry Collector Contrib 0.167.0
+    image: ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+    command: ["--config=/etc/otelcol-contrib/dev.yaml"]
+    volumes:
+      - ./collector.yaml:/etc/otelcol-contrib/dev.yaml:ro,Z
+    ports:
+      - "127.0.0.1:13133:13133"
+    depends_on: [dashboard]
+    mem_limit: 256m
+  app:
+    image: localhost/${OURPANEL_DEV_PROJECT}:local
+    build:
+      context: ../..
+      dockerfile: deploy/dev/Containerfile
+    environment:
+      OURPANEL_LISTEN: "0.0.0.0:3000"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://collector:4318
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on: [collector]
+    read_only: true
+    mem_limit: 128m
+    stop_grace_period: 15s
+networks:
+  default:
+    internal: true

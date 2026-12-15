@@ -2,7 +2,7 @@
 
 OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen browser. Use **OurPanel** in prose and `ourpanel` for package, executable, repository and image identifiers.
 
-**Status:** the runnable HTTP/template foundation is implemented, locally verified and locally reviewed, pending hosted CI verification. Calendar, whiteboard, setup and deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
+**Status:** the runnable HTTP/template foundation is implemented, locally verified and locally reviewed, pending hosted CI verification. The [local development stack](development.md#local-development-stack) includes the application, Collector and Aspire Dashboard. Calendar, whiteboard, setup and production deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
 
 ## Product scope
 
@@ -179,7 +179,7 @@ Use bounded export work and bounded shutdown flush. Sink failure must not block 
 - **Development:** application, OTEL Collector and standalone Aspire Dashboard, orchestrated with mise and Podman Compose.
 - **Reference production:** local Collector, Grafana, Loki, Tempo and Prometheus, with persistent storage and bounded retention.
 
-The typed operation API uses native OpenTelemetry Rust 0.33.x with no-op defaults. Export configuration, Compose provider, storage limits and retention remain implementation decisions. Standard OTLP interfaces allow alternative backends. Unit tests need neither collectors nor containers.
+The typed operation API uses native OpenTelemetry Rust 0.33.x with no-op defaults. The executable supports [opt-in OTLP/HTTP protobuf export](development.md#otlp-export) with bounded batches, retries and shutdown. The rootless development stack uses the project-pinned `podman-compose` provider and bounded, in-memory Aspire telemetry. Production backend storage limits and retention remain implementation decisions. Standard OTLP interfaces allow alternative backends. Unit tests need neither collectors nor containers.
 
 ## Delivery and operations
 

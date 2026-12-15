@@ -2,7 +2,7 @@ use crate::telemetry::Telemetry;
 use askama::Template;
 use axum::{
     Router,
-    extract::Request,
+    extract::{MatchedPath, Request},
     http::StatusCode,
     middleware::{self, Next},
     response::Html,
@@ -23,7 +23,13 @@ pub fn router_with_telemetry(telemetry: Telemetry) -> Router {
         .route("/health", get(|| async { "ok\n" }))
         .layer(middleware::from_fn(move |request: Request, next: Next| {
             let telemetry = telemetry.clone();
-            async move { telemetry.http_request(next.run(request)).await }
+            async move {
+                let route = request.extensions().get::<MatchedPath>().cloned();
+                let method = request.method().clone();
+                telemetry
+                    .http_request(method, route, next.run(request))
+                    .await
+            }
         }))
 }
 

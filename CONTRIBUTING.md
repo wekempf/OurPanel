@@ -4,14 +4,14 @@ Small, focused contributions are welcome. OurPanel is an early development proje
 
 ## Set up your checkout
 
-Install the prerequisites listed in the [README](README.md#required-tooling), clone the repository or your fork, and enter the checkout. Review the tool and hook configuration, then run:
+Install the host prerequisites in the [README](README.md#required-tooling), clone the repository or your fork, and enter the checkout. Podman is only needed for the development stack. Review `mise.toml` and `lefthook.yml`, then run:
 
 ```sh
 mise trust mise.toml
 mise install
 cargo fetch --locked
 mise exec -- lefthook install
-mise exec -- python3 scripts/guardrails.py check
+mise run check
 ```
 
 Hook installation is required in every clone. Keep mise on PATH. If existing hooks or `core.hooksPath` conflict, resolve the conflict rather than force-overwriting them. See the [development guide](docs/development.md#contribution-workflow) for details.

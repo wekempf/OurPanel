@@ -2,7 +2,7 @@
 
 Deliver the in-home Today/calendar page and shared persistent whiteboard described in [plan.md](plan.md). Follow [development guidelines](../AGENTS.md) for implementation and review.
 
-**Status:** D01's runnable foundation is implemented, locally verified and locally reviewed, pending hosted CI verification. Calendar, whiteboard and deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
+**Status:** The runnable foundation and typed operation scopes are merged. Opt-in OTLP export and the local development stack are verified locally; hosted CI remains blocked. Calendar, whiteboard and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
 
 ## Release scope
 
@@ -26,9 +26,9 @@ Mobile access, additional organizer features and extension infrastructure follow
 | Done | ID | Deliverable | Depends on | Status | PR / evidence |
 |---|---|---|---|---|---|
 | [ ] | D01 | Runnable foundation and fast checks | A1, A12 (D01 decisions resolved) | Blocked | [PR #2](https://github.com/wekempf/OurPanel/pull/2); hosted jobs blocked before execution |
-| [ ] | D01a | Typed telemetry API and operation scopes | D01, A8 | In review | [PR #3](https://github.com/wekempf/OurPanel/pull/3); [local verification](#d01a--typed-operation-scopes) |
-| [ ] | D01b | OTEL export and lifecycle | D01a, A8 | Not started | — |
-| [ ] | D01c | Local container stack and tasks | D01b, A7, A9 | Not started | — |
+| [x] | D01a | Typed telemetry API and operation scopes | D01, A8 | Done | [PR #7](https://github.com/wekempf/OurPanel/pull/7); [local verification](#d01a--typed-operation-scopes) |
+| [ ] | D01b | OTEL export and lifecycle | D01a, A8 | In progress | [Local verification](#d01b--otlp-export-and-lifecycle) |
+| [ ] | D01c | Local container stack and tasks | D01b, A7, A9 | In progress | [Local verification](#d01c--local-stack); paired with D01b |
 | [ ] | D01d | Typed runtime release decisions | D01, A11 | Not started | — |
 | [ ] | D01e | Reusable outbound resilience | D01a, A14 | Not started | — |
 | [ ] | D01f | Conventional Commit enforcement | D01 | Blocked | [PR #2](https://github.com/wekempf/OurPanel/pull/2); local hooks verified, hosted execution blocked |
@@ -60,9 +60,9 @@ These are concrete implementation questions, not competing architecture proposal
 | A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence | Calendar/time libraries, refresh interval, horizon, cache and malformed-data policy |
 | A5 | One shared persistent whiteboard with a small tool set | Canvas dimensions/encoding, exact controls, save cadence and navigation behavior |
 | A6 | Adaptive Playwright CLI exploration through `/explore` | CLI/package/version, fixture launch commands and runtime verification |
-| A7 | Portable executable/OCI deployment; reference Podman/Quadlet tooling; hosting recipes in hardware guide | Service permissions, LAN hostname/TLS, startup, kiosk management and reference-host details |
-| A8 | Native OpenTelemetry Rust 0.33.x; [typed scopes and no-op defaults](development.md#typed-telemetry) | D01b: resources, export configuration, lifecycle and limits |
-| A9 | mise + Podman Compose; Aspire dev backend; local production telemetry | Compose provider/version, backend configuration, storage/resource limits, retention |
+| A7 | Portable executable/OCI deployment; rootless development containers with a read-only non-root app; reference Podman/Quadlet tooling | D15: production permissions, LAN hostname/TLS, startup, kiosk management and reference-host details |
+| A8 | Native OpenTelemetry Rust 0.33.x; [typed scopes](development.md#typed-telemetry) and [opt-in OTLP/HTTP protobuf export](development.md#otlp-export) | D01a and D01b decisions resolved |
+| A9 | [Local stack](development.md#local-development-stack): mise, podman-compose 1.6.0, Collector and in-memory Aspire Dashboard | Production backend configuration, resource limits and retention |
 | A10 | GitHub Actions builds and OCI deployment support | Registry/publication policy, deployment trigger/authority, execution and rollback flow |
 | A11 | Typed immutable release decisions, independent of ordinary settings | Service-free toggle provider/storage, defaults, editing/seeding, reload/error policy |
 | A12 | D01 resolved: Tokio, loopback default, typed startup/serve errors, SIGINT/SIGTERM with 10-second graceful drain; no application jobs | Job supervision, integration cancellation, blocking execution and broader error boundaries deferred to affected operations |
@@ -105,21 +105,21 @@ These are concrete implementation questions, not competing architecture proposal
 
 ### D01b — OTEL export
 
-- [ ] Configure logs, traces and metrics explicitly, including correlation and service identity.
-- [ ] Keep standard OTLP destination/auth/resource configuration outside domain code.
-- [ ] Bound queues, retries and shutdown flush; unavailable sinks do not indefinitely block app operation.
-- [ ] Redact private data and constrain metric cardinality.
-- [ ] Verify actual signals using a controlled receiver in separate integration tests.
+- [x] Configure logs, traces and metrics explicitly, including correlation and service identity.
+- [x] Keep standard OTLP destination/auth/resource configuration outside domain code.
+- [x] Bound queues, retries and shutdown flush; unavailable sinks do not indefinitely block app operation.
+- [x] Redact private data and constrain metric cardinality.
+- [x] Verify actual signals using a controlled receiver in separate integration tests.
 
 ### D01c — Local containers and tasks
 
-- [ ] Provide mise tasks for app, Collector and Aspire Dashboard through Podman Compose with an explicit provider.
-- [ ] Build an OCI image without private configuration or secrets; define runtime data/identity permissions.
-- [ ] Pin compatible versions and surface readiness failures clearly.
-- [ ] Use synthetic development data and local-only bindings by default.
-- [ ] Verify all three telemetry signals in the development backend.
-- [ ] Preserve persistent data during normal teardown; provide a separate explicit reset action.
-- [ ] Document ports/resources; keep bare app and unit tests independent of the stack.
+- [x] Provide mise tasks for app, Collector and Aspire Dashboard through Podman Compose with an explicit provider.
+- [x] Build an OCI image without private configuration or secrets; define runtime data/identity permissions.
+- [x] Pin compatible versions and surface readiness failures clearly.
+- [x] Use synthetic development data and local-only bindings by default.
+- [x] Verify all three telemetry signals in the development backend.
+- [x] Preserve persistent data during normal teardown; provide a separate explicit reset action.
+- [x] Document ports/resources; keep bare app and unit tests independent of the stack.
 
 ### D01d — Runtime release decisions
 
@@ -321,10 +321,26 @@ Push and PR workflows triggered, but GitHub could not start any jobs. [PR workfl
 
 ### D01a — typed operation scopes
 
-[PR #3](https://github.com/wekempf/OurPanel/pull/3) builds on the foundation merged in [PR #2](https://github.com/wekempf/OurPanel/pull/2). The executable uses no-op telemetry; D01b owns export. Hosted verification remains pending.
+[PR #7](https://github.com/wekempf/OurPanel/pull/7) landed the reviewed [PR #3](https://github.com/wekempf/OurPanel/pull/3) changes on `main` with the current workflow pins. Hosted verification remains blocked before execution.
 
 - `cargo build --locked --offline` passes. All 31 Rust tests passed five consecutive offline runs with randomized incidental data. `mise exec -- python3 -m unittest discover -s scripts/tests` passed all 19 contributor-tool tests. The [coverage commands](development.md#coverage) report 89.26% line coverage overall and 98.97% in `telemetry.rs`.
 - In-memory SDK checks cover startup start/end timestamps, elapsed seconds, bounded histogram attributes, failure redaction, cancellation and context across suspension. Router tests cover successful and unknown paths without capturing request input. Executable tests exercise the no-op path.
+
+### D01b — OTLP export and lifecycle
+
+`feature/otel-export` implements [opt-in export](development.md#otlp-export). No deployed collector, TLS endpoint or hosted runner was used for local verification.
+
+- `cargo build --locked --offline` and `mise exec -- python3 scripts/guardrails.py check` passed: formatting, Clippy with warnings denied and 40 Rust tests. `mise exec -- python3 -m unittest discover -s scripts/tests` passed 23 Python tests. Line coverage: 92.57% overall and 97.69% in `telemetry/export.rs`.
+- HTTP tests verify route-based span names, readable methods and statuses, and suppression of unknown paths, custom method text, queries, headers and bodies. The loopback OTLP test confirms `GET /health` exports without the query.
+- `cargo test --locked --offline --test otlp` passed nine executable integration tests. A loopback receiver decoded protobuf signals, checked correlated startup timestamps, resource identity, headers, signal routing, bounded labels and redaction, and verified retry limits. Tests also covered disabled and invalid configuration, failed startup, graceful termination and a stalled collector.
+
+### D01c — local stack
+
+`feature/otel-export` includes the [local development stack](development.md#local-development-stack) with D01b. Verified on Linux with rootless Podman 4.9.3, netavark, mise 2026.10.25 and podman-compose 1.6.0.
+
+- `mise install`, `mise run check`, `mise run coverage` and `mise exec -- actionlint .github/workflows/check.yml` passed. The native `mise run run` task returned `ok` from `/health` without the stack.
+- `mise run dev` built the pinned OCI image. Inspected the build inputs, runtime UID/GID 65532, read-only app filesystem, internal network, memory limits and loopback bindings. The Aspire resources API reported logs, traces and metrics for `ourpanel`; logs and spans showed startup and HTTP operations.
+- Verified `mise run dev:logs`, `mise run dev:down` and `mise run dev:reset` on the synthetic stack. The application has no persistent data yet. Tool tests check checkout scoping, volume removal only on reset and diagnostics for missing signals. Recheck actual data retention when persistent storage lands.
 
 ### D01f — local verification, awaiting hosted CI
 

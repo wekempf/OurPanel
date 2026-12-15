@@ -1,0 +1,53 @@
+import json
+from pathlib import Path
+from secrets import token_hex
+import sys
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import dev
+
+
+class DevelopmentStackTests(unittest.TestCase):
+    def test_another_services_telemetry_does_not_make_ourpanel_ready(self):
+        other = {"name": token_hex(8), "hasLogs": True, "hasTraces": True, "hasMetrics": True}
+
+        missing = dev.missing_signals([other])
+
+        self.assertEqual(missing, ["logs", "traces", "metrics"])
+
+    @patch("dev.time.sleep")
+    @patch("dev.time.monotonic", side_effect=[0, 1, 46])
+    @patch("dev.get")
+    def test_readiness_timeout_identifies_missing_metrics(self, get, clock, sleep):
+        partial = [{"name": "ourpanel", "hasLogs": True, "hasTraces": True, "hasMetrics": False}]
+        get.side_effect = [b"", b"ok\n", json.dumps(partial)]
+
+        with self.assertRaisesRegex(TimeoutError, "OurPanel signals in Aspire: metrics"):
+            dev.wait_until_ready()
+
+    @patch("dev.subprocess.run")
+    def test_normal_teardown_preserves_volumes(self, run):
+        with patch.object(sys, "argv", ["dev.py", "down"]):
+            dev.main()
+
+        command = run.call_args.args[0]
+        self.assertIn("down", command)
+        self.assertNotIn("--volumes", command)
+        self.assertNotIn("-v", command)
+
+    @patch("dev.subprocess.run")
+    def test_reset_is_scoped_to_this_checkout(self, run):
+        with patch.object(sys, "argv", ["dev.py", "reset"]):
+            dev.main()
+
+        command = run.call_args.args[0]
+        self.assertEqual(command[0], "podman-compose")
+        self.assertEqual(command[command.index("-p") + 1], dev.PROJECT)
+        self.assertIn("down", command)
+        self.assertIn("--volumes", command)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -3,7 +3,7 @@ use std::{env, error::Error, fmt, io, net::AddrParseError, process::ExitCode, ti
 use ourpanel::{
     adapters::{http, server},
     application::configuration,
-    telemetry::Telemetry,
+    telemetry::{Telemetry, export::Export},
 };
 use tokio::net::TcpListener;
 
@@ -54,9 +54,19 @@ impl Error for StartupError {
     }
 }
 
-#[tokio::main]
-async fn main() -> ExitCode {
-    match run().await {
+fn main() -> ExitCode {
+    let export = Export::from_env().unwrap_or_else(|error| {
+        eprintln!("OurPanel: telemetry export disabled ({error:?})");
+        None
+    });
+    let telemetry = export.as_ref().map(Export::telemetry).unwrap_or_default();
+    let result = run(telemetry);
+    if let Some(export) = export
+        && let Err(error) = export.shutdown()
+    {
+        eprintln!("OurPanel: telemetry shutdown incomplete ({error:?})");
+    }
+    match result {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("OurPanel: {error}");
@@ -65,8 +75,8 @@ async fn main() -> ExitCode {
     }
 }
 
-async fn run() -> Result<(), StartupError> {
-    let telemetry = Telemetry::default();
+#[tokio::main]
+async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
     let (listener, address, router, shutdown) = telemetry
         .startup(async {
             let configured = match env::var("OURPANEL_LISTEN") {

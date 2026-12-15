@@ -4,7 +4,7 @@ use axum::{
 };
 use fake::{Fake, Faker};
 use http_body_util::BodyExt;
-use opentelemetry::{KeyValue, trace::Status};
+use opentelemetry::{KeyValue, logs::AnyValue, trace::Status};
 use opentelemetry_sdk::{
     logs::{InMemoryLogExporter, SdkLoggerProvider},
     metrics::SdkMeterProvider,
@@ -17,7 +17,7 @@ use ourpanel::{
 use tower::ServiceExt;
 
 #[tokio::test]
-async fn known_and_unknown_paths_share_one_successful_operation_name() {
+async fn spans_identify_matched_routes_without_recording_unknown_paths() {
     let spans = InMemorySpanExporter::default();
     let traces = SdkTracerProvider::builder()
         .with_simple_exporter(spans.clone())
@@ -40,15 +40,34 @@ async fn known_and_unknown_paths_share_one_successful_operation_name() {
     assert_eq!(found.status(), StatusCode::OK);
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
     assert_eq!(recorded.len(), 2);
-    for span in recorded {
-        assert_eq!(span.name, "ourpanel.http.request");
+    assert_eq!(recorded[0].name, "GET /health");
+    assert_eq!(recorded[1].name, "GET <unmatched>");
+    for (span, code) in recorded.iter().zip([200_i64, 404]) {
         assert_eq!(span.status, Status::Ok);
-        assert_eq!(span.attributes, [KeyValue::new("outcome", "success")]);
+        assert!(
+            span.attributes
+                .contains(&KeyValue::new("http.request.method", "GET"))
+        );
+        assert!(
+            span.attributes
+                .contains(&KeyValue::new("http.response.status_code", code))
+        );
     }
+    assert!(
+        recorded[0]
+            .attributes
+            .contains(&KeyValue::new("http.route", "/health"))
+    );
+    assert!(
+        !recorded[1]
+            .attributes
+            .iter()
+            .any(|pair| pair.key.as_str() == "http.route")
+    );
 }
 
 #[tokio::test]
-async fn request_logs_exclude_paths_and_queries() {
+async fn request_logs_show_the_route_and_status_but_not_private_request_data() {
     let logs = InMemoryLogExporter::default();
     let logger = SdkLoggerProvider::builder()
         .with_simple_exporter(logs.clone())
@@ -60,15 +79,34 @@ async fn request_logs_exclude_paths_and_queries() {
     );
     let app = router_with_telemetry(telemetry);
     let private = format!("private-{}", Faker.fake::<u64>());
-    let uris = [format!("/health?{private}"), format!("/{private}")];
+    let known = Request::get(format!("/health?{private}"))
+        .header(header::AUTHORIZATION, &private)
+        .body(Body::empty())
+        .unwrap();
+    let unknown = Request::builder()
+        .method(private.as_str())
+        .uri(format!("/{private}"))
+        .body(Body::from(private.clone()))
+        .unwrap();
 
-    for uri in uris {
-        let request = Request::get(uri).body(Body::empty()).unwrap();
+    for request in [known, unknown] {
         app.clone().oneshot(request).await.unwrap();
     }
     let records = logs.get_emitted_logs().unwrap();
 
-    assert_eq!(records.len(), 4);
+    let messages: Vec<_> = records
+        .iter()
+        .map(|entry| match entry.record.body().unwrap() {
+            AnyValue::String(message) => message.as_str(),
+            other => panic!("expected text, got {other:?}"),
+        })
+        .collect();
+
+    assert_eq!(messages.len(), 4);
+    assert_eq!(messages[0], "GET /health started");
+    assert!(messages[1].starts_with("GET /health → 200 OK ("));
+    assert_eq!(messages[2], "_OTHER <unmatched> started");
+    assert!(messages[3].starts_with("_OTHER <unmatched> → 404 Not Found ("));
     assert!(!format!("{records:?}").contains(&private));
 }
 

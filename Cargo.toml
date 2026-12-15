@@ -15,13 +15,17 @@ todo = "deny"
 unimplemented = "deny"
 
 [dependencies]
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["http-proto", "logs", "metrics", "trace", "reqwest-blocking-client"] }
+reqwest = { version = "0.13", default-features = false, features = ["blocking", "rustls"] }
 opentelemetry = { version = "0.33.1", default-features = false, features = ["trace", "logs", "metrics"] }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace", "logs", "metrics"] }
 askama = { version = "0.16.1", default-features = false, features = ["derive", "std"] }
-axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
+axum = { version = "0.8.9", default-features = false, features = ["http1", "matched-path", "tokio"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 
 [dev-dependencies]
+opentelemetry-proto = { version = "0.33.1", default-features = false, features = ["gen-tonic-messages", "logs", "metrics", "trace"] }
+prost = "0.14"
 fake = { version = "4.4", default-features = false }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["testing"] }
 http-body-util = "0.1"
