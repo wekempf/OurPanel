@@ -15,6 +15,10 @@ todo = "deny"
 unimplemented = "deny"
 
 [dependencies]
+httpdate = "1"
+tower = { version = "0.5", features = ["util"] }
+tower-resilience-circuitbreaker = "0.14.0"
+tower-resilience-retry = "0.14.0"
 open-feature = "0.3.0"
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["http-proto", "logs", "metrics", "trace", "reqwest-blocking-client"] }
@@ -32,5 +36,4 @@ prost = "0.14"
 fake = { version = "4.4", default-features = false }
 opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["testing"] }
 http-body-util = "0.1"
-tokio = { version = "1", features = ["io-util", "process"] }
-tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1", features = ["io-util", "process", "test-util"] }

@@ -49,6 +49,59 @@ impl Capture {
     }
 }
 
+#[tokio::test(start_paused = true)]
+async fn failed_attempts_and_breaker_transition_belong_to_one_outbound_operation() {
+    use crate::adapters::outbound::{Connection, Policy, Replay};
+    let capture = Capture::default();
+    let policy = Policy {
+        attempts: 2,
+        consecutive_failures: 1,
+        ..Policy::default()
+    };
+    let connection = Connection::new(policy, capture.telemetry()).unwrap();
+
+    let result = connection
+        .run(Replay::ReadOnly, || {
+            ready(Err::<(), _>(Failure::ConnectionReset))
+        })
+        .await;
+    let spans = capture.finished_spans();
+    let operation = spans
+        .iter()
+        .find(|span| span.name == "ourpanel.outbound.operation")
+        .unwrap();
+    let attempts: Vec<_> = spans
+        .iter()
+        .filter(|span| span.name == "ourpanel.outbound.attempt")
+        .collect();
+    let records = capture.records();
+    let transition = records
+        .iter()
+        .find(|record| record.event_name() == Some("ourpanel.outbound.breaker"))
+        .unwrap();
+
+    assert_eq!(
+        result,
+        Err(OutboundError::Upstream(Failure::ConnectionReset))
+    );
+    assert_eq!(attempts.len(), 2);
+    assert!(
+        attempts
+            .iter()
+            .all(|span| span.parent_span_id == operation.span_context.span_id())
+    );
+    assert!(
+        operation
+            .attributes
+            .contains(&KeyValue::new("error.type", "transient"))
+    );
+    assert_eq!(
+        transition.trace_context().unwrap().span_id,
+        operation.span_context.span_id()
+    );
+    assert!(transition.attributes_iter().any(|(key,value)| key.as_str() == "breaker.state" && *value == AnyValue::from("open")));
+}
+
 #[tokio::test]
 async fn resolved_release_event_reports_effective_state_in_the_startup_span() {
     use crate::application::release::Release;

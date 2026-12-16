@@ -5,7 +5,10 @@ use std::{
 };
 
 use crate::{
-    adapters::release::{LoadError, PROVIDER, Source},
+    adapters::{
+        outbound::{Error as OutboundError, Failure},
+        release::{LoadError, PROVIDER, Source},
+    },
     application::release::ReleaseDecisions,
 };
 use axum::{
@@ -37,6 +40,8 @@ struct Signals {
 
 enum Operation {
     Startup,
+    Outbound,
+    Attempt,
     HttpRequest {
         method: &'static str,
         route: Option<MatchedPath>,
@@ -51,13 +56,15 @@ impl Operation {
     fn name(&self) -> &'static str {
         match self {
             Self::Startup => "ourpanel.startup",
+            Self::Outbound => "ourpanel.outbound.operation",
+            Self::Attempt => "ourpanel.outbound.attempt",
             Self::HttpRequest { .. } => "ourpanel.http.request",
         }
     }
 
     fn description(&self) -> String {
         match self {
-            Self::Startup => self.name().into(),
+            Self::Startup | Self::Outbound | Self::Attempt => self.name().into(),
             Self::HttpRequest { method, route } => {
                 let template = route.as_ref().map_or("<unmatched>", MatchedPath::as_str);
                 format!("{method} {template}")
@@ -81,6 +88,7 @@ enum Outcome {
     Success,
     Failure,
     Response(StatusCode),
+    OutboundFailure(OutboundError),
     Cancelled,
 }
 
@@ -151,6 +159,47 @@ impl Telemetry {
             }
         })
         .await
+    }
+
+    pub(crate) async fn outbound<T>(
+        &self,
+        work: impl Future<Output = Result<T, OutboundError>>,
+    ) -> Result<T, OutboundError> {
+        self.observe(Operation::Outbound, work, |result| match result {
+            Ok(_) => Outcome::Success,
+            Err(error) => Outcome::OutboundFailure(*error),
+        })
+        .await
+    }
+
+    pub(crate) async fn outbound_attempt<T>(
+        &self,
+        work: impl Future<Output = Result<T, Failure>>,
+    ) -> Result<T, Failure> {
+        self.observe(Operation::Attempt, work, |result| match result {
+            Ok(_) => Outcome::Success,
+            Err(failure) => Outcome::OutboundFailure(OutboundError::Upstream(*failure)),
+        })
+        .await
+    }
+
+    pub(crate) fn breaker_transition(&self, state: tower_resilience_circuitbreaker::CircuitState) {
+        use tower_resilience_circuitbreaker::CircuitState;
+        let Some(signals) = self.0.as_deref() else {
+            return;
+        };
+        let state = match state {
+            CircuitState::Closed => "closed",
+            CircuitState::Open => "open",
+            CircuitState::HalfOpen => "half_open",
+        };
+        let mut record = signals.logger.create_log_record();
+        record.set_timestamp(SystemTime::now());
+        record.set_event_name("ourpanel.outbound.breaker");
+        record.set_severity_number(Severity::Info);
+        record.add_attribute("breaker.state", state);
+        record.set_body(format!("Outbound circuit: {state}").into());
+        signals.logger.emit(record);
     }
 
     pub(crate) async fn http_request(
@@ -248,7 +297,9 @@ impl Drop for Scope<'_> {
                 ("failure", Severity::Error, Status::error("failure"))
             }
             Outcome::Success | Outcome::Response(_) => ("success", Severity::Info, Status::Ok),
-            Outcome::Failure => ("failure", Severity::Error, Status::error("failure")),
+            Outcome::Failure | Outcome::OutboundFailure(_) => {
+                ("failure", Severity::Error, Status::error("failure"))
+            }
             Outcome::Cancelled => ("cancelled", Severity::Warn, Status::Unset),
         };
         let name = self.operation.name();
@@ -265,6 +316,19 @@ impl Drop for Scope<'_> {
                 span.set_attribute(KeyValue::new(STATUS_CODE, number));
                 record.add_attribute(STATUS_CODE, number);
                 format!("{description} → {code} ({elapsed:.6} s)")
+            }
+            Outcome::OutboundFailure(error) => {
+                let reason = match error {
+                    OutboundError::CapacityTimeout => "capacity_timeout",
+                    OutboundError::Deadline => "deadline",
+                    OutboundError::CircuitOpen => "circuit_open",
+                    OutboundError::Upstream(Failure::Timeout) => "attempt_timeout",
+                    OutboundError::Upstream(failure) if failure.transient() => "transient",
+                    OutboundError::Upstream(_) => "terminal",
+                };
+                span.set_attribute(KeyValue::new("error.type", reason));
+                record.add_attribute("error.type", reason);
+                format!("{description} failed: {reason} ({elapsed:.6} s)")
             }
             _ => format!("{description} ended: {outcome} ({elapsed:.6} s)"),
         };

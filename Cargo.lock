@@ -347,6 +347,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "futures"
+version = "0.3.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a31d2a3fbaaeb2af2368bbdd904aa8e812d3c04a1ee10d3171f52d556e5d0a3"
+dependencies = [
+ "futures-channel",
+ "futures-core",
+ "futures-executor",
+ "futures-io",
+ "futures-sink",
+ "futures-task",
+ "futures-util",
+]
+
+[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -408,6 +423,7 @@ version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d50a92467f8ba5dd6e3ee5d4bd04d73ab2e4e1c44474a0674821dfce14b79bc"
 dependencies = [
+ "futures-channel",
  "futures-core",
  "futures-io",
  "futures-macro",
@@ -969,6 +985,7 @@ dependencies = [
  "axum",
  "fake",
  "http-body-util",
+ "httpdate",
  "open-feature",
  "opentelemetry",
  "opentelemetry-otlp",
@@ -980,6 +997,8 @@ dependencies = [
  "tokio",
  "toml",
  "tower",
+ "tower-resilience-circuitbreaker",
+ "tower-resilience-retry",
 ]
 
 [[package]]
@@ -1695,6 +1714,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tokio-util"
+version = "0.7.20"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e464cf451ba96ebfc6f9b6542f17ee8b8956e33f1e40d9690624e59d7a7f8a4b"
+dependencies = [
+ "bytes",
+ "futures-core",
+ "futures-sink",
+ "pin-project-lite",
+ "tokio",
+]
+
+[[package]]
 name = "toml"
 version = "1.2.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1744,8 +1776,10 @@ dependencies = [
  "pin-project-lite",
  "sync_wrapper",
  "tokio",
+ "tokio-util",
  "tower-layer",
  "tower-service",
+ "tracing",
 ]
 
 [[package]]
@@ -1771,6 +1805,43 @@ name = "tower-layer"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "121c2a6cda46980bb0fcd1647ffaf6cd3fc79a013de288782836f6df9c48780e"
+
+[[package]]
+name = "tower-resilience-circuitbreaker"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9efba91d5194356563c3f483c42ce50fef60a9025b967dd820ebb61b8865fe77"
+dependencies = [
+ "futures",
+ "thiserror",
+ "tokio",
+ "tower",
+ "tower-resilience-core",
+]
+
+[[package]]
+name = "tower-resilience-core"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "306d58a4f3839070b6e3133d5a9479c475d6e8e5264eb10e79307f395383441a"
+dependencies = [
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "tower-resilience-retry"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1d2a30ee5892b164801a1b6d835d10c4f30d95eba1aa570d28e0179120715a1"
+dependencies = [
+ "futures",
+ "rand 0.9.5",
+ "thiserror",
+ "tokio",
+ "tower",
+ "tower-resilience-core",
+]
 
 [[package]]
 name = "tower-service"

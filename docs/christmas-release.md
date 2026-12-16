@@ -2,7 +2,7 @@
 
 Deliver the in-home Today/calendar page and shared persistent whiteboard described in [plan.md](plan.md). Follow [development guidelines](../AGENTS.md) for implementation and review.
 
-**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are verified locally. Calendar, whiteboard and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
+**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is verified locally. Calendar, whiteboard and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
 
 ## Release scope
 
@@ -29,8 +29,8 @@ Mobile access, additional organizer features and extension infrastructure follow
 | [x] | D01a | Typed telemetry API and operation scopes | D01, A8 | Done | [PR #7](https://github.com/wekempf/OurPanel/pull/7); [local verification](#d01a--typed-operation-scopes) |
 | [x] | D01b | OTEL export and lifecycle | D01a, A8 | Done | [PR #8](https://github.com/wekempf/OurPanel/pull/8); [local verification](#d01b--otlp-export-and-lifecycle) |
 | [x] | D01c | Local container stack and tasks | D01b, A7, A9 | Done | [PR #8](https://github.com/wekempf/OurPanel/pull/8); [local verification](#d01c--local-stack) |
-| [ ] | D01d | Typed runtime release decisions | D01, A11 | In progress | [Local verification](#d01d--release-profile-verification) |
-| [ ] | D01e | Reusable outbound resilience | D01a, A14 | Not started | — |
+| [x] | D01d | Typed runtime release decisions | D01, A11 | Done | [PR #10](https://github.com/wekempf/OurPanel/pull/10); [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49822292550); [local verification](#d01d--release-profile-verification) |
+| [ ] | D01e | Reusable outbound resilience | D01a, A14 | In progress | [Local verification](#d01e--outbound-verification) |
 | [x] | D01f | Conventional Commit enforcement | D01 | Done | [PR #9](https://github.com/wekempf/OurPanel/pull/9); [hosted verification](#d01f--commit-policy-verification) |
 | [ ] | D02 | Touch-first application shell | D01, D01d | Not started | — |
 | [ ] | D03 | Fixture browser-test harness | D02, A1 | Not started | — |
@@ -67,7 +67,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A11 | [Release profiles](development.md#release-toggles): OpenFeature, startup-only TOML beside the executable, missing file enables all, omitted keys disabled, parent wins, invalid input fails startup | Resolved for D01d. Future deployment tooling must require the safe profile. |
 | A12 | D01 resolved: Tokio, loopback default, typed startup/serve errors, SIGINT/SIGTERM with 10-second graceful drain; no application jobs | Job supervision, integration cancellation, blocking execution and broader error boundaries deferred to affected operations |
 | A13 | Rust 1.97.1 pinned for D01; locked dependencies and reproducible application builds; MIT project license recorded in `LICENSE` and Cargo metadata | Broader support policy, dependency/asset checks and release artifact policy |
-| A14 | Reusable retries and circuit breakers | Libraries, classifier, policy ordering, budgets, breaker accounting/scope and deterministic testing |
+| A14 | [Outbound policy](plan.md#resilience): Tower Resilience, Tokio deadlines and capacity, one breaker per connection counting logical operations | Resolved for D01e. Paused Tokio time and zero-duration recovery tests; separate loopback HTTP verification. |
 
 ## Definition of done for every PR
 
@@ -133,12 +133,12 @@ These are concrete implementation questions, not competing architecture proposal
 
 ### D01e — Outbound resilience
 
-- [ ] Select maintained components against A14 and keep their composition narrow/reusable.
-- [ ] Implement typed classification, attempt/total deadlines, bounded backoff/jitter and cancellation.
-- [ ] Define shared breaker scope, limited half-open probes and attempt/operation accounting.
-- [ ] Prevent retry amplification and unsafe write replay.
-- [ ] Emit typed outcome/state telemetry without private payloads.
-- [ ] Use deterministic unit tests and separate local-server tests for actual timeout/failure behavior.
+- [x] Select maintained components against A14 and keep their composition narrow/reusable.
+- [x] Implement typed classification, attempt/total deadlines, bounded backoff/jitter and cancellation.
+- [x] Define shared breaker scope, limited half-open probes and attempt/operation accounting.
+- [x] Prevent retry amplification and unsafe write replay.
+- [x] Emit typed outcome/state telemetry without private payloads.
+- [x] Use deterministic unit tests and separate local-server tests for actual timeout/failure behavior.
 
 ### D01f — Conventional Commit enforcement
 
@@ -349,6 +349,12 @@ The [main workflow](https://github.com/wekempf/OurPanel/actions/runs/49651264023
 Native checks from a different working directory verified `/` returns 200 with no profile or the upcoming profile, and 404 with an empty file or the safe profile. `/health` returned 200 throughout. A directory in place of the file failed startup.
 
 `mise run dev` verified all three signals. Podman confirmed the read-only `/usr/local/bin/toggles.toml` mount. Aspire reported the TOML source, `application_shell = true`, one enabled and zero disabled toggles. `mise run dev:down` removed the test stack. `mise run coverage` produced LCOV on retry after creating the missing output directory; line coverage was 89.47% overall and 100% in `application/release.rs`.
+
+### D01e — outbound verification
+
+`feature/outbound-resilience` adds the shared adapter, not a live provider or a background job. Tower Resilience 0.14.0 retry and circuit-breaker crates add five packages to the locked dependency graph. The HTTP client disables transparent retries and redirects.
+
+`mise run check` passed formatting, Clippy and 77 Rust tests. Paused-clock tests cover classification, deadlines, backoff, cancellation, queueing, safe replay and operation accounting. Zero-duration recovery tests exercise half-open probes without sleeping on the breaker's system clock. In-memory telemetry verifies attempt parentage and correlated breaker transitions. [Loopback tests](../tests/outbound.rs) cover connection refusal, HTTP 503 recovery, HTTP 429 with `Retry-After` and an unresponsive server. All 26 Python tests and the offline locked build passed. `mise run coverage` reported 90.12% line coverage overall, 97.48% in `adapters/outbound.rs` and 85.54% in `adapters/outbound/failure.rs`.
 
 ### D01f — commit policy verification
 

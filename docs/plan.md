@@ -75,7 +75,7 @@ Recoverable input and I/O failures produce results, not routine panics. Diagnost
 
 Connection settings provide credential entry/replacement, connection testing, calendar selection, sync status, retry and disconnect. Never redisplay a stored app-specific password. Local disconnection and password revocation at Apple are distinct operations.
 
-Calendar parsing libraries, refresh cadence, display horizon and detailed retry policy remain implementation gates in the release tracker.
+Calendar parsing libraries, refresh cadence and display horizon remain implementation gates in the release tracker. Use the shared [outbound policy](#resilience) for calendar requests.
 
 ## Whiteboard
 
@@ -160,11 +160,17 @@ The [release adapter](development.md#release-toggles) uses OpenFeature with a st
 
 ## Resilience
 
-Provide reusable outbound retries and circuit breakers at application/adapter boundaries using suitable maintained components.
+The [outbound adapter](../src/adapters/outbound.rs) combines Tower Resilience retry and circuit-breaker layers with Tokio deadlines and a semaphore. Create one `Connection` per configured upstream connection and share clones across operations. Separate accounts and OpenBao have independent budgets. The telemetry exporter retains its own bounded transport policy; never nest retry layers.
 
-Policies cover per-attempt and total time limits, bounded backoff/jitter, cancellation, transient/terminal classification, breaker scope and limited half-open probes. Define whether breakers count attempts or logical operations and prevent nested retry amplification.
+`Policy::default()` is the central, code-level policy. Integrations may override it at connection construction, not per call. The execution order is:
 
-Retry only safe/idempotent operations. A timeout may follow a successful write, so save/replacement operations require explicit concurrency or idempotency guarantees.
+1. Start a **15 s** logical deadline. An open circuit never waits for capacity. Otherwise limit each connection to **four** concurrent operations, including backoff. Waiting consumes the deadline but a queue timeout does not count against the breaker.
+2. Check circuit admission after obtaining capacity. Three consecutive failed logical operations open the circuit for **30 s**. The next eligible call is the only half-open probe and gets one attempt. Success closes the circuit; a transient failure or active operation deadline reopens it. Cancellation and terminal errors are neutral and release the probe slot.
+3. Allow **three attempts** in total for `ReadOnly` and explicitly guaranteed `IdempotentWrite` operations. Use `Once` for all other writes: a timeout may follow a successful write. Each attempt has **5 s**, including response processing. The total deadline wins. Dropping the future cancels waits and work; adapters must not detach attempts.
+4. Retry timeouts, connection resets/refusals, confirmed temporary DNS failures and HTTP 408, 429, 500, 502, 503 or 504. Other failures, including authentication, certificate, malformed response and unclassified transport errors, are terminal. Use `outbound::client()` without automatic retries or redirects and `Failure::check` before discarding response headers. Map provider-specific failures using typed evidence, never error strings.
+5. Start exponential backoff at **250 ms**, doubling with ±25% jitter, capped at **2 s**. A valid `Retry-After` (seconds or HTTP date) is a minimum even above that cap. Return the original failure if the requested wait exhausts the remaining budget.
+
+Record operations and individual attempts as nested telemetry scopes, with bounded outcome and error categories. Breaker transitions emit `ourpanel.outbound.breaker`. No connection identifiers, request data or upstream error strings enter telemetry.
 
 Keep background tasks tracked and shut them down deliberately. Bound CPU-heavy/blocking adapter work separately from async I/O. Pure policy tests use supplied inputs and deterministic time; no real sleeps or services.
 
