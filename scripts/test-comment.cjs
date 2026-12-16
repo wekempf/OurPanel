@@ -1,5 +1,5 @@
 // Trusted workflow_run publisher. Only fixed fields from a small raw JSON artifact cross the boundary.
-const suites = ['Rust', 'Python', 'Frontend']
+const suites = ['Rust', 'Python', 'Frontend', 'Acceptance']
 const seconds = value => Number.isFinite(value) && value >= 0 && value < 1e7
 const count = value => Number.isSafeInteger(value) && value >= 0
 const marker = '<!-- ourpanel-test-results -->'
@@ -21,8 +21,9 @@ function render(report) {
   }
   lines.push(`**Total** | ${totals[0]} | ${totals[1]} | ${totals[2]} | ${totals[3].toFixed(3)}s`)
   if (report.incomplete) lines.push('', '**Incomplete reports. Check the workflow logs.**')
-  if (report.slow.length) lines.push('', 'Slowest tests:')
-  for (const [suite, name, duration] of report.slow.slice(0, 5)) {
+  const slow = report.slow.concat(report.scenarios ?? []).sort((a, b) => b[2] - a[2])
+  if (slow.length) lines.push('', 'Slowest tests:')
+  for (const [suite, name, duration] of slow.slice(0, 5)) {
     if (!suites.includes(suite) || typeof name !== 'string' || !seconds(duration)) {
       throw new Error('Invalid test entry')
     }

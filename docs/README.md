@@ -5,6 +5,7 @@ Start with the [project overview and local setup](../README.md) to run the devel
 ## Develop OurPanel
 
 - [Development guide](development.md): configure the server, run tests, measure coverage and understand CI.
+- [Acceptance tests](acceptance.md): contribute Gherkin scenarios and read step-by-step results.
 - [Repository layout](development.md#repository-layout): find the application code, templates and tests.
 - [Default theme](themes.md): preview day/night modes, check asset licenses and create alternative backgrounds.
 - [Product plan](plan.md): understand the dashboard, architecture and planned features.

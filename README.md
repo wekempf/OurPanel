@@ -33,6 +33,7 @@ sudo apt install git build-essential curl ca-certificates dash procps
 | [mise.toml](mise.toml) — scripts and Compose | Python 3.13.18, uv 0.13.15 and podman-compose 1.6.0. |
 | mise and [package-lock.json](package-lock.json) — frontend | Node.js 24.22.2 with npm, Vite 8.4.4, TypeScript 7.0.2, HTMX 2.0.11 and Inter 5.3.2. See [theme assets and licenses](docs/themes.md#asset-sources). |
 | mise — Git hooks | Lefthook 2.3.2 and cocogitto 7.0.0 for commit validation. |
+| [Acceptance tests](docs/acceptance.md) — npm | Playwright Test 1.66.0, playwright-bdd 9.2.1 and Node types 24.19.5. The pinned Chromium headless shell and its host libraries are only needed to run browser tests. |
 | mise — verification | cargo-nextest 0.9.154, cargo-llvm-cov 0.9.4, c8 12.0.0, actionlint 1.7.7 and Gitleaks 8.24.3. |
 | [Python reports](scripts/report-requirements.txt) — uv | coverage 7.18.0, unittest-xml-reporting 4.0.0 and lxml 6.2.1. Only needed for reporting. |
 | [rust-toolchain.toml](rust-toolchain.toml) | Rust 1.97.1, rustfmt, Clippy and LLVM tools, installed on demand by rustup. |

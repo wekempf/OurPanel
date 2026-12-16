@@ -218,8 +218,9 @@ Development tasks start/stop the local stack, report readiness and show logs. No
 - Unit tests are extremely fast and isolated from external services. Test pure behavior with values, not mock-service orchestration.
 - Aim for comprehensive meaningful coverage without percentage or duration gates. [Review reports](development.md#coverage) combine individual JUnit timings with per-file Rust, Python and frontend coverage. Keep GitHub artifacts independent of Codecov's base comparisons and test history. Only trusted default-branch code may update test comments.
 - Adapter integration tests use local fake servers and temporary stores; live iCloud checks are opt-in.
-- Browser integration tests use Playwright and synthetic data.
-- `/explore` runs adaptive, time-boxed browser exploration and reports reproducible observations; it is separate from scripted tests.
+- Keep local checks and pre-commit limited to formatting, lint and fast unit tests. CI runs the full integration, acceptance and coverage suites separately.
+- [Acceptance tests](acceptance.md) use Gherkin with playwright-bdd and Playwright Test in Chromium. The standalone Rust fixture serves the real shell on loopback without production integrations. Publish Cucumber HTML with step outcomes and JUnit scenario results.
+- `/explore` uses Playwright CLI against the same fixture for adaptive, time-boxed browser exploration. It reports reproducible observations separately from scripted tests.
 - Physical acceptance verifies representative dashboard performance, portrait touch, drawing, startup and outage behavior. Verify landscape touch mapping, rotation and readability on representative hardware before claiming full landscape support. Record tested hardware/software versions and limitations without making one installation mandatory.
 - Validate backups/restoration and credential reset before release.
 

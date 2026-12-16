@@ -35,7 +35,7 @@ Personal mobile access, additional organizer features and extension infrastructu
 | [x] | D01f | Conventional Commit enforcement | D01 | Done | [PR #9](https://github.com/wekempf/OurPanel/pull/9); [hosted verification](#d01f--commit-policy-verification) |
 | [x] | D02 | Touch-first application shell | D01, D01d | Done | [PR #12](https://github.com/wekempf/OurPanel/pull/12), [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49860442289), [local verification](#d02--shell-verification) |
 | [ ] | D02a | Review-focused test and coverage reporting | D02, A1 | In progress | [Verification](#d02a--reporting-verification) |
-| [ ] | D03 | Fixture browser-test harness | D02a, A1 | Not started | — |
+| [ ] | D03 | Fixture browser-test harness | D02a, A1 | In progress | [Acceptance guide](acceptance.md), [verification](#d03--harness-verification) |
 | [ ] | D04 | Today page with synthetic events | D02 | Not started | — |
 | [ ] | D05 | Local whiteboard interaction | D02, D03, A5 | Not started | — |
 | [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | Not started | — |
@@ -58,7 +58,7 @@ These are concrete implementation questions, not competing architecture proposal
 
 | ID | Established direction | Remaining decisions |
 |---|---|---|
-| A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 browser runner and CI setup remain open. |
+| A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 resolved: Playwright Test, playwright-bdd, a standalone Rust fixture and a separate Chromium CI job. Requiring the job for merges needs hosted evidence and separate approval. |
 | A2 | LAN-first dashboard, passkeys, multiple credentials, limited kiosk session, protected settings, reset | Session/enrollment policy, password fallback if any, WebAuthn library, RP ID/origin setup, CSRF policy, reset authorization |
 | A3 | SQLite default, UI-owned application settings, OpenBao adapter, alternate-store boundary | SQLite crate, migrations, image placement, concurrency, manager authentication/policies, bootstrap and backup procedures |
 | A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence | Calendar/time libraries, refresh interval, horizon, cache and malformed-data policy |
@@ -179,7 +179,9 @@ Developer-workflow follow-up to D01, separate from application functionality.
 - [ ] Cover navigation in portrait and landscape with Chromium smoke checks. Resize the same session without reloading, including narrow phone widths and short landscape heights.
 - [ ] Keep test state separate from developer data and production credentials.
 - [ ] Wait for observable states rather than arbitrary sleeps; retain only safe artifacts.
-- [ ] Keep browser installation/execution separate from the fast unit suite.
+- [x] Keep browser installation/execution separate from the fast unit suite, including pre-commit.
+- [x] Document Gherkin contributions and the reusable step vocabulary.
+- [ ] Verify Cucumber HTML with step outcomes, JUnit scenario timings and failure-only diagnostics in CI.
 
 ### D04 — Fixture-backed Today page
 
@@ -394,6 +396,12 @@ Native checks from a different working directory verified `/` returns 200 with n
 The [summary generator](../scripts/review.py) counted 80 Rust, 32 Python and eight Node cases. Codecov CLI 11.3.2's `test-results-parser` 0.6.1 read all 120 individual outcomes with the same summed durations. Separate synthetic probes preserved one failure and one skip per runner. Local tests cover missing reports, comment injection, stale heads and bot-only comment updates.
 
 [PR #14](https://github.com/wekempf/OurPanel/pull/14) produced [hosted summaries and successful Codecov uploads](https://github.com/wekempf/OurPanel/actions/runs/49883438470/attempts/2). Replaying the [rebased push](https://github.com/wekempf/OurPanel/actions/runs/49886782201) in a fresh clone without the discarded tip validated the reporting commit against the main merge base. `mise run report:python` passed 36 tests including the forced-push regressions (243/347 lines). Verify hosted comment updates, coverage comparisons, Test Analytics and fork isolation before closing D02a.
+
+### D03 — harness verification
+
+The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237) passed all jobs, including four Codecov uploads. Verify the new base comparison and default-branch test comment on the next PR; those D02a checks remain open.
+
+`mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. Integration, browser execution, report artifacts and coverage are deferred to hosted CI.
 
 ### D02 — shell verification
 

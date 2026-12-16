@@ -1,4 +1,4 @@
-"""Summarize the three canonical JUnit runs and corresponding LCOV artifacts."""
+"""Summarize canonical JUnit runs and available LCOV artifacts."""
 from collections import Counter
 from dataclasses import dataclass
 import json
@@ -85,6 +85,7 @@ def summarize(reports, output):
         ("Rust", "rust/rust.xml", "coverage/lcov.info"),
         ("Python", "python/python.xml", "python/lcov.info"),
         ("Frontend", "web/web.xml", "web/lcov.info"),
+        ("Acceptance", "acceptance/acceptance.xml", None),
     ):
         path = reports / tests
         results = []
@@ -100,6 +101,8 @@ def summarize(reports, output):
             ]
         else:
             missing.append(tests)
+        if coverage is None:
+            continue
         path = reports / coverage
         records = list(line_counts(path.read_text().splitlines())) if path.is_file() else []
         if not records:
@@ -138,8 +141,10 @@ def summarize(reports, output):
     for case in all_cases[:1000]:
         print(f"- {case.suite} · `{label(case.name)}` · {case.outcome} · {case.seconds:.6f}s", file=output)
     print("\n</details>", file=output)
+    # The default-branch publisher must still understand reports from the PR introducing acceptance.
     return {"suites": counts, "incomplete": bool(missing),
-            "slow": [[case.suite, label(case.name), case.seconds] for case in slow]}
+            "slow": [[case.suite, label(case.name), case.seconds] for case in slow if case.suite != "Acceptance"],
+            "scenarios": [[case.suite, label(case.name), case.seconds] for case in slow if case.suite == "Acceptance"]}
 
 
 if __name__ == "__main__":
