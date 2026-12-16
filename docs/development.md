@@ -259,7 +259,7 @@ To validate an existing message file manually:
 mise exec -- python3 scripts/guardrails.py message /path/to/message
 ```
 
-CI validates every new commit in the PR base-to-head range, including merge commits, and the PR title for squash-merge readiness. Pushes validate their before-to-after range; new branches use their merge base with `origin/main` so historical commits are not retroactively rejected. Manual dispatch validates HEAD. Event text is read from GitHub's JSON payload, never interpolated into shell commands. A squash merge must retain the validated PR title as its summary; other merge methods must also preserve compliant messages.
+CI validates every new commit in the PR base-to-head range, including merge commits, and the PR title for squash-merge readiness. Pushes validate their before-to-after range. New branches and forced `feature/*` pushes whose previous tip is missing from the checkout validate the full branch from its merge base with `origin/main`. This fallback never replaces a nonzero `main` push range. Prefer updating PR branches by rebase: GitHub's default merge message does not meet the scoped commit policy. Manual dispatch validates HEAD. Event text is read from GitHub's JSON payload, never interpolated into shell commands. A squash merge must retain the validated PR title as its summary; other merge methods must also preserve compliant messages.
 
 CI verifies committed code and messages, but cannot prove that local hooks ran; mandatory hook use is also a contribution policy. Hooks can technically be bypassed and repository scripts can be changed.
 

@@ -393,7 +393,7 @@ Native checks from a different working directory verified `/` returns 200 with n
 
 The [summary generator](../scripts/review.py) counted 80 Rust, 32 Python and eight Node cases. Codecov CLI 11.3.2's `test-results-parser` 0.6.1 read all 120 individual outcomes with the same summed durations. Separate synthetic probes preserved one failure and one skip per runner. Local tests cover missing reports, comment injection, stale heads and bot-only comment updates.
 
-Hosted artifacts, comment updates, coverage comparisons and Test Analytics require a configured repository and live runs. Verify repeat pushes, test failures, missing reports and fork isolation before closing D02a.
+[PR #14](https://github.com/wekempf/OurPanel/pull/14) produced [hosted summaries and successful Codecov uploads](https://github.com/wekempf/OurPanel/actions/runs/49883438470/attempts/2). Replaying the [rebased push](https://github.com/wekempf/OurPanel/actions/runs/49886782201) in a fresh clone without the discarded tip validated the reporting commit against the main merge base. `mise run report:python` passed 36 tests including the forced-push regressions (243/347 lines). Verify hosted comment updates, coverage comparisons, Test Analytics and fork isolation before closing D02a.
 
 ### D02 — shell verification
 

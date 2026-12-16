@@ -16,6 +16,18 @@ def sha(value):
     return value
 
 
+def missing_previous_tip(event, base):
+    if event.get("forced") is not True or not event.get("ref", "").startswith("refs/heads/feature/"):
+        return False
+    try:
+        run("git", "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}", capture_output=True)
+    except subprocess.CalledProcessError as error:
+        if error.returncode != 1:
+            raise
+        return True
+    return False
+
+
 def main():
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
     kind = os.environ["GITHUB_EVENT_NAME"]
@@ -28,9 +40,9 @@ def main():
         if head == "0" * 40:  # branch deletion has no new commits
             return
         base = sha(event["before"])
-        if base == "0" * 40:
-            # New feature branches validate their changes relative to main,
-            # not historical commits that predate this policy.
+        if base == "0" * 40 or missing_previous_tip(event, base):
+            # A fresh checkout may lack the discarded tip after a rebase.
+            # Check the whole feature branch, not just the replacement HEAD.
             base = run("git", "merge-base", "origin/main", head, capture_output=True, text=True).stdout.strip()
         validate_range(base, head)
     elif kind == "workflow_dispatch":
