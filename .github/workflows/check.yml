@@ -31,6 +31,26 @@ jobs:
       - name: Shared local and CI checks
         run: mise run check
       - run: cargo build --locked --offline
+      - name: Retain uninstrumented Rust timings
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust
+          path: target/nextest/default/rust.xml
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - name: Frontend JUnit and coverage
+        if: ${{ !cancelled() }}
+        run: mise run report:web
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: web
+          path: target/web-report/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
 
   commit-policy:
     name: Commit policy and hook tests
@@ -45,7 +65,15 @@ jobs:
         with:
           version: 2026.10.25
       - name: Test policy and installed hooks in temporary repositories
-        run: mise exec -- python3 -m unittest discover -s scripts/tests -v
+        run: mise run report:python
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: python
+          path: target/python-report/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
       - name: Validate new commit messages and PR title
         run: mise exec -- python3 scripts/ci_messages.py
 
@@ -64,11 +92,85 @@ jobs:
           version: 2026.10.25
       - name: Install locked frontend dependencies
         run: mise run web:install
-      - name: Generate LCOV report
+      - name: Generate Rust LCOV and HTML
         run: mise run coverage
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
-          path: target/coverage/lcov.info
+          path: target/coverage/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  review:
+    name: Test timings and line coverage
+    needs: [check, commit-policy, coverage]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.10.25
+          install_args: python
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: '{rust,python,web,coverage}'
+          path: target/reports
+      - run: mise exec -- python3 scripts/review.py target/reports
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: tests
+          path: target/reports/analytics.xml
+          overwrite: true
           if-no-files-found: error
           retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        with:
+          path: target/reports/review.json
+          archive: false
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 7
+
+  codecov:
+    name: Codecov (${{ matrix.flag }})
+    needs: review
+    if: >-
+      !cancelled() && (github.event_name == 'pull_request' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {flag: rust, artifact: coverage, type: coverage}
+          - {flag: python, artifact: python, type: coverage}
+          - {flag: frontend, artifact: web, type: coverage}
+          - {flag: tests, artifact: tests, type: test_results}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.artifact }}
+          path: target/reports
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          version: v11.3.2
+          report_type: ${{ matrix.type }}
+          files: ${{ matrix.type == 'coverage' && 'target/reports/lcov.info' || 'target/reports/analytics.xml' }}
+          flags: ${{ matrix.flag }}
+          token: ${{ secrets.CODECOV_TOKEN }}
+          disable_search: true
+          disable_telem: true
+          plugins: noop
+          fail_ci_if_error: true

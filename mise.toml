@@ -4,6 +4,8 @@ python = "3.13.18"
 uv = "0.13.15"
 "pypi:podman-compose" = "1.6.0"
 "github:taiki-e/cargo-llvm-cov" = "0.9.4"
+"aqua:nextest-rs/nextest/cargo-nextest" = "0.9.154"
+"npm:c8" = "12.0.0"
 actionlint = "1.7.7"
 gitleaks = "8.24.3"
 lefthook = "2.3.2"
@@ -43,8 +45,25 @@ description = "Run the shared formatting, lint and test checks"
 run = "python3 scripts/guardrails.py check"
 
 [tasks.coverage]
-description = "Generate the LCOV report with the project coverage binary"
-run = '''
-mkdir -p target/coverage
-cargo-llvm-cov llvm-cov --locked --all-targets --ignore-filename-regex '(^|/)tests/' --lcov --output-path target/coverage/lcov.info
-'''
+description = "Generate Rust LCOV and HTML from one Nextest run"
+run = [
+  "python3 -c 'from pathlib import Path; Path(\"target/coverage\").mkdir(parents=True, exist_ok=True)'",
+  "cargo-llvm-cov llvm-cov nextest --locked --all-targets --no-report",
+  "cargo-llvm-cov llvm-cov report --include-build-script --ignore-filename-regex '(^|/)tests(/|[.]rs$)' --lcov --output-path target/coverage/lcov.info",
+  "cargo-llvm-cov llvm-cov report --include-build-script --ignore-filename-regex '(^|/)tests(/|[.]rs$)' --html --output-dir target/coverage",
+]
+
+[tasks."report:python"]
+description = "Run Python tests with JUnit, LCOV and HTML reporting"
+run = "uv run --no-project --with-requirements scripts/report-requirements.txt python scripts/python_report.py"
+
+[tasks."report:web"]
+description = "Run frontend tests with JUnit, V8 LCOV and HTML reporting"
+run = [
+  "mkdir -p target/web-report",
+  """c8 --all --src web/assets --src scripts --include 'web/assets/**' --include 'scripts/*.cjs' \
+  --report-dir target/web-report --temp-directory target/v8 --reporter lcov --reporter text \
+  node --test --test-reporter spec --test-reporter-destination stdout \
+  --test-reporter junit --test-reporter-destination target/web-report/web.xml \
+  web/tests/*.test.ts scripts/tests/*.test.cjs""",
+]

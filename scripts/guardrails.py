@@ -77,7 +77,8 @@ def checks(staged):
     run("npm", "test", "--offline")
     run("cargo", "fmt", "--all", "--check")
     run("cargo", "clippy", "--locked", "--offline", "--all-targets", "--", "-D", "warnings")
-    run("cargo", "test", "--locked", "--offline", "--all-targets")
+    run("cargo", "nextest", "run", "--locked", "--offline", "--all-targets")
+    run("cargo", "test", "--locked", "--offline", "--doc")
     if staged:
         require_index_matches_worktree()
 

@@ -1,0 +1,8 @@
+[profile.default]
+fail-fast = false
+
+[profile.default.junit]
+path = "rust.xml"
+report-skipped = "all"
+store-success-output = false
+store-failure-output = false

@@ -1,0 +1,3 @@
+coverage==7.18.0
+unittest-xml-reporting==4.0.0
+lxml==6.2.1

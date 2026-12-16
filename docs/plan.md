@@ -216,7 +216,7 @@ Development tasks start/stop the local stack, report readiness and show logs. No
 ## Testing and acceptance
 
 - Unit tests are extremely fast and isolated from external services. Test pure behavior with values, not mock-service orchestration.
-- Aim for comprehensive meaningful coverage without a percentage gate.
+- Aim for comprehensive meaningful coverage without percentage or duration gates. [Review reports](development.md#coverage) combine individual JUnit timings with per-file Rust, Python and frontend coverage. Keep GitHub artifacts independent of Codecov's base comparisons and test history. Only trusted default-branch code may update test comments.
 - Adapter integration tests use local fake servers and temporary stores; live iCloud checks are opt-in.
 - Browser integration tests use Playwright and synthetic data.
 - `/explore` runs adaptive, time-boxed browser exploration and reports reproducible observations; it is separate from scripted tests.

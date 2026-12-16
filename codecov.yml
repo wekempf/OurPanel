@@ -1,0 +1,22 @@
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+comment:
+  layout: "reach,diff,flags,files"
+  behavior: default
+  require_changes: false
+  after_n_builds: 3
+  hide_project_coverage: false
+  show_critical_paths: false
+ignore:
+  - "tests"
+  - "src/**/tests.rs"
+  - "scripts/tests"
+  - "web/tests"
+  - "target"
+  - "node_modules"
