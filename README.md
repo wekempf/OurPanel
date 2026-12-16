@@ -34,7 +34,7 @@ sudo apt install git build-essential curl ca-certificates dash procps
 | mise — Git hooks | Lefthook 2.3.2 and cocogitto 7.0.0 for commit validation. |
 | mise — verification | cargo-llvm-cov 0.9.4 for coverage, actionlint 1.7.7 for workflows and Gitleaks 8.24.3 for secret scanning. |
 | [rust-toolchain.toml](rust-toolchain.toml) | Rust 1.97.1, rustfmt, Clippy and LLVM tools, installed on demand by rustup. |
-| [Cargo.toml](Cargo.toml) and [Cargo.lock](Cargo.lock) | Tokio, Axum, Askama, OpenTelemetry API/SDK/OTLP and reqwest. Tests also use fake, http-body-util, Tower, opentelemetry-proto and prost. The lockfile records exact versions and transitive dependencies. |
+| [Cargo.toml](Cargo.toml) and [Cargo.lock](Cargo.lock) | Tokio, Axum, Askama, OpenFeature, toml, OpenTelemetry API/SDK/OTLP and reqwest. Tests also use fake, tempfile, http-body-util, Tower, opentelemetry-proto and prost. The lockfile records exact versions and transitive dependencies. |
 | [Development stack](deploy/dev/compose.yaml) and [Containerfile](deploy/dev/Containerfile) | Podman pulls digest-pinned Rust 1.97.1 and distroless CC Debian 13 images, OpenTelemetry Collector Contrib 0.167.0 and Aspire Dashboard 13.6.5. |
 
 No system Python, global Compose provider, Node.js, database service or secret manager is needed. Initial downloads require network access.
@@ -58,7 +58,7 @@ Choose **one** way to run the server. Both use **http://127.0.0.1:3000**. Open `
 mise run run
 ```
 
-Stop with **Ctrl-C**. This path needs no Podman or collector. [OTLP export](docs/development.md#otlp-export) is off by default.
+Stop with **Ctrl-C**. Without `toggles.toml` beside the executable, all [release toggles](docs/development.md#release-toggles) are enabled. This path needs no Podman or collector. [OTLP export](docs/development.md#otlp-export) is off by default.
 
 ### Run with Aspire Dashboard
 
@@ -66,7 +66,7 @@ Stop with **Ctrl-C**. This path needs no Podman or collector. [OTLP export](docs
 mise run dev
 ```
 
-This builds and starts the three containers, then waits for logs, traces and metrics in [Aspire Dashboard](http://127.0.0.1:18888). The dashboard is unauthenticated and bound to loopback for local development only. Use `mise run dev:logs` to follow container output and `mise run dev:down` to stop the stack. See the [stack guide](docs/development.md#local-development-stack) for troubleshooting and reset behavior.
+This starts the three containers with the [upcoming profile](deploy/toggles/upcoming.toml), then waits for logs, traces and metrics in [Aspire Dashboard](http://127.0.0.1:18888). The dashboard is unauthenticated and bound to loopback for local development only. Use `mise run dev:logs` to follow container output and `mise run dev:down` to stop the stack. See the [stack guide](docs/development.md#local-development-stack) for troubleshooting and reset behavior.
 
 ## Contributing and getting help
 

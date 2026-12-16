@@ -11,10 +11,31 @@ use opentelemetry_sdk::{
     trace::{InMemorySpanExporter, SdkTracerProvider},
 };
 use ourpanel::{
-    adapters::http::{router, router_with_telemetry},
+    adapters::http,
+    application::release::{ApplicationShell, Release},
     telemetry::Telemetry,
 };
 use tower::ServiceExt;
+
+fn router() -> axum::Router {
+    http::router(Release::Enabled(ApplicationShell), Telemetry::default())
+}
+
+#[tokio::test]
+async fn disabled_shell_removes_the_route_for_all_methods() {
+    let app = http::router(Release::Disabled, Telemetry::default());
+    for method in [Method::GET, Method::HEAD, Method::POST] {
+        let request = Request::builder()
+            .method(&method)
+            .uri("/")
+            .body(Body::empty())
+            .unwrap();
+
+        let response = app.clone().oneshot(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{method} /");
+    }
+}
 
 #[tokio::test]
 async fn spans_identify_matched_routes_without_recording_unknown_paths() {
@@ -27,7 +48,7 @@ async fn spans_identify_matched_routes_without_recording_unknown_paths() {
         &SdkLoggerProvider::builder().build(),
         &SdkMeterProvider::default(),
     );
-    let app = router_with_telemetry(telemetry);
+    let app = http::router(Release::Disabled, telemetry);
     let known = Request::get("/health").body(Body::empty()).unwrap();
     let unknown = Request::get(format!("/missing-{}", Faker.fake::<u64>()))
         .body(Body::empty())
@@ -77,7 +98,7 @@ async fn request_logs_show_the_route_and_status_but_not_private_request_data() {
         &logger,
         &SdkMeterProvider::default(),
     );
-    let app = router_with_telemetry(telemetry);
+    let app = http::router(Release::Disabled, telemetry);
     let private = format!("private-{}", Faker.fake::<u64>());
     let known = Request::get(format!("/health?{private}"))
         .header(header::AUTHORIZATION, &private)

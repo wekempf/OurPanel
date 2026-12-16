@@ -2,9 +2,13 @@ use std::{io, net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{Router, routing::get};
 use fake::{Fake, Faker};
-use ourpanel::adapters::{
-    http,
-    server::{ServeError, serve},
+use ourpanel::{
+    adapters::{
+        http,
+        server::{ServeError, serve},
+    },
+    application::release::Release,
+    telemetry::Telemetry,
 };
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -31,7 +35,12 @@ async fn running_server_answers_health_requests() {
         stopped.await.unwrap();
         Ok(())
     };
-    let server = serve(listener, http::router(), shutdown, DEADLINE);
+    let server = serve(
+        listener,
+        http::router(Release::Disabled, Telemetry::default()),
+        shutdown,
+        DEADLINE,
+    );
     let client = async {
         let mut stream = send_get(address, "/health").await;
         let mut response = String::new();
@@ -55,12 +64,9 @@ async fn shutdown_closes_the_listener() {
     let address = listener.local_addr().unwrap();
     let shutdown = std::future::ready(Ok(()));
 
-    let result = timeout(
-        DEADLINE,
-        serve(listener, http::router(), shutdown, DEADLINE),
-    )
-    .await
-    .unwrap();
+    let result = timeout(DEADLINE, serve(listener, Router::new(), shutdown, DEADLINE))
+        .await
+        .unwrap();
     let reconnect = timeout(DEADLINE, TcpStream::connect(address))
         .await
         .unwrap();
@@ -142,12 +148,9 @@ async fn signal_failure_is_a_structured_error() {
     let failure = io::Error::other(Faker.fake::<String>());
     let shutdown = std::future::ready(Err(failure));
 
-    let result = timeout(
-        DEADLINE,
-        serve(listener, http::router(), shutdown, DEADLINE),
-    )
-    .await
-    .unwrap();
+    let result = timeout(DEADLINE, serve(listener, Router::new(), shutdown, DEADLINE))
+        .await
+        .unwrap();
 
     assert!(
         matches!(result, Err(ServeError::ShutdownSignal(error)) if error.kind() == io::ErrorKind::Other)

@@ -2,7 +2,7 @@
 
 Deliver the in-home Today/calendar page and shared persistent whiteboard described in [plan.md](plan.md). Follow [development guidelines](../AGENTS.md) for implementation and review.
 
-**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted builds and coverage pass; commit-policy enforcement requires verification. Calendar, whiteboard and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
+**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are verified locally. Calendar, whiteboard and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
 
 ## Release scope
 
@@ -27,11 +27,11 @@ Mobile access, additional organizer features and extension infrastructure follow
 |---|---|---|---|---|---|
 | [x] | D01 | Runnable foundation and fast checks | A1, A12 (D01 decisions resolved) | Done | [PR #2](https://github.com/wekempf/OurPanel/pull/2); [hosted build and coverage](https://github.com/wekempf/OurPanel/actions/runs/49651264023) |
 | [x] | D01a | Typed telemetry API and operation scopes | D01, A8 | Done | [PR #7](https://github.com/wekempf/OurPanel/pull/7); [local verification](#d01a--typed-operation-scopes) |
-| [ ] | D01b | OTEL export and lifecycle | D01a, A8 | In progress | [Local verification](#d01b--otlp-export-and-lifecycle) |
-| [ ] | D01c | Local container stack and tasks | D01b, A7, A9 | In progress | [Local verification](#d01c--local-stack); paired with D01b |
-| [ ] | D01d | Typed runtime release decisions | D01, A11 | Not started | — |
+| [x] | D01b | OTEL export and lifecycle | D01a, A8 | Done | [PR #8](https://github.com/wekempf/OurPanel/pull/8); [local verification](#d01b--otlp-export-and-lifecycle) |
+| [x] | D01c | Local container stack and tasks | D01b, A7, A9 | Done | [PR #8](https://github.com/wekempf/OurPanel/pull/8); [local verification](#d01c--local-stack) |
+| [ ] | D01d | Typed runtime release decisions | D01, A11 | In progress | [Local verification](#d01d--release-profile-verification) |
 | [ ] | D01e | Reusable outbound resilience | D01a, A14 | Not started | — |
-| [ ] | D01f | Conventional Commit enforcement | D01 | In progress | [Local replay](#d01f--commit-policy-verification); strict checks restored, hosted rerun pending |
+| [x] | D01f | Conventional Commit enforcement | D01 | Done | [PR #9](https://github.com/wekempf/OurPanel/pull/9); [hosted verification](#d01f--commit-policy-verification) |
 | [ ] | D02 | Touch-first application shell | D01, D01d | Not started | — |
 | [ ] | D03 | Fixture browser-test harness | D02, A1 | Not started | — |
 | [ ] | D04 | Today page with synthetic events | D02 | Not started | — |
@@ -64,7 +64,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A8 | Native OpenTelemetry Rust 0.33.x; [typed scopes](development.md#typed-telemetry) and [opt-in OTLP/HTTP protobuf export](development.md#otlp-export) | D01a and D01b decisions resolved |
 | A9 | [Local stack](development.md#local-development-stack): mise, podman-compose 1.6.0, Collector and in-memory Aspire Dashboard | Production backend configuration, resource limits and retention |
 | A10 | GitHub Actions builds and OCI deployment support | Registry/publication policy, deployment trigger/authority, execution and rollback flow |
-| A11 | Typed immutable release decisions, independent of ordinary settings | Service-free toggle provider/storage, defaults, editing/seeding, reload/error policy |
+| A11 | [Release profiles](development.md#release-toggles): OpenFeature, startup-only TOML beside the executable, missing file enables all, omitted keys disabled, parent wins, invalid input fails startup | Resolved for D01d. Future deployment tooling must require the safe profile. |
 | A12 | D01 resolved: Tokio, loopback default, typed startup/serve errors, SIGINT/SIGTERM with 10-second graceful drain; no application jobs | Job supervision, integration cancellation, blocking execution and broader error boundaries deferred to affected operations |
 | A13 | Rust 1.97.1 pinned for D01; locked dependencies and reproducible application builds; MIT project license recorded in `LICENSE` and Cargo metadata | Broader support policy, dependency/asset checks and release artifact policy |
 | A14 | Reusable retries and circuit breakers | Libraries, classifier, policy ordering, budgets, breaker accounting/scope and deterministic testing |
@@ -123,13 +123,13 @@ These are concrete implementation questions, not competing architecture proposal
 
 ### D01d — Runtime release decisions
 
-- [ ] Resolve A11 before selecting provider/configuration implementation.
-- [ ] Use distinct feature-specific types, explicit defaults and valid parent/subfeature combinations.
-- [ ] Pass resolved values into pure functions; test behavior without providers.
-- [ ] Independently test provider resolution, malformed/missing data and refresh behavior.
-- [ ] Preserve consistent decisions within requests/operations.
-- [ ] Demonstrate disabled server routes/actions/jobs, not just hidden navigation.
-- [ ] Document purpose/default/removal criteria and safe versus upcoming release profiles.
+- [x] Resolve A11 before selecting provider/configuration implementation.
+- [x] Use distinct feature-specific types, explicit defaults and valid parent/subfeature combinations.
+- [x] Pass resolved values into pure functions; test behavior without providers.
+- [x] Independently test provider resolution, malformed/missing data and refresh behavior.
+- [x] Preserve consistent decisions within requests/operations.
+- [x] Demonstrate disabled server routes/actions/jobs, not just hidden navigation.
+- [x] Document purpose/default/removal criteria and safe versus upcoming release profiles.
 
 ### D01e — Outbound resilience
 
@@ -150,7 +150,7 @@ Developer-workflow follow-up to D01, separate from application functionality.
 - [x] Configure the same policy in CI; define merge-commit/PR policy explicitly.
 - [x] Verify installation and a real local commit rejection in an isolated temporary repository.
 - [x] Restore strict required checks and verify branch protection through GitHub's API.
-- [ ] Observe hosted workflow checks before claiming end-to-end enforcement.
+- [x] Observe hosted workflow checks before claiming end-to-end enforcement.
 
 ### D02 — Application shell
 
@@ -342,6 +342,14 @@ The [main workflow](https://github.com/wekempf/OurPanel/actions/runs/49651264023
 - `mise run dev` built the pinned OCI image. Inspected the build inputs, runtime UID/GID 65532, read-only app filesystem, internal network, memory limits and loopback bindings. The Aspire resources API reported logs, traces and metrics for `ourpanel`; logs and spans showed startup and HTTP operations.
 - Verified `mise run dev:logs`, `mise run dev:down` and `mise run dev:reset` on the synthetic stack. The application has no persistent data yet. Tool tests check checkout scoping, volume removal only on reset and diagnostics for missing signals. Recheck actual data retention when persistent storage lands.
 
+### D01d — release profile verification
+
+`feature/runtime-release-decisions` implements [release profiles](development.md#release-toggles). `mise run check` passed formatting, Clippy and 54 Rust tests. `cargo build --locked --offline` and all 26 Python tests passed. Pure tests cover parent precedence. Executable tests verify startup diagnostics and restart-only changes. There are no shell actions or jobs yet; GET, HEAD and POST to the disabled route all return 404.
+
+Native checks from a different working directory verified `/` returns 200 with no profile or the upcoming profile, and 404 with an empty file or the safe profile. `/health` returned 200 throughout. A directory in place of the file failed startup.
+
+`mise run dev` verified all three signals. Podman confirmed the read-only `/usr/local/bin/toggles.toml` mount. Aspire reported the TOML source, `application_shell = true`, one enabled and zero disabled toggles. `mise run dev:down` removed the test stack. `mise run coverage` produced LCOV on retry after creating the missing output directory; line coverage was 89.47% overall and 100% in `application/release.rs`.
+
 ### D01f — commit policy verification
 
 The [PR #8 run](https://github.com/wekempf/OurPanel/actions/runs/49373142028) and [main run](https://github.com/wekempf/OurPanel/actions/runs/49651264023) failed message validation after hook tests passed. Cocogitto 7.0.0 aborted without a configured Git identity. With a temporary validator identity, local replay in an identity-free environment accepted the PR title, both PR commits, the squash commit and manual dispatch, and rejected an unknown type.
@@ -351,7 +359,7 @@ The [PR #8 run](https://github.com/wekempf/OurPanel/actions/runs/49373142028) an
 - Message policy requires lowercase standard type and scope, a nonempty description, and at most 72 summary characters. Merge/revert messages have no exemption; imperative wording remains a review rule. CI validates new commit ranges and PR titles, without shell interpolation of event text.
 - `mise exec -- python3 -m unittest discover -s scripts/tests -v`: 25 tests pass, including identity-free validation, validator crash diagnostics, real Lefthook installation and successful/rejected Git commits in isolated temporary repositories, unchanged index/worktree on rejection, Cargo failure propagation, cocogitto type rejection, CI bypass detection and synthetic GitHub event handling. Cargo is stubbed only in hook orchestration tests; no project history is modified.
 - `mise exec -- python3 scripts/guardrails.py check` and `cargo build --locked --offline` pass against the real application: 17 Rust tests. Three warm shared-check runs took 1.13, 1.06 and 1.15 seconds (median 1.13 seconds), excluding hook dispatch/index inspection. Tooling tests took about 5.4 seconds.
-- `lefthook validate` and actionlint 1.7.7 pass. GitHub's API confirms `main` requires PRs, linear history, resolved conversations, an up-to-date branch and all three [GitHub Actions checks](development.md#hosted-repository-protection-and-dependency-updates), including for administrators. Verify the fix on hosted runners before closing D01f.
+- `lefthook validate` and actionlint 1.7.7 pass. GitHub's API confirms `main` requires PRs, linear history, resolved conversations, an up-to-date branch and all three [GitHub Actions checks](development.md#hosted-repository-protection-and-dependency-updates), including for administrators. All three checks passed for [PR #9](https://github.com/wekempf/OurPanel/pull/9) and the [subsequent main push](https://github.com/wekempf/OurPanel/actions/runs/49655174138).
 - `README.md` documents manually installed prerequisites, mise-managed tools, optional verification tools and per-clone hook installation. Contribution guidance and `AGENTS.md` require hook use for human/AI contributors; passing CI is not proof that local hooks ran. Only GitHub Dependabot-generated commits are exempt from local hook execution, never from CI/message checks or maintainer review.
 - Root `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` provide contributor requirements, honest pre-release security status and community expectations. GitHub private vulnerability reporting is verified enabled; dedicated security/conduct email addresses remain TBD.
 - Dependabot alerts were already enabled; security-update PRs are now enabled and verified through GitHub's API. `.github/dependabot.yml` configures weekly Cargo/GitHub Actions updates and scoped messages. Version updates await publication of the configuration on `main`. Mise/toolchain/coverage-tool pins and license review remain separate concerns.

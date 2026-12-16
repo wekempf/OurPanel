@@ -4,6 +4,10 @@ use std::{
     time::{Instant, SystemTime},
 };
 
+use crate::{
+    adapters::release::{LoadError, PROVIDER, Source},
+    application::release::ReleaseDecisions,
+};
 use axum::{
     extract::MatchedPath,
     http::{Method, StatusCode},
@@ -96,6 +100,46 @@ impl Telemetry {
                 .with_unit("s")
                 .build(),
         })))
+    }
+
+    pub fn release_decisions(&self, result: &Result<(Source, ReleaseDecisions), LoadError>) {
+        let Some(signals) = self.0.as_deref() else {
+            return;
+        };
+        let mut record = signals.logger.create_log_record();
+        record.set_timestamp(SystemTime::now());
+        record.add_attribute("release.provider", PROVIDER);
+        match result {
+            Ok((source, decisions)) => {
+                let source = match source {
+                    Source::ImplicitDefaults => "implicit_defaults",
+                    Source::File => "toggles.toml",
+                };
+                let states = decisions.states();
+                let enabled = states.iter().filter(|(_, on)| *on).count();
+                let disabled = states.len() - enabled;
+                record.set_event_name("ourpanel.release.resolved");
+                record.set_severity_number(Severity::Info);
+                record.add_attribute("release.source", source);
+                record.add_attribute("release.enabled_count", enabled as i64);
+                record.add_attribute("release.disabled_count", disabled as i64);
+                for (key, state) in states {
+                    record.add_attribute(format!("release.{key}"), state);
+                }
+                record.set_body(
+                    format!(
+                        "Release toggles from {source}: {enabled} enabled, {disabled} disabled"
+                    )
+                    .into(),
+                );
+            }
+            Err(error) => {
+                record.set_event_name("ourpanel.release.failed");
+                record.set_severity_number(Severity::Error);
+                record.set_body(format!("Release configuration failed: {error}").into());
+            }
+        }
+        signals.logger.emit(record);
     }
 
     pub async fn startup<T, E>(&self, work: impl Future<Output = Result<T, E>>) -> Result<T, E> {

@@ -1,7 +1,7 @@
 use std::{env, error::Error, fmt, io, net::AddrParseError, process::ExitCode, time::Duration};
 
 use ourpanel::{
-    adapters::{http, server},
+    adapters::{http, release, server},
     application::configuration,
     telemetry::{Telemetry, export::Export},
 };
@@ -11,6 +11,7 @@ use tokio::net::TcpListener;
 enum StartupError {
     NonUnicodeAddress,
     InvalidAddress(AddrParseError),
+    Release(release::LoadError),
     Bind(io::Error),
     ListenerAddress(io::Error),
     SignalRegistration(io::Error),
@@ -23,6 +24,7 @@ impl fmt::Display for StartupError {
             Self::NonUnicodeAddress | Self::InvalidAddress(_) => f.write_str(
                 "OURPANEL_LISTEN must be an IP address and port (for example 127.0.0.1:3000)",
             ),
+            Self::Release(error) => error.fmt(f),
             Self::Bind(error) => {
                 write!(f, "could not bind the HTTP listener ({})", error.kind())
             }
@@ -46,6 +48,7 @@ impl Error for StartupError {
         match self {
             Self::NonUnicodeAddress => None,
             Self::InvalidAddress(error) => Some(error),
+            Self::Release(error) => Some(error),
             Self::Bind(error) | Self::ListenerAddress(error) | Self::SignalRegistration(error) => {
                 Some(error)
             }
@@ -86,6 +89,9 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
             };
             let address = configuration::listen_address(configured.as_deref())
                 .map_err(StartupError::InvalidAddress)?;
+            let releases = release::load().await;
+            telemetry.release_decisions(&releases);
+            let (_, decisions) = releases.map_err(StartupError::Release)?;
             let listener = TcpListener::bind(address)
                 .await
                 .map_err(StartupError::Bind)?;
@@ -94,7 +100,7 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
                 .map_err(StartupError::ListenerAddress)?;
             let shutdown = server::shutdown_signal().map_err(StartupError::SignalRegistration)?;
 
-            let router = http::router_with_telemetry(telemetry.clone());
+            let router = http::router(decisions.application_shell, telemetry.clone());
             Ok((listener, address, router, shutdown))
         })
         .await?;

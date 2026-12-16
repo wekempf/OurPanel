@@ -17,6 +17,7 @@ COMPOSE = [
     "-p", PROJECT, "-f", "deploy/dev/compose.yaml",
 ]
 DASHBOARD = 18888
+UPCOMING_PROFILE = ROOT / "deploy/toggles/upcoming.toml"
 
 
 def compose(*args):
@@ -83,6 +84,8 @@ def main():
     elif action == "reset":
         compose("down", "--timeout", "15", "--volumes")
     else:
+        if not UPCOMING_PROFILE.is_file():
+            sys.exit("Missing release profile: deploy/toggles/upcoming.toml. Restore it before starting the stack.")
         compose("up", "--build", "--force-recreate", "--detach")
         print("Waiting for the app, Collector and all three signals in Aspire…", flush=True)
         wait_until_ready()
