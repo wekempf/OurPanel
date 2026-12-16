@@ -1,15 +1,50 @@
 <!doctype html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>OurPanel</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true,"timeout":10000}'>
+  <title>{{ page.title() }} · OurPanel</title>
+  <link rel="stylesheet" href="/assets/shell.css">
+  <script type="module" src="/assets/app.js"></script>
 </head>
 <body>
-    <main>
-        <h1>OurPanel</h1>
-        <p>A self-hosted family dashboard.</p>
-        <p>The application foundation is running. Calendar, whiteboard and setup features are not available yet.</p>
-    </main>
+  <div class="scenery" aria-hidden="true"><span>OurPanel</span></div>
+  <header hidden data-header>
+    <time data-clock></time>
+    <time data-date></time>
+    <label class="mode">
+      <span class="icon" aria-hidden="true" data-mode-icon></span>
+      <select aria-label="Display mode" data-mode-selector>
+        <option value="automatic">Automatic</option>
+        <option value="day">Day</option>
+        <option value="night">Night</option>
+      </select>
+    </label>
+  </header>
+  <main id="content" hx-history-elt>
+    <article id="page" tabindex="-1" data-page="{{ page.path() }}" aria-labelledby="heading">
+      <h1 id="heading">{{ page.title() }}</h1>
+      <div class="empty">
+        {% match page %}
+        {% when Page::Today %}
+        <span class="icon" aria-hidden="true">&#xe935;</span>
+        <h2>Your day at a glance</h2>
+        <p>Calendar events will appear here once calendar support is available.</p>
+        {% when Page::Whiteboard %}
+        <span class="icon" aria-hidden="true">&#xe746;</span>
+        <h2>A space for everyone</h2>
+        <p>Drawing and shared notes are not available yet.</p>
+        {% endmatch %}
+      </div>
+    </article>
+  </main>
+  <div class="notice" role="status" data-loading hidden>Loading…</div>
+  <div class="notice" role="alert" data-error hidden>Couldn’t open that page. Try again.</div>
+  <nav aria-label="Main" hx-boost="true" hx-target="#content" hx-select="#page"
+       hx-swap="innerHTML transition:true show:none" hx-sync="this:replace">
+    <a href="/"{% if page == Page::Today %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe935;</span>Today</a>
+    <a href="/whiteboard"{% if page == Page::Whiteboard %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe746;</span>Whiteboard</a>
+  </nav>
 </body>
 </html>

@@ -24,16 +24,18 @@ fn router() -> axum::Router {
 #[tokio::test]
 async fn disabled_shell_removes_the_route_for_all_methods() {
     let app = http::router(Release::Disabled, Telemetry::default());
-    for method in [Method::GET, Method::HEAD, Method::POST] {
-        let request = Request::builder()
-            .method(&method)
-            .uri("/")
-            .body(Body::empty())
-            .unwrap();
+    for path in ["/", "/whiteboard", "/assets/app.js", "/assets/day.webp"] {
+        for method in [Method::GET, Method::HEAD, Method::POST] {
+            let request = Request::builder()
+                .method(&method)
+                .uri(path)
+                .body(Body::empty())
+                .unwrap();
 
-        let response = app.clone().oneshot(request).await.unwrap();
+            let response = app.clone().oneshot(request).await.unwrap();
 
-        assert_eq!(response.status(), StatusCode::NOT_FOUND, "{method} /");
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{method} {path}");
+        }
     }
 }
 
@@ -132,7 +134,7 @@ async fn request_logs_show_the_route_and_status_but_not_private_request_data() {
 }
 
 #[tokio::test]
-async fn index_is_an_html_foundation_page() {
+async fn today_is_a_complete_page_with_a_link_to_the_whiteboard() {
     let request = Request::get("/").body(Body::empty()).unwrap();
 
     let response = router().oneshot(request).await.unwrap();
@@ -145,9 +147,68 @@ async fn index_is_an_html_foundation_page() {
         parts.headers[header::CONTENT_TYPE],
         "text/html; charset=utf-8"
     );
-    assert!(html.contains("<title>OurPanel</title>"));
-    assert!(html.contains("<h1>OurPanel</h1>"));
-    assert!(html.contains("not available yet"));
+    assert!(html.contains("<title>Today · OurPanel</title>"));
+    assert!(html.contains(r#"<h1 id="heading">Today</h1>"#));
+    assert!(html.contains(r#"href="/" aria-current="page""#));
+    assert!(html.contains(r#"href="/whiteboard""#));
+    assert!(html.contains(r#"href="/assets/shell.css""#));
+    assert!(html.contains(r#"src="/assets/app.js""#));
+}
+
+#[tokio::test]
+async fn whiteboard_supports_direct_and_enhanced_navigation() {
+    for enhanced in [false, true] {
+        let mut request = Request::get("/whiteboard");
+        if enhanced {
+            request = request.header("HX-Request", "true");
+        }
+
+        let response = router()
+            .oneshot(request.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let bytes = response.into_body().collect().await.unwrap().to_bytes();
+        let html = std::str::from_utf8(&bytes).unwrap();
+
+        assert!(html.contains("<title>Whiteboard · OurPanel</title>"));
+        assert!(html.contains(r#"<h1 id="heading">Whiteboard</h1>"#));
+        assert!(html.contains(r#"href="/whiteboard" aria-current="page""#));
+        assert!(html.contains(r#"href="/""#));
+        assert!(html.contains("not available yet"));
+    }
+}
+
+#[tokio::test]
+async fn embedded_assets_have_browser_compatible_content_types() {
+    for (name, mime) in [
+        ("app.js", "text/javascript; charset=utf-8"),
+        ("shell.css", "text/css; charset=utf-8"),
+        ("icons.woff2", "font/woff2"),
+        ("inter-latin-wght-normal.woff2", "font/woff2"),
+        ("day.webp", "image/webp"),
+        ("night.webp", "image/webp"),
+    ] {
+        let request = Request::get(format!("/assets/{name}"))
+            .body(Body::empty())
+            .unwrap();
+
+        let response = router().oneshot(request).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK, "{name}");
+        assert_eq!(response.headers()[header::CONTENT_TYPE], mime);
+        assert_ne!(response.headers()[header::CONTENT_LENGTH], "0");
+    }
+}
+
+#[tokio::test]
+async fn unpublished_assets_are_not_served_from_the_filesystem() {
+    let request = Request::get("/assets/shell.ts")
+        .body(Body::empty())
+        .unwrap();
+
+    let response = router().oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
@@ -168,7 +229,7 @@ async fn health_is_plain_text_liveness() {
 
 #[tokio::test]
 async fn head_has_no_body() {
-    for path in ["/", "/health"] {
+    for path in ["/", "/health", "/whiteboard", "/assets/day.webp"] {
         let request = Request::head(path).body(Body::empty()).unwrap();
 
         let response = router().oneshot(request).await.unwrap();
@@ -183,7 +244,7 @@ async fn head_has_no_body() {
 #[tokio::test]
 async fn unknown_pages_are_not_available() {
     let missing = format!("/missing-{}", Faker.fake::<u64>());
-    for path in [&missing, "/today", "/whiteboard", "/settings"] {
+    for path in [&missing, "/today", "/settings"] {
         let request = Request::get(path).body(Body::empty()).unwrap();
 
         let response = router().oneshot(request).await.unwrap();
@@ -194,7 +255,7 @@ async fn unknown_pages_are_not_available() {
 
 #[tokio::test]
 async fn read_only_endpoints_reject_mutation_methods() {
-    for path in ["/", "/health"] {
+    for path in ["/", "/health", "/whiteboard", "/assets/app.js"] {
         for method in [Method::POST, Method::PUT, Method::PATCH, Method::DELETE] {
             let request = Request::builder()
                 .method(&method)

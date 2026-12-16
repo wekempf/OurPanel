@@ -2,17 +2,18 @@
 
 Deliver the in-home Today/calendar page and shared persistent whiteboard described in [plan.md](plan.md). Follow [development guidelines](../AGENTS.md) for implementation and review.
 
-**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is verified locally. Calendar, whiteboard and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
+**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is merged. The touch shell is verified locally with Today and Whiteboard placeholders. Calendar integration, drawing and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
 
 ## Release scope
 
-- Portrait-optimized, touch-friendly Today and Whiteboard pages for in-home dashboards. Landscape/portrait adaptation is a subsequent layout milestone, not a permanent portrait-only restriction. See [hardware.md](hardware.md) for community compatibility-report guidance; personal validation targets stay in private local notes.
+- Three required scheduled themes: December Christmas, January New Year’s and a configurable annual birthday override. These are not contingent on landscape support.
+- Portrait-optimized, touch-friendly Today and Whiteboard pages for in-home dashboards. Responsive checks start with D03. Full landscape support is a Christmas stretch goal: prioritize it as time permits without blocking the portrait release. Carry unfinished work forward. See [hardware.md](hardware.md) for community compatibility-report guidance; personal validation targets stay in private local notes.
 - One private, read-only family iCloud calendar with cached data and honest sync status.
 - Persistent shared drawing, including failure feedback and protection against lost/stale saves.
 - First-run setup, protected calendar settings, passkey-capable administration and authorized reset.
 - Local deployment, startup/restart behavior, observability, resilience and verification.
 
-Mobile access, additional organizer features and extension infrastructure follow in subsequent releases. Cached data still requires the application server and local network.
+Personal mobile access, additional organizer features and extension infrastructure follow in subsequent releases. Cached data still requires the application server and local network.
 
 ## Tracking
 
@@ -30,12 +31,14 @@ Mobile access, additional organizer features and extension infrastructure follow
 | [x] | D01b | OTEL export and lifecycle | D01a, A8 | Done | [PR #8](https://github.com/wekempf/OurPanel/pull/8); [local verification](#d01b--otlp-export-and-lifecycle) |
 | [x] | D01c | Local container stack and tasks | D01b, A7, A9 | Done | [PR #8](https://github.com/wekempf/OurPanel/pull/8); [local verification](#d01c--local-stack) |
 | [x] | D01d | Typed runtime release decisions | D01, A11 | Done | [PR #10](https://github.com/wekempf/OurPanel/pull/10); [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49822292550); [local verification](#d01d--release-profile-verification) |
-| [ ] | D01e | Reusable outbound resilience | D01a, A14 | In progress | [Local verification](#d01e--outbound-verification) |
+| [x] | D01e | Reusable outbound resilience | D01a, A14 | Done | [PR #11](https://github.com/wekempf/OurPanel/pull/11); [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49833993298); [local verification](#d01e--outbound-verification) |
 | [x] | D01f | Conventional Commit enforcement | D01 | Done | [PR #9](https://github.com/wekempf/OurPanel/pull/9); [hosted verification](#d01f--commit-policy-verification) |
-| [ ] | D02 | Touch-first application shell | D01, D01d | Not started | — |
+| [ ] | D02 | Touch-first application shell | D01, D01d | In progress | [Local verification](#d02--shell-verification) |
 | [ ] | D03 | Fixture browser-test harness | D02, A1 | Not started | — |
 | [ ] | D04 | Today page with synthetic events | D02 | Not started | — |
 | [ ] | D05 | Local whiteboard interaction | D02, D03, A5 | Not started | — |
+| [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | Not started | — |
+| [ ] | D05b | Scheduled Christmas, New Year’s and birthday themes | D02, D03, A15 | Not started | — |
 | [ ] | D06 | Setup and access protection | D02, D03, A2 | Not started | — |
 | [ ] | D07 | Whiteboard storage adapter | D01, A3, A5 | Not started | — |
 | [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | Not started | — |
@@ -46,7 +49,7 @@ Mobile access, additional organizer features and extension infrastructure follow
 | [ ] | D13 | Refresh/cache and live Today wiring | D04, D09–D12, A3, A4 | Not started | — |
 | [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | Instructions and command wrapper authored; runtime validation pending |
 | [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | Not started | — |
-| [ ] | D16 | Physical acceptance and release | D01a–D01e, D08, D13–D15 | Not started | — |
+| [ ] | D16 | Physical acceptance and release | D01a–D01e, D05b, D08, D13–D15 | Not started | — |
 
 ## Implementation decisions to resolve
 
@@ -54,7 +57,7 @@ These are concrete implementation questions, not competing architecture proposal
 
 | ID | Established direction | Remaining decisions |
 |---|---|---|
-| A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | TypeScript/browser toolchain deferred to later deliverables |
+| A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D03 browser runner and CI setup remain open. |
 | A2 | LAN-first dashboard, passkeys, multiple credentials, limited kiosk session, protected settings, reset | Session/enrollment policy, password fallback if any, WebAuthn library, RP ID/origin setup, CSRF policy, reset authorization |
 | A3 | SQLite default, UI-owned application settings, OpenBao adapter, alternate-store boundary | SQLite crate, migrations, image placement, concurrency, manager authentication/policies, bootstrap and backup procedures |
 | A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence | Calendar/time libraries, refresh interval, horizon, cache and malformed-data policy |
@@ -68,6 +71,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A12 | D01 resolved: Tokio, loopback default, typed startup/serve errors, SIGINT/SIGTERM with 10-second graceful drain; no application jobs | Job supervision, integration cancellation, blocking execution and broader error boundaries deferred to affected operations |
 | A13 | Rust 1.97.1 pinned for D01; locked dependencies and reproducible application builds; MIT project license recorded in `LICENSE` and Cargo metadata | Broader support policy, dependency/asset checks and release artifact policy |
 | A14 | [Outbound policy](plan.md#resilience): Tower Resilience, Tokio deadlines and capacity, one breaker per connection counting logical operations | Resolved for D01e. Paused Tokio time and zero-duration recovery tests; separate loopback HTTP verification. |
+| A15 | Three scheduled external themes, independent of day/night mode. A matching annual date overrides the month; otherwise use the month or base theme. | Asset format and installation, trusted inputs, private personalization, calendar timezone, refresh and invalid-asset handling. Resolve before D05b. |
 
 ## Definition of done for every PR
 
@@ -154,16 +158,16 @@ Developer-workflow follow-up to D01, separate from application functionality.
 
 ### D02 — Application shell
 
-- [ ] Render Today/Whiteboard navigation and shared layout server-side.
-- [ ] Provide readable portrait-optimized layout, generous controls, semantic labels and keyboard focus. Keep layout structure adaptable rather than encoding one device's dimensions/orientation into domain behavior.
-- [ ] Serve local assets with only necessary TypeScript-generated JavaScript.
-- [ ] Support clean drawing-component mount/unmount behavior during navigation.
-- [ ] Establish coherent empty/loading/error presentation.
+- [x] Render Today/Whiteboard navigation and shared layout server-side.
+- [x] Provide readable portrait-optimized layout, generous controls, semantic labels and keyboard focus. Keep layout structure adaptable rather than encoding one device's dimensions/orientation into domain behavior.
+- [x] Serve local assets with only necessary TypeScript-generated JavaScript.
+- [x] Support clean drawing-component mount/unmount behavior during navigation.
+- [x] Establish coherent empty/loading/error presentation.
 
 ### D03 — Browser-test harness
 
 - [ ] Start/stop an isolated fixture-backed application through the approved browser runner.
-- [ ] Cover navigation and portrait viewport with Chromium smoke checks.
+- [ ] Cover navigation in portrait and landscape with Chromium smoke checks. Resize the same session without reloading, including narrow phone widths and short landscape heights.
 - [ ] Keep test state separate from developer data and production credentials.
 - [ ] Wait for observable states rather than arbitrary sleeps; retain only safe artifacts.
 - [ ] Keep browser installation/execution separate from the fast unit suite.
@@ -174,16 +178,30 @@ Developer-workflow follow-up to D01, separate from application functionality.
 - [ ] Render realistic, clearly identified synthetic events.
 - [ ] Cover Today/upcoming, empty days, long titles and overlapping events.
 - [ ] Unit-test sorting, midnight, all-day/multi-day boundaries and DST-relevant dates.
-- [ ] Verify rendered agenda in browser tests.
+- [ ] Verify the rendered agenda with realistic event density in both orientations. Check long titles, scrolling, readable text and access to navigation on narrow and short screens.
 
 ### D05 — Local drawing
 
 - [ ] Implement approved small tool set with smooth local pointer input.
 - [ ] Avoid per-movement network calls and continuous idle rendering.
-- [ ] Keep coordinates/content correct across sizing changes and preserve logical drawing dimensions for later landscape/portrait adaptation.
+- [ ] Rotate and resize after drawing. Preserve unsaved strokes and logical dimensions, verify new strokes land under the pointer and keep tools reachable.
 - [ ] Suppress drawing gestures only on the canvas; handle pointer cancellation.
 - [ ] Clean up listeners on navigation and explicitly indicate temporary drawings until D08.
 - [ ] Browser-test visible strokes/tools and navigation; retain physical touch checks for D16.
+
+### D05a — Adaptive shell and landscape layouts (Christmas stretch)
+
+- [ ] Use the populated Today and Whiteboard pages to tune spacing, header height and content density. Move default navigation between a portrait bottom bar and a landscape left rail without reloading.
+- [ ] Verify day and night in both orientations, including background crops, transitions, reduced motion and dynamic resize. Preserve the selected scheme, active page, focus and unfinished work.
+- [ ] Check large dashboards, narrow phones, short landscape viewports and split windows. Avoid clipped controls and horizontal page scrolling; keep touch targets usable.
+- [ ] Apply the same checks to setup, settings and other later screens as they land. Record remaining limitations for D16; shell navigation alone does not establish full landscape support.
+
+### D05b — Scheduled themes (required)
+
+- [ ] Provide distinct Christmas, New Year’s and personalizable birthday designs without rebuilding the executable. Document installation and retain asset licenses.
+- [ ] Apply Christmas throughout December and New Year’s throughout January. On the configured birthday, override the monthly theme for that day only. Use the base theme outside scheduled dates.
+- [ ] Use supplied dates and synthetic personalization to test the year boundary, birthday override, next-day restoration and fallback. Verify rollover on a running dashboard and after waking from sleep.
+- [ ] Check all three designs in day and night modes on Today and Whiteboard, including readability, navigation, reduced motion and preservation of unsaved work.
 
 ### D06 — Setup and access protection
 
@@ -274,11 +292,15 @@ Developer-workflow follow-up to D01, separate from application functionality.
 - [ ] Resolve A10 and verify approved image/update/health/rollback flow. Split publication/deployment work into focused PRs as needed.
 - [ ] Deploy local persistent telemetry with explicit retention/resources and protected endpoints.
 - [ ] Configure automatic Chromium startup and ordinary Wi-Fi/server restart recovery.
-- [ ] Configure portrait display/touch mapping; document safe shutdown and power-on.
+- [ ] Configure portrait display/touch mapping; document safe shutdown and power-on. Check landscape mapping too when targeting both orientations.
 - [ ] Document persistent paths, backup/restore and operational rollback.
 - [ ] Verify the initial deployment remains LAN-only and keeps infrastructure interfaces private.
 
 ### D16 — Release acceptance
+
+- [ ] Verify all three scheduled themes on the release build using simulated dates. Confirm the birthday override and return to the monthly theme without publishing private details.
+
+- [ ] Record landscape readiness separately. Before claiming full support, verify the complete household flow on physical hardware in both orientations, including touch mapping, rotation during use, readability, setup, settings and drawing. Track unfinished work without blocking portrait acceptance.
 
 - [ ] Run formatting/linting, fast unit, adapter and browser suites; record coverage and runtime.
 - [ ] Run time-boxed exploration and resolve blocking findings; record limitations.
@@ -296,7 +318,7 @@ Developer-workflow follow-up to D01, separate from application functionality.
 1. **Visible demonstration:** shell, fixture-backed Today and local drawing.
 2. **Persistent whiteboard:** protected access and reliable save/restore.
 3. **Family calendar:** private connection settings, live refresh and cached display.
-4. **Release-ready:** deployment, resilience/telemetry, exploration, physical acceptance and recovery checks.
+4. **Release-ready:** all three scheduled themes, deployment, resilience/telemetry, exploration, physical acceptance and recovery checks.
 
 Investigate private calendar connectivity early after its decision gate is resolved. Preserve the release's actual calendar, persistence and security requirements when managing schedule; any scope reduction requires explicit approval.
 
@@ -355,6 +377,14 @@ Native checks from a different working directory verified `/` returns 200 with n
 `feature/outbound-resilience` adds the shared adapter, not a live provider or a background job. Tower Resilience 0.14.0 retry and circuit-breaker crates add five packages to the locked dependency graph. The HTTP client disables transparent retries and redirects.
 
 `mise run check` passed formatting, Clippy and 77 Rust tests. Paused-clock tests cover classification, deadlines, backoff, cancellation, queueing, safe replay and operation accounting. Zero-duration recovery tests exercise half-open probes without sleeping on the breaker's system clock. In-memory telemetry verifies attempt parentage and correlated breaker transitions. [Loopback tests](../tests/outbound.rs) cover connection refusal, HTTP 503 recovery, HTTP 429 with `Retry-After` and an unresponsive server. All 26 Python tests and the offline locked build passed. `mise run coverage` reported 90.12% line coverage overall, 97.48% in `adapters/outbound.rs` and 85.54% in `adapters/outbound/failure.rs`.
+
+### D02 — shell verification
+
+`feature/application-shell` implements [the touch shell](plan.md#application-shell-and-themes) under `application_shell`. Both page routes and the embedded assets are absent when disabled. No drawing, provider, settings or persistence routes are introduced. D05 will attach the actual drawing component to the page lifetime.
+
+- `mise run web:install`, `mise run check` and `mise exec -- cargo build --locked --offline` passed. The suite includes 80 Rust tests and four Node display tests. `mise exec -- python3 -m unittest discover -s scripts/tests` passed 26 tests. `mise run coverage` reported 90.44% line coverage overall and 100% in `adapters/http.rs`.
+- Temporary Playwright checks in Chromium exercised the embedded build and Vite preview at 640 × 960, including retained header, link state, focus, both photographic transitions, history, persisted mode, reduced motion, failed navigation and no-JavaScript navigation. Checked narrow layout at 320 px. A delayed response verified loading state, removal of old page listeners and new listener activation with storage and View Transitions unavailable. The reusable browser harness remains D03; physical performance is not verified.
+- A rootless Podman build and read-only loopback container smoke check verified `/whiteboard`, `/assets/app.js` and `/health` without a runtime Node installation.
 
 ### D01f — commit policy verification
 

@@ -2,7 +2,7 @@
 
 OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen. The first release will combine a read-only iCloud family calendar and a shared, persistent whiteboard in a portrait-friendly layout.
 
-**The development server currently serves an introduction page and `/health`.** You can inspect startup and HTTP telemetry in a local Aspire Dashboard. Calendar, whiteboard, storage, authentication and first-run setup are not implemented. Keep this development build private and use only synthetic data.
+**The development server previews the [touchscreen shell](docs/themes.md)** with Today and Whiteboard placeholders, day and night modes, and local `/health` checks. You can inspect telemetry in a local Aspire Dashboard. Calendar data, drawing, storage, authentication and first-run setup are not implemented. Keep this development build private and use only synthetic data.
 
 ## Required tooling
 
@@ -31,13 +31,14 @@ sudo apt install git build-essential curl ca-certificates dash procps
 | Managed by | Dependencies |
 |---|---|
 | [mise.toml](mise.toml) — scripts and Compose | Python 3.13.18, uv 0.13.15 and podman-compose 1.6.0. |
+| mise and [package-lock.json](package-lock.json) — frontend | Node.js 24.22.2 with npm, Vite 8.4.4, TypeScript 7.0.2, HTMX 2.0.11 and Inter 5.3.2. See [theme assets and licenses](docs/themes.md#asset-sources). |
 | mise — Git hooks | Lefthook 2.3.2 and cocogitto 7.0.0 for commit validation. |
 | mise — verification | cargo-llvm-cov 0.9.4 for coverage, actionlint 1.7.7 for workflows and Gitleaks 8.24.3 for secret scanning. |
 | [rust-toolchain.toml](rust-toolchain.toml) | Rust 1.97.1, rustfmt, Clippy and LLVM tools, installed on demand by rustup. |
 | [Cargo.toml](Cargo.toml) and [Cargo.lock](Cargo.lock) | Tokio, Axum, Askama, OpenFeature, toml, OpenTelemetry API/SDK/OTLP, reqwest, httpdate, Tower and Tower Resilience (retry and circuit breaker). Tests also use fake, tempfile, http-body-util, opentelemetry-proto and prost. The lockfile records exact versions and transitive dependencies. |
-| [Development stack](deploy/dev/compose.yaml) and [Containerfile](deploy/dev/Containerfile) | Podman pulls digest-pinned Rust 1.97.1 and distroless CC Debian 13 images, OpenTelemetry Collector Contrib 0.167.0 and Aspire Dashboard 13.6.5. |
+| [Development stack](deploy/dev/compose.yaml) and [Containerfile](deploy/dev/Containerfile) | Podman pulls digest-pinned Node.js 24.22.2, Rust 1.97.1 and distroless CC Debian 13 images, OpenTelemetry Collector Contrib 0.167.0 and Aspire Dashboard 13.6.5. |
 
-No system Python, global Compose provider, Node.js, database service or secret manager is needed. Initial downloads require network access.
+No system Python, global Compose provider, system Node.js installation, database service or secret manager is needed. The built executable needs no Node.js runtime. Initial downloads require network access.
 
 ## Getting started
 
@@ -48,6 +49,7 @@ git clone https://github.com/wekempf/OurPanel.git
 cd OurPanel
 mise trust mise.toml
 mise install
+mise run web:install
 ```
 
 Choose **one** way to run the server. Both use **http://127.0.0.1:3000**. Open `/health` to see `ok`; it indicates HTTP liveness, not application readiness.

@@ -13,7 +13,7 @@
 - Keep deliverables independently reviewable, runnable and tested. Split work when scope grows rather than adding unrelated changes to a PR.
 - Do not create commits, branches, tags, pushes or PRs without the applicable authorization.
 - After pushing changes that address PR feedback, reply in each original review thread. Summarize what changed, reference the relevant commit and report verification or remaining limitations. If a suggestion was not applied, explain why. Leave resolution to the reviewer unless explicitly asked to resolve threads.
-- Initial release: in-home Today/read-only iCloud calendar and one shared persistent whiteboard, including setup, protected connection settings and operational readiness. Optimize the Christmas release for portrait; the product must subsequently support adaptive landscape/portrait layouts rather than enforce one orientation.
+- Initial release: in-home Today/read-only iCloud calendar and one shared persistent whiteboard, including setup, protected connection settings and operational readiness. Portrait is required for Christmas. Build responsively from the first content pages; complete and verify landscape for Christmas if time permits. Never lock orientation or treat viewport size as a device identity.
 
 ## Branding and documentation
 - Project name: **OurPanel**; use `ourpanel` for technical identifiers.
@@ -34,6 +34,8 @@
 - Pin external development tools in `mise.toml` and use `mise run` or `mise exec` locally and in CI, even if the host already has those tools. Keep Rust components in `rust-toolchain.toml`, libraries in the package manifest and lockfile, and container images pinned by digest. Avoid global tool installations.
 - List dependencies in `README.md`, separating genuine host/bootstrap requirements from project-managed tools, libraries and optional stack images. Keep versions and instructions aligned with the manifests. Never require Podman to run the bare server or unit tests.
 - Keep runtime assets local and lean. Development tooling does not imply a production Node runtime.
+- Keep theme identity, day/night selection, viewport orientation, available space and input capabilities independent. Use CSS media queries for viewport changes and container queries where components depend on local space. Prefer shared semantic markup over separate orientation-specific pages. Default navigation belongs at the bottom in portrait and on the left in landscape.
+- Check UI changes with realistic content in both orientations, including narrow and short viewports. Resize without reloading; preserve page state, keyboard focus, unfinished work and logical drawing coordinates. Test touch and keyboard operation without assuming a touch device lacks a mouse.
 - First-party features run in process; optional out-of-process integrations follow later.
 
 ## Domain and application design

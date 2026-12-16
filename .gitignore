@@ -6,6 +6,7 @@
 
 # Build outputs and local coverage artifacts.
 /target/
+/node_modules/
 *.profraw
 *.profdata
 

@@ -1,5 +1,11 @@
 **
 !Cargo.toml
 !Cargo.lock
+!build.rs
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.js
+!web/
 !src/
 !templates/

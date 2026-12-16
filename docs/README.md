@@ -6,6 +6,7 @@ Start with the [project overview and local setup](../README.md) to run the devel
 
 - [Development guide](development.md): configure the server, run tests, measure coverage and understand CI.
 - [Repository layout](development.md#repository-layout): find the application code, templates and tests.
+- [Default theme](themes.md): preview day/night modes, check asset licenses and create alternative backgrounds.
 - [Product plan](plan.md): understand the dashboard, architecture and planned features.
 - [Release tracker](christmas-release.md): check dependencies, open decisions and verification evidence.
 - [Hardware and hosting guide](hardware.md): review community reports or contribute a tested configuration.
