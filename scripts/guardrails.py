@@ -74,6 +74,7 @@ def checks(staged):
     if staged:
         require_index_matches_worktree()
     run(sys.executable, "-m", "unittest", "discover", "-s", "scripts/tests", "-p", "test_policy.py")
+    run("npm", "test", "--offline")
     run("cargo", "fmt", "--all", "--check")
     run("cargo", "clippy", "--locked", "--offline", "--all-targets", "--", "-D", "warnings")
     run("cargo", "test", "--locked", "--offline", "--all-targets")

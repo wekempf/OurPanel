@@ -2,7 +2,7 @@
 
 OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen browser. Use **OurPanel** in prose and `ourpanel` for package, executable, repository and image identifiers.
 
-**Status:** the runnable HTTP/template foundation has passed hosted CI. The application shell route is gated by a release decision. The [local development stack](development.md#local-development-stack) includes the application, Collector and Aspire Dashboard. Calendar, whiteboard, setup and production deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
+**Status:** the runnable HTTP/template foundation has passed hosted CI. A release decision gates the touch shell, its Today and Whiteboard placeholders and embedded assets. The [local development stack](development.md#local-development-stack) includes the application, Collector and Aspire Dashboard. Calendar, whiteboard, setup and production deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
 
 ## Product scope
 
@@ -13,11 +13,15 @@ Deliver two usable pages for in-home dashboards:
 - **Today:** a read-only view of one family iCloud calendar, with today's events and a short upcoming agenda.
 - **Whiteboard:** one shared persistent drawing surface, restored after navigation and service restart.
 
+Include three scheduled custom themes: Christmas in December, New Year’s in January and a personalized birthday theme on a configured annual date. All three are required for release, including day and night appearances.
+
 Include first-run setup, protected calendar connection settings, passkey-capable administration, kiosk operation and recovery from ordinary service/network failures. The release targets home-network access. Existing calendar applications continue to serve phones.
+
+Portrait is the Christmas acceptance baseline. Start responsive checks with the browser harness and develop both layouts as Today and Whiteboard gain real content. Full landscape support across the in-home application is a Christmas stretch goal, not a release blocker. Carry any incomplete landscape work into the next milestone.
 
 ### Subsequent releases
 
-Extend the same application with adaptive landscape/portrait layouts, responsive mobile access, additional calendar sources and editing, tasks/chores, lists, richer shopping lists, meal planning, weather, photos and idle display. Layout will respond to available viewport size and input capability rather than assume a permanent orientation. Detailed behavior will be specified before those features are implemented.
+Extend the same application with personal mobile access, additional calendar sources and editing, tasks/chores, lists, richer shopping lists, meal planning, weather, photos and idle display. Small-screen layout work does not enable remote access or change the trust model. Detailed behavior will be specified before those features are implemented.
 
 These first-party features run in process. Optional specialized integrations, including a Protect camera view, can use out-of-process HTML-island extensions. The core owns layout, navigation, access policy and routing; an extension owns its domain behavior, persistence and external access. The extension protocol is a later deliverable.
 
@@ -31,7 +35,7 @@ The host needs a compatible executable or OCI image, writable persistent storage
 
 See the community-maintained [hardware and hosting guide](hardware.md) for device configurations, hosting options and PR contribution instructions. Reports distinguish planned setups from tested compatibility.
 
-Both portrait and landscape are product targets. The Christmas release optimizes for portrait; later layout work will adapt to orientation, viewport and input capability without requiring a hardware change.
+Support rotation, window resizing and split-screen use without a reload or orientation lock. Use available viewport and component dimensions rather than physical device orientation. Support mixed inputs such as a touchscreen with a keyboard and mouse.
 
 ## Architecture
 
@@ -47,6 +51,18 @@ Use one Rust package with:
 Use Tokio, Axum and server-rendered Askama templates. Use HTMX where it simplifies interaction and small TypeScript modules compiled to browser JavaScript where direct client interaction is necessary. Serve assets locally.
 
 Follow ports and adapters without adding abstractions that have no immediate purpose. Keep adapter/library-specific types out of domain APIs.
+
+### Application shell and themes
+
+Today (`/`) is a dashboard, not just a calendar. Leave room for a larger page-specific clock and weather panel later without duplicating information in the compact shared header. Whiteboard (`/whiteboard`) will host the drawing surface. The header and navigation persist across enhanced navigation. Keep document links usable without JavaScript. The default shell currently uses bottom navigation. Its adaptive layout will keep navigation at the bottom in portrait and move it to a left rail in landscape to preserve vertical space.
+
+Treat theme identity, day/night choice and orientation as independent. Let themes override layout, typography and background imagery for any combination without requiring four complete designs. Use viewport media queries for the shell and container queries where individual components need to adapt. A short landscape phone and a large landscape dashboard need not use the same content density. Changes in layout must preserve the active page, focus, form values and unsaved drawings.
+
+The [default theme](themes.md) uses native CSS grid, component typography variables, local fonts and a separate background layer. HTMX swaps the page region; native transitions reveal the image and wordmark without delaying the request. Respect reduced motion. Vite and TypeScript run during development and compilation only. The built-in theme is embedded in the binary.
+
+Non-sensitive display preferences belong to each browser, not shared application settings. Day/night selection is independent of theme selection. Automatic mode uses local time; future inputs may include sunset calculations, external services or a light sensor. Themes may use no photograph, one shared image or distinct day and night images.
+
+Support external theme assets without rebuilding OurPanel. A scheduled birthday takes precedence over the monthly theme for one day; then resume the applicable monthly or base theme. Keep personal dates, names and artwork out of shared defaults. Preserve the selected display mode and active work across theme changes. Resolve A15 in the [release tracker](christmas-release.md) before implementation. The three release themes do not require a general-purpose template or JavaScript loader; external executable content needs a separate trust decision.
 
 ### Functional design and dependency rejection
 
@@ -204,7 +220,7 @@ Development tasks start/stop the local stack, report readiness and show logs. No
 - Adapter integration tests use local fake servers and temporary stores; live iCloud checks are opt-in.
 - Browser integration tests use Playwright and synthetic data.
 - `/explore` runs adaptive, time-boxed browser exploration and reports reproducible observations; it is separate from scripted tests.
-- Physical acceptance verifies representative dashboard performance, portrait touch, drawing, startup and outage behavior. Record tested hardware/software versions and limitations without making one installation mandatory.
+- Physical acceptance verifies representative dashboard performance, portrait touch, drawing, startup and outage behavior. Verify landscape touch mapping, rotation and readability on representative hardware before claiming full landscape support. Record tested hardware/software versions and limitations without making one installation mandatory.
 - Validate backups/restoration and credential reset before release.
 
 ## Documentation and implementation decisions

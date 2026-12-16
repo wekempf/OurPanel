@@ -22,7 +22,10 @@ class HookTests(unittest.TestCase):
             "GIT_CONFIG_NOSYSTEM": "1",
             "MISE_TRUSTED_CONFIG_PATHS": str(self.root),
         })
-        for path in ["mise.toml", "lefthook.yml", "scripts/guardrails.py", "scripts/tests/test_policy.py"]:
+        for path in [
+            "mise.toml", "lefthook.yml", "scripts/guardrails.py", "scripts/tests/test_policy.py",
+            "package.json", "web/assets/display.ts", "web/tests/display.test.ts",
+        ]:
             target = self.root / path
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / path, target)

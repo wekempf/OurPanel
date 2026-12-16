@@ -1,4 +1,5 @@
 [tools]
+node = "24.22.2"
 python = "3.13.18"
 uv = "0.13.15"
 "pypi:podman-compose" = "1.6.0"
@@ -7,6 +8,14 @@ actionlint = "1.7.7"
 gitleaks = "8.24.3"
 lefthook = "2.3.2"
 cocogitto = "7.0.0"
+
+[tasks."web:install"]
+description = "Install locked build dependencies without running package lifecycle scripts"
+run = "npm ci --ignore-scripts --no-audit --no-fund"
+
+[tasks."web:dev"]
+description = "Preview the default theme with hot updates against the local Rust server"
+run = "npm run dev"
 
 [tasks.run]
 description = "Run the server directly, without Podman"

@@ -2,7 +2,7 @@
 
 ## Current foundation
 
-OurPanel serves an Askama-rendered introduction at `/` when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
+OurPanel serves the Askama-rendered Today (`/`) and Whiteboard (`/whiteboard`) placeholders when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
 
 This is a development foundation, not a usable household dashboard. Calendar, whiteboard, persistence, authentication and setup are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
@@ -19,6 +19,7 @@ OurPanel uses one Rust package. `Cargo.toml`, `Cargo.lock` and `rust-toolchain.t
 | `deploy/toggles/` | Maintain versioned safe and upcoming release profiles. |
 | `src/telemetry.rs`, `src/telemetry/export.rs` | Define typed operation scopes and manage optional OTLP export. |
 | `templates/` | Render HTML with Askama. |
+| `web/`, `build.rs`, `vite.config.js` | Type-check browser behavior, bundle the default theme into the executable and test display policy. |
 | `tests/` | Exercise adapters and the executable. Rust unit tests live alongside their modules. |
 | `scripts/` | Run contributor checks, orchestrate the dev stack and test the Python tooling. |
 | `deploy/dev/` | Build the application image and configure the local Compose services and Collector. |
@@ -34,19 +35,23 @@ Git ignores `/local/` but does not encrypt files or remove tracked content. Neve
 
 Follow the [bootstrap and project setup](../README.md#required-tooling). `mise install` installs the tools in `mise.toml` into mise-managed storage; `mise run` and `mise exec` select them for this checkout without replacing system installations. `rust-toolchain.toml` pins **Rust 1.97.1** with rustfmt, Clippy and LLVM tools. Rustup downloads the specified components when needed. `Cargo.lock` is checked in; routine builds use `--locked`.
 
+Run `mise run web:install` in each new checkout and after changing frontend dependencies. It uses `npm ci` with the committed lockfile and lifecycle scripts disabled. Cargo's `build.rs` runs TypeScript checking and Vite on frontend changes, including for tests. It writes to Cargo's build output, never the source tree. Build and test through mise so the pinned Node.js is available. Build steps do not install npm dependencies.
+
 ```sh
-cargo run --locked
+mise run run
 ```
 
 Open `http://127.0.0.1:3000`. The executable prints its actual listening address on successful startup. To select a different IP/port:
 
 ```sh
-OURPANEL_LISTEN=127.0.0.1:8080 cargo run --locked
+OURPANEL_LISTEN=127.0.0.1:8080 mise run run
 ```
 
 `OURPANEL_LISTEN` accepts a numeric socket address, including IPv6 such as `[::1]:3000`. An absent value defaults to `127.0.0.1:3000`; an empty, non-Unicode or malformed value fails startup rather than silently reverting to a default. Port `0` requests an OS-assigned port. Hostname resolution is intentionally not performed. Binding a non-loopback address is explicit and is not authorization or a production deployment configuration.
 
-The release binary is built with `cargo build --locked --release` and runs directly as `target/release/ourpanel`. No Node runtime, database, secret manager or container stack is needed for this foundation. Linux is the current automated validation target; other platforms are not yet verified.
+For [theme development](themes.md), keep `mise run run` on its default port. In another terminal run `mise run web:dev` and open `http://127.0.0.1:5173`. Vite serves source assets with hot updates and proxies the two pages and liveness route to Axum. Restart the Rust process for template or server changes. Use the direct server on port 3000 to check the embedded build. The Vite source server is for trusted local development only; it does not enforce release toggles on source files.
+
+The release binary is built with `mise exec -- cargo build --locked --release` and runs directly as `target/release/ourpanel`. No Node runtime, database, secret manager or container stack is needed for this foundation. Linux is the current automated validation target; other platforms are not yet verified.
 
 ### Shutdown and failures
 
@@ -73,7 +78,7 @@ Use flat, stable `snake_case` keys under `[release]`. For example:
 application_shell = true
 ```
 
-`application_shell` is a top-level gate for the introduction and upcoming touch shell. Disabled means `/` is not registered, even for direct requests. `/health` is always registered. Remove this gate and both profile entries when the shell ships unconditionally. There are no shell actions or background jobs yet; gate these at the server boundary when introduced. Release toggles are not access controls.
+`application_shell` is a top-level gate for the touch shell. Disabled means `/`, `/whiteboard` and `/assets/{name}` are not registered, even for direct requests. `/health` is always registered. Remove this gate and both profile entries when the shell ships unconditionally. There are no shell actions or background jobs yet; gate these at the server boundary when introduced. Release toggles are not access controls.
 
 - [Safe](../deploy/toggles/safe.toml) disables the unfinished shell. Future production tooling must verify this file exists and install it as `toggles.toml` before launching. No production deployment tooling is included.
 - [Upcoming](../deploy/toggles/upcoming.toml) enables the shell. `mise run dev` requires this file before invoking Compose and mounts it read-only at `/usr/local/bin/toggles.toml`. Recreate the stack after editing it. The image alone does not contain a profile.
@@ -106,7 +111,7 @@ The [launcher](../scripts/dev.py) calls the mise-pinned `podman-compose` directl
 
 The app sends OTLP/HTTP to `collector:4318` on an internal network. The [Collector](../deploy/dev/collector.yaml) forwards uncompressed protobuf to `dashboard:18890`; neither ingestion port is published. Its memory limiter is 192 MiB, with a 32 MiB spike allowance. Each exporter queue holds at most 64 requests with two consumers and a ten-second retry window. Aspire keeps up to 5,000 logs, 2,000 traces, 5,000 metric points and 32 resources in memory. Recreating or removing the dashboard discards its history.
 
-The [multi-stage build](../deploy/dev/Containerfile) uses only the Cargo manifests, `src/` and `templates/` as application inputs; [`.containerignore`](../.containerignore) excludes everything else, including `.git/`, `local/`, `.temp/` and host builds. The runtime image contains the binary on a distroless base. It runs as UID/GID 65532 with a read-only root filesystem and no application data mounts. Development image builds require network access and additional memory beyond the running service limits.
+The [multi-stage build](../deploy/dev/Containerfile) uses only the locked Rust and web manifests, build scripts and configuration, `src/`, `web/` and `templates/` as application inputs. Node.js is copied into the builder only; [`.containerignore`](../.containerignore) excludes everything else, including `.git/`, `local/`, `.temp/` and host builds. The runtime image contains the binary on a distroless base. It runs as UID/GID 65532 with a read-only root filesystem and no application data mounts. Development image builds require network access and additional memory beyond the running service limits.
 
 Open `/` to generate a request. In Aspire, select `ourpanel` and inspect **Structured logs**, **Traces** and **Metrics** for startup, HTTP requests and the duration histogram. Metrics normally arrive after the first 15-second export interval. After Compose startup, readiness polling has a 45-second budget. If it fails, check the reported service or missing signals, inspect `mise run dev:logs`, check for occupied ports and run `mise run dev:down` before retrying. Re-run `mise run dev` after code or configuration changes.
 
@@ -124,7 +129,7 @@ Open `/` to generate a request. In Aspire, select `ourpanel` and inspect **Struc
 Set `OTEL_EXPORTER_OTLP_ENDPOINT` to a trusted collector's **base URL** before starting the executable. This enables logs, traces and metrics together over OTLP/HTTP with binary protobuf. For example, with a local HTTP receiver already running:
 
 ```sh
-OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 cargo run --locked
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318 mise run run
 ```
 
 Open `/health`, stop the server and look for `ourpanel.startup` and `GET /health` spans, correlated start/end events and `ourpanel.operation.duration` measurements. The executable does not start a collector. Remove the base endpoint or set `OTEL_SDK_DISABLED=true` and restart to disable export. No storage changes are involved.
@@ -143,13 +148,13 @@ cargo clippy --locked --all-targets -- -D warnings
 cargo build --locked
 
 # Isolated unit tests, including in-memory telemetry; no environment mutation, sockets or services.
-cargo test --locked --lib
+mise exec -- cargo test --locked --lib
 
 # Separate adapter tests: in-memory HTTP, loopback servers, child processes.
-cargo test --locked --test http --test server --test startup --test otlp
+mise exec -- cargo test --locked --test http --test server --test startup --test otlp
 
 # Both groups, including any binary unit targets.
-cargo test --locked --all-targets
+mise exec -- cargo test --locked --all-targets
 ```
 
 Once the pinned toolchain and locked dependencies have been downloaded, add `--offline` to Cargo build/test commands to avoid registry access. Initial toolchain/dependency acquisition is separate from test execution; no tests need iCloud, production credentials or developer infrastructure.
@@ -208,11 +213,11 @@ Installation is explicit per clone; builds do not install hooks or alter Git con
 `pre-commit` runs `scripts/guardrails.py check --staged` through Lefthook:
 
 1. Reject unstaged tracked changes, unresolved conflicts and non-ignored untracked files.
-2. Run fast pure message-policy tests.
+2. Run fast message-policy and display-mode tests.
 3. Check formatting, run Clippy on all targets with warnings denied, then run all Rust unit and adapter tests.
 4. Check index/working-tree agreement again.
 
-Cargo checks run sequentially to avoid build-lock contention. They are offline and locked; dependency acquisition is a separate explicit step. `Cargo.toml` forbids first-party unsafe code and denies `dbg!`, `todo!` and `unimplemented!`. Hooks never format, stage, stash or download dependencies automatically. They fail with guidance rather than changing the proposed commit.
+The shared checks include `npm test --offline` for the display policy. Cargo checks run sequentially to avoid build-lock contention. They are offline and locked; dependency acquisition is a separate explicit step. `Cargo.toml` forbids first-party unsafe code and denies `dbg!`, `todo!` and `unimplemented!`. Hooks never format, stage, stash or download dependencies automatically. They fail with guidance rather than changing the proposed commit.
 
 The conservative staging rule rejects unrelated unstaged changes too: otherwise an unstaged module or untracked template could make a broken staged commit pass. Stage only intended files or manually set unrelated work aside. Ignored files must not be required source inputs; build caches remain ignored. This is not an isolated index build or a defense against concurrent edits—do not edit files during a commit. CI validates the committed checkout independently.
 
@@ -261,7 +266,7 @@ Protection applies to administrators; force pushes and branch deletion are disab
 
 GitHub administration controls these protections. Local hook installation does not configure branch protection.
 
-`.github/dependabot.yml` schedules weekly Cargo and GitHub Actions updates, limited to five open version-update PRs per ecosystem, with the `chore(deps)` message prefix. It takes effect on the default branch. Dependabot alerts and security updates are enabled in GitHub; they still depend on GitHub's dependency graph and advisory coverage. No automatic merging is enabled by this configuration. Review dependency changes and correct any generated messages that exceed the project's 72-character limit.
+`.github/dependabot.yml` schedules weekly Cargo, npm and GitHub Actions updates, limited to five open version-update PRs per ecosystem, with the `chore(deps)` message prefix. It takes effect on the default branch. Dependabot alerts and security updates are enabled in GitHub; they still depend on GitHub's dependency graph and advisory coverage. No automatic merging is enabled by this configuration. Review dependency changes and correct any generated messages that exceed the project's 72-character limit.
 
 Mise pins, the Rust toolchain, the coverage-tool command pin and third-party license obligations need separate review; Dependabot does not cover them all. Private vulnerability reporting is enabled; the dedicated reporting email remains TBD.
 

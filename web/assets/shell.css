@@ -1,0 +1,225 @@
+@layer base, shell, theme, motion;
+
+@font-face {
+  font-family: Inter;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Material Symbols Rounded';
+  src: url('/assets/icons.woff2') format('woff2');
+  font-display: block;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --font-body: Inter, system-ui, sans-serif;
+    --font-heading: var(--font-body);
+    --font-navigation: var(--font-body);
+    --font-clock: var(--font-body);
+    --ink: #23392f;
+    --quiet: #4f6058;
+    --accent: #245c49;
+    --on-accent: #fffefa;
+    --tint: #dce9dc;
+    --paper: #fffdf5;
+    --surface: #faf8ef;
+    --line: #182d2321;
+    --scene: url('/assets/day.webp');
+    --gap: clamp(1rem, 3.5vmin, 2.5rem);
+    --radius: clamp(1.2rem, 3.8vmin, 2.4rem);
+    --turn: 350ms;
+    --pause: 500ms;
+  }
+  :root[data-mode='night'] {
+    color-scheme: dark;
+    --ink: #eeeade;
+    --quiet: #b9c9c2;
+    --accent: #acd4bd;
+    --on-accent: #132e26;
+    --tint: #324c42;
+    --paper: #172820;
+    --surface: #13211c;
+    --line: #ffffff26;
+    --scene: url('/assets/night.webp');
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: .2rem solid var(--accent); outline-offset: .25rem; }
+  body {
+    margin: 0;
+    min-block-size: 100dvh;
+    font: 500 clamp(1rem, 2.6vmin, 1.5rem)/1.5 var(--font-body);
+    color: var(--ink);
+    background: var(--surface);
+  }
+  h1, h2, p { margin: 0; text-wrap: balance; }
+  h1, h2 { font-family: var(--font-heading); line-height: 1.16; letter-spacing: -.04em; }
+  .icon { font: 1.5em/1 'Material Symbols Rounded'; }
+}
+
+@layer shell {
+  body {
+    display: grid;
+    grid-template-areas: 'header' 'page' 'nav';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+  }
+  header, nav {
+    background: var(--surface);
+    align-items: center;
+    padding: calc(var(--gap) * .65) var(--gap);
+  }
+  header {
+    grid-area: header;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding-top: max(var(--gap), env(safe-area-inset-top));
+  }
+  [data-clock] {
+    font: 600 1.125em/1.3 var(--font-clock);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.015em;
+  }
+  [data-date] { grid-row: 2; color: var(--quiet); }
+  .mode {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    display: flex;
+    align-items: center;
+    padding-inline: .8em;
+    color: var(--accent);
+    background: var(--tint);
+    border-radius: 3em;
+    position: relative;
+  }
+  .mode:focus-within { outline: .2rem solid var(--accent); outline-offset: .25rem; }
+  select {
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: .86em;
+    border: 0;
+    min-height: 3.5rem;
+    outline: none;
+  }
+  option { color: var(--ink); background: var(--paper); }
+  [data-symbol='day']::before { content: '\e518'; }
+  [data-symbol='night']::before { content: '\e51c'; }
+  [data-symbol='automatic']::before { content: '\ec20'; }
+  @media (width < 32rem) {
+    .mode { padding: 1rem; }
+    select { position: absolute; inset: 0; width: 100%; opacity: 0; }
+  }
+  .scenery, main { grid-area: page; min-width: 0; }
+  .scenery {
+    display: grid;
+    place-items: end center;
+    background: #254339 var(--scene) center / cover no-repeat;
+    color: #fffaf0;
+    padding-bottom: clamp(2rem, 6dvh, 6rem);
+    font: 600 clamp(1.75rem, 4.8vmin, 2.75rem)/1.2 var(--font-heading);
+    letter-spacing: -.035em;
+    text-shadow: 0 2px 10px #0009;
+  }
+  .scenery span { visibility: hidden; }
+  :root:active-view-transition .scenery span { visibility: visible; }
+  main { display: grid; padding: var(--gap); }
+  #page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(1.5rem, 5vmin, 4rem);
+    background: color-mix(in srgb, var(--paper) 95%, transparent);
+    border-radius: var(--radius);
+    box-shadow: 0 .6rem 2rem #0b201a24;
+    view-transition-name: page;
+  }
+  #page:focus { outline: none; }
+  h1 { font-size: 2em; padding-bottom: .6em; border-bottom: 1px solid var(--line); }
+  .empty {
+    flex: 1;
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: .8em;
+    text-align: center;
+    padding-block: 2em;
+  }
+  .empty .icon {
+    font-size: 2.5em;
+    color: var(--accent);
+    background: var(--tint);
+    padding: .55em;
+    border-radius: 50%;
+    margin-bottom: .25em;
+  }
+  .empty p { color: var(--quiet); max-inline-size: 34ch; }
+  .notice {
+    position: fixed;
+    z-index: 1;
+    inset: 50% auto auto 50%;
+    transform: translate(-50%, -50%);
+    padding: .8em 1.3em;
+    border-radius: 1em;
+    background: var(--ink);
+    color: var(--paper);
+    text-align: center;
+  }
+  nav {
+    grid-area: nav;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .5rem;
+    padding-inline: 1rem;
+    padding-bottom: max(var(--gap), env(safe-area-inset-bottom));
+    font: 600 .9375rem/1.3 var(--font-navigation);
+  }
+  nav a {
+    flex: 0 0 6rem;
+    min-height: 4.5rem;
+    padding: .5rem .25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .25rem;
+    border-radius: 1.25rem;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  nav a:hover { background: var(--tint); }
+  nav a[aria-current] { background: var(--accent); color: var(--on-accent); }
+  nav .icon { font-size: 1.875rem; }
+}
+
+@layer motion {
+  ::view-transition-group(root), ::view-transition-group(page) { animation: none; }
+  ::view-transition-old(root) { display: none; }
+  ::view-transition-new(root) { animation: none; }
+  ::view-transition-old(page), ::view-transition-new(page) {
+    mix-blend-mode: normal;
+    backface-visibility: hidden;
+    transform-origin: left center;
+    animation: turn var(--turn) ease-in both;
+  }
+  ::view-transition-new(page) {
+    transform-origin: right center;
+    animation: arrive var(--turn) ease-out calc(var(--turn) + var(--pause)) both;
+  }
+  @keyframes arrive {
+    from { transform: perspective(1800px) rotateY(90deg); opacity: 0; }
+    to { transform: perspective(1800px) rotateY(0); opacity: 1; }
+  }
+  @keyframes turn {
+    from { transform: perspective(1800px) rotateY(0); opacity: 1; }
+    to { transform: perspective(1800px) rotateY(-90deg); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(page), ::view-transition-new(page) { animation: none; }
+    ::view-transition-old(page) { display: none; }
+  }
+}
