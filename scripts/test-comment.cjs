@@ -3,6 +3,19 @@ const suites = ['Rust', 'Python', 'Frontend', 'Acceptance']
 const seconds = value => Number.isFinite(value) && value >= 0 && value < 1e7
 const count = value => Number.isSafeInteger(value) && value >= 0
 const marker = '<!-- ourpanel-test-results -->'
+const maxReportBytes = 16 * 1024
+const unavailable = '**Test summary unavailable. Check the workflow logs.**'
+
+function renderArtifact(data) {
+  // Octokit decodes JSON responses but returns bytes for binary content types.
+  if (data instanceof ArrayBuffer || data instanceof Uint8Array) {
+    if (data.byteLength > maxReportBytes) return unavailable
+    data = Buffer.from(data).toString('utf8')
+  }
+  const text = typeof data === 'string' ? data : JSON.stringify(data)
+  if (Buffer.byteLength(text) > maxReportBytes) return unavailable
+  return render(typeof data === 'string' ? JSON.parse(data) : data)
+}
 
 function render(report) {
   if (!report || !Array.isArray(report.slow) || typeof report.incomplete !== 'boolean') {
@@ -49,12 +62,11 @@ async function publish(github, context) {
     ...repo, run_id: run.id, name: 'review.json',
   })
   const artifact = data.artifacts[0]
-  let summary = '**Test summary unavailable. Check the workflow logs.**'
-  if (data.total_count === 1 && artifact.name === 'review.json' && !artifact.expired && artifact.size_in_bytes <= 16384) {
+  let summary = unavailable
+  if (data.total_count === 1 && artifact.name === 'review.json' && !artifact.expired && artifact.size_in_bytes <= maxReportBytes) {
     // The REST endpoint calls the format zip even for archive:false. Never extract an archive.
     const response = await github.rest.actions.downloadArtifact({ ...repo, artifact_id: artifact.id, archive_format: 'zip' })
-    const bytes = Buffer.from(response.data)
-    if (bytes.length <= 16384) summary = render(JSON.parse(bytes.toString('utf8')))
+    summary = renderArtifact(response.data)
   }
   const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number, per_page: 100 })
   const previous = comments.find(comment => comment.user.login === 'github-actions[bot]' && comment.body.startsWith(marker))
@@ -68,4 +80,4 @@ async function publish(github, context) {
   else await github.rest.issues.createComment({ ...repo, issue_number, body })
 }
 
-module.exports = { publish, render }
+module.exports = { publish, render, renderArtifact }
