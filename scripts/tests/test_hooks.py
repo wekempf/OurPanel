@@ -66,7 +66,8 @@ class HookTests(unittest.TestCase):
         self.assertEqual(self.calls.read_text().splitlines(), [
             "fmt --all --check",
             "clippy --locked --offline --all-targets -- -D warnings",
-            "test --locked --offline --all-targets",
+            "nextest run --locked --offline --all-targets",
+            "test --locked --offline --doc",
         ])
         self.assertEqual(status.stdout, "")
 

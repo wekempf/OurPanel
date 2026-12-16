@@ -33,8 +33,9 @@ Personal mobile access, additional organizer features and extension infrastructu
 | [x] | D01d | Typed runtime release decisions | D01, A11 | Done | [PR #10](https://github.com/wekempf/OurPanel/pull/10); [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49822292550); [local verification](#d01d--release-profile-verification) |
 | [x] | D01e | Reusable outbound resilience | D01a, A14 | Done | [PR #11](https://github.com/wekempf/OurPanel/pull/11); [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49833993298); [local verification](#d01e--outbound-verification) |
 | [x] | D01f | Conventional Commit enforcement | D01 | Done | [PR #9](https://github.com/wekempf/OurPanel/pull/9); [hosted verification](#d01f--commit-policy-verification) |
-| [ ] | D02 | Touch-first application shell | D01, D01d | In progress | [Local verification](#d02--shell-verification) |
-| [ ] | D03 | Fixture browser-test harness | D02, A1 | Not started | — |
+| [x] | D02 | Touch-first application shell | D01, D01d | Done | [PR #12](https://github.com/wekempf/OurPanel/pull/12), [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49860442289), [local verification](#d02--shell-verification) |
+| [ ] | D02a | Review-focused test and coverage reporting | D02, A1 | In progress | [Verification](#d02a--reporting-verification) |
+| [ ] | D03 | Fixture browser-test harness | D02a, A1 | Not started | — |
 | [ ] | D04 | Today page with synthetic events | D02 | Not started | — |
 | [ ] | D05 | Local whiteboard interaction | D02, D03, A5 | Not started | — |
 | [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | Not started | — |
@@ -57,7 +58,7 @@ These are concrete implementation questions, not competing architecture proposal
 
 | ID | Established direction | Remaining decisions |
 |---|---|---|
-| A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D03 browser runner and CI setup remain open. |
+| A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 browser runner and CI setup remain open. |
 | A2 | LAN-first dashboard, passkeys, multiple credentials, limited kiosk session, protected settings, reset | Session/enrollment policy, password fallback if any, WebAuthn library, RP ID/origin setup, CSRF policy, reset authorization |
 | A3 | SQLite default, UI-owned application settings, OpenBao adapter, alternate-store boundary | SQLite crate, migrations, image placement, concurrency, manager authentication/policies, bootstrap and backup procedures |
 | A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence | Calendar/time libraries, refresh interval, horizon, cache and malformed-data policy |
@@ -163,6 +164,14 @@ Developer-workflow follow-up to D01, separate from application functionality.
 - [x] Serve local assets with only necessary TypeScript-generated JavaScript.
 - [x] Support clean drawing-component mount/unmount behavior during navigation.
 - [x] Establish coherent empty/loading/error presentation.
+
+### D02a — Test and coverage reporting
+
+- [x] Use the same Nextest command locally and in CI; compare warm checks and retain doctests.
+- [x] Report individual Rust, Python and frontend outcomes, timings, slowest tests and failure/skip diagnostics once per suite.
+- [x] Generate per-file HTML and LCOV, including untouched application files, without coverage or duration gates.
+- [ ] Verify hosted summaries and one updated test comment, isolated from PR code.
+- [ ] Verify Codecov flags, base and patch comparisons, highlighted lines, test analytics and the coverage comment against a recorded base.
 
 ### D03 — Browser-test harness
 
@@ -377,6 +386,14 @@ Native checks from a different working directory verified `/` returns 200 with n
 `feature/outbound-resilience` adds the shared adapter, not a live provider or a background job. Tower Resilience 0.14.0 retry and circuit-breaker crates add five packages to the locked dependency graph. The HTTP client disables transparent retries and redirects.
 
 `mise run check` passed formatting, Clippy and 77 Rust tests. Paused-clock tests cover classification, deadlines, backoff, cancellation, queueing, safe replay and operation accounting. Zero-duration recovery tests exercise half-open probes without sleeping on the breaker's system clock. In-memory telemetry verifies attempt parentage and correlated breaker transitions. [Loopback tests](../tests/outbound.rs) cover connection refusal, HTTP 503 recovery, HTTP 429 with `Retry-After` and an unresponsive server. All 26 Python tests and the offline locked build passed. `mise run coverage` reported 90.12% line coverage overall, 97.48% in `adapters/outbound.rs` and 85.54% in `adapters/outbound/failure.rs`.
+
+### D02a — reporting verification
+
+`mise run check`, the offline locked build, standard Cargo tests and actionlint passed. Four alternating warm checks measured a median 5.62 s before and 5.87 s with Nextest and doctests. `mise run coverage`, `mise run report:python` and `mise run report:web` generated HTML and LCOV. Rust covered 818/909 lines, Python 233/337 and JS/TS 80/179. The new baseline includes `build.rs` and unimported browser modules and excludes Rust test modules.
+
+The [summary generator](../scripts/review.py) counted 80 Rust, 32 Python and eight Node cases. Codecov CLI 11.3.2's `test-results-parser` 0.6.1 read all 120 individual outcomes with the same summed durations. Separate synthetic probes preserved one failure and one skip per runner. Local tests cover missing reports, comment injection, stale heads and bot-only comment updates.
+
+[PR #14](https://github.com/wekempf/OurPanel/pull/14) produced [hosted summaries and successful Codecov uploads](https://github.com/wekempf/OurPanel/actions/runs/49883438470/attempts/2). Replaying the [rebased push](https://github.com/wekempf/OurPanel/actions/runs/49886782201) in a fresh clone without the discarded tip validated the reporting commit against the main merge base. `mise run report:python` passed 36 tests including the forced-push regressions (243/347 lines). Verify hosted comment updates, coverage comparisons, Test Analytics and fork isolation before closing D02a.
 
 ### D02 — shell verification
 

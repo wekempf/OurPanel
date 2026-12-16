@@ -82,6 +82,52 @@ class EventTests(unittest.TestCase):
         history.assert_called_once_with(merge_base, head)
 
     @patch("ci_messages.validate_range")
+    @patch("ci_messages.run")
+    def test_rebased_feature_without_old_tip_checks_entire_branch(self, run, history):
+        before, after, base = (prefix + token_hex(19) for prefix in ("aa", "bb", "cc"))
+        event = {"before": before, "after": after, "forced": True, "ref": f"refs/heads/feature/{token_hex()}"}
+        run.side_effect = [subprocess.CalledProcessError(1, "git"),
+                           subprocess.CompletedProcess("git", 0, stdout=base + "\n")]
+
+        self.dispatch("push", event)
+
+        self.assertEqual(run.call_args_list[0].args[-1], f"{before}^{{commit}}")
+        run.assert_called_with("git", "merge-base", "origin/main", after, capture_output=True, text=True)
+        history.assert_called_once_with(base, after)
+
+    @patch("ci_messages.validate_range")
+    @patch("ci_messages.run")
+    def test_forced_feature_with_available_old_tip_keeps_original_range(self, run, history):
+        before, after = f"aa{token_hex(19)}", f"bb{token_hex(19)}"
+        event = {"before": before, "after": after, "forced": True, "ref": f"refs/heads/feature/{token_hex()}"}
+
+        self.dispatch("push", event)
+
+        history.assert_called_once_with(before, after)
+
+    @patch("ci_messages.validate_range")
+    @patch("ci_messages.run")
+    def test_forced_main_push_never_falls_back_to_main(self, run, history):
+        before, after = f"aa{token_hex(19)}", f"bb{token_hex(19)}"
+        event = {"before": before, "after": after, "forced": True, "ref": "refs/heads/main"}
+
+        self.dispatch("push", event)
+
+        run.assert_not_called()
+        history.assert_called_once_with(before, after)
+
+    @patch("ci_messages.run")
+    def test_git_probe_failure_stops_validation(self, run):
+        event = {"before": f"aa{token_hex(19)}", "after": f"bb{token_hex(19)}",
+                 "forced": True, "ref": f"refs/heads/feature/{token_hex()}"}
+        run.side_effect = subprocess.CalledProcessError(128, "git")
+
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.dispatch("push", event)
+
+        run.assert_called_once()
+
+    @patch("ci_messages.validate_range")
     def test_branch_deletion_has_no_commits(self, history):
         deletion = {"before": f"aa{token_hex(19)}", "after": "0" * 40}
 

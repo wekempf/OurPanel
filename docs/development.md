@@ -153,8 +153,9 @@ mise exec -- cargo test --locked --lib
 # Separate adapter tests: in-memory HTTP, loopback servers, child processes.
 mise exec -- cargo test --locked --test http --test server --test startup --test otlp
 
-# Both groups, including any binary unit targets.
-mise exec -- cargo test --locked --all-targets
+# Both groups, including binary unit targets, then documentation examples.
+mise exec -- cargo nextest run --locked --all-targets
+mise exec -- cargo test --locked --doc
 ```
 
 Once the pinned toolchain and locked dependencies have been downloaded, add `--offline` to Cargo build/test commands to avoid registry access. Initial toolchain/dependency acquisition is separate from test execution; no tests need iCloud, production credentials or developer infrastructure.
@@ -163,16 +164,17 @@ HTTP tests exercise the actual Axum router and Askama rendering in memory. Serve
 
 ## Coverage
 
-Generate `target/coverage/lcov.info` with the project binary. Invoking it directly avoids Cargo selecting a different copy installed in the user's Cargo bin directory.
+`mise run check` uses Nextest for ordinary Rust tests and `cargo test --doc` for documentation examples. `cargo test --locked --all-targets` remains usable. The uninstrumented Nextest run writes `target/nextest/default/rust.xml`. Coverage runs separately, so instrumentation overhead does not distort Rust timings.
 
-```sh
-mise run coverage
-mise exec -- cargo-llvm-cov llvm-cov report --ignore-filename-regex '(^|/)tests/' --summary-only
-# Optional browsable report from the same captured run:
-mise exec -- cargo-llvm-cov llvm-cov report --ignore-filename-regex '(^|/)tests/' --html
-```
+| Command | HTML entry point | Other outputs in the report directory |
+|---|---|---|
+| `mise run coverage` | `target/coverage/html/index.html` | `lcov.info` (LLVM, including `build.rs`) |
+| `mise run report:python` | `target/python-report/html/index.html` | `lcov.info`, `python.xml` (coverage.py and unittest-xml-reporting) |
+| `mise run report:web` | `target/web-report/lcov-report/index.html` | `lcov.info`, `web.xml` (Node JUnit and V8 via c8) |
 
-Coverage includes executable/library code, including startup and shutdown, but excludes integration-test source files from the report. There is no coverage percentage gate. Inspect missed behavior rather than adding contrived tests for a number. Build/coverage outputs are ignored by Git; do not attach artifacts produced with private data.
+The first Python reporting run uses uv to acquire [pinned reporting dependencies](../scripts/report-requirements.txt). They are not required by hooks or ordinary `unittest` discovery. Use `UV_OFFLINE=1` after priming the cache. Frontend coverage includes unimported JS/TS files and the JS comment publisher. Python measures `scripts/` in the test process, not scripts copied to temporary repositories. Keep Rust test modules in sibling `tests.rs` files so LLVM can exclude them alongside `tests/`. Generated assets and dependencies are outside the source scope.
+
+Each tool defines executable lines differently. The combined percentage weights by reported lines, not by suite. Look at missed behavior, not a percentage target. Use synthetic data only; HTML includes source and JUnit may contain failure diagnostics. Never publish local artifacts with private data.
 
 The initial Linux baseline has 4 pure unit tests and 13 adapter/process tests. Its line coverage is **83.21%**. The warm `cargo test --locked --offline --lib --quiet` command took a median **0.1068 seconds** over five runs on the development machine (range 0.0969–0.1114 seconds), including Cargo overhead; the unit harness reported under 0.01 seconds. These are measurements, not performance gates. Remaining coverage primarily concerns error formatting/source plumbing and difficult-to-trigger OS/server failures. No artificial failure injection was added solely to cover those lines.
 
@@ -181,9 +183,16 @@ The initial Linux baseline has 4 pure unit tests and 13 adapter/process tests. I
 `.github/workflows/check.yml` defines build/lint/test, commit-policy/hook-test and coverage jobs on GitHub-hosted Ubuntu 24.04 runners. It runs on pull requests (including title edits), pushes to `main`/`feature/**`, and manual dispatch. The build job fetches locked dependencies, then runs the same offline check script as pre-commit.
 
 - The toolchain and coverage-tool versions are pinned; actions use commit SHAs.
-- Checkout does not retain Git credentials. Workflow permissions are limited to repository-content reads; no deployment credentials or homelab runners are used.
-- Coverage is retained as a GitHub artifact for seven days, not sent to an external telemetry service.
-- No image publishing, deployment, credentials, personal configuration or privileged PR jobs are involved.
+- Check jobs have read-only repository access, no persisted Git credentials, deployment access or homelab runners. The three existing required checks still determine whether builds and tests pass. Neither coverage nor timing has a threshold.
+- Open **Test timings and line coverage** on the run summary for suite totals, slowest tests, failure/skip reasons, per-file missed lines and expandable timings. Durations are sums of individual cases, not elapsed CI time. Only the uninstrumented Rust, full Python and reporting Node runs contribute; hook checks, doctests and instrumented Rust reruns are not counted again. Missing reports are identified, not shown as zero tests passed.
+- Download `rust`, `coverage`, `python` and `web` artifacts within seven days for JUnit, LCOV and HTML. Extract each archive before opening its HTML index. The `tests` artifact combines the three JUnit reports for Codecov, wrapping Node's top-level cases in a suite and expanding empty skip elements for parser compatibility. The review job also writes a small `review.json` on PRs.
+- [Test comment publisher](../.github/workflows/test-comment.yml): the default branch's `workflow_run` job has actions/content read and PR write. It never checks out the PR, executes its scripts or extracts archives. It matches the triggering repository, branch and current open PR head, validates limited numeric fields and test labels, then updates its own marked comment. A fork supplies data, never a target PR number. This workflow only starts after it exists on the default branch.
+
+### Codecov setup
+
+1. Activate the repository in Codecov, grant its GitHub App access to this repository for PR comments and enable Test Analytics. Store a repository-scoped upload token as the GitHub Actions secret `CODECOV_TOKEN`, never in a file. Public fork PRs use Codecov's tokenless fork support; do not pass secrets to forks or enable unrestricted organization-wide uploads.
+2. The separate upload jobs send only explicit LCOV files (`rust`, `python`, `frontend`) and JUnit XML (`tests`) on PRs and pushes to `main`. The upload action and CLI are pinned. Upload failures are visible but non-blocking. GitHub summaries and artifacts do not depend on Codecov.
+3. Verify a successful `main` upload before relying on base comparisons. On a subsequent PR check the [Codecov configuration](../codecov.yml) against the coverage comment, base and patch deltas, highlighted source and Test Analytics. Push a second revision to verify both comments update rather than accumulate. Timing history needs multiple uploaded runs. Missing history is not zero coverage.
 
 See the [release tracker](christmas-release.md#d01f--conventional-commit-enforcement) for hosted enforcement status.
 
@@ -214,7 +223,7 @@ Installation is explicit per clone; builds do not install hooks or alter Git con
 
 1. Reject unstaged tracked changes, unresolved conflicts and non-ignored untracked files.
 2. Run fast message-policy and display-mode tests.
-3. Check formatting, run Clippy on all targets with warnings denied, then run all Rust unit and adapter tests.
+3. Check formatting, run Clippy on all targets with warnings denied, then run Rust unit and adapter tests through Nextest and doctests through Cargo.
 4. Check index/working-tree agreement again.
 
 The shared checks include `npm test --offline` for the display policy. Cargo checks run sequentially to avoid build-lock contention. They are offline and locked; dependency acquisition is a separate explicit step. `Cargo.toml` forbids first-party unsafe code and denies `dbg!`, `todo!` and `unimplemented!`. Hooks never format, stage, stash or download dependencies automatically. They fail with guidance rather than changing the proposed commit.
@@ -250,7 +259,7 @@ To validate an existing message file manually:
 mise exec -- python3 scripts/guardrails.py message /path/to/message
 ```
 
-CI validates every new commit in the PR base-to-head range, including merge commits, and the PR title for squash-merge readiness. Pushes validate their before-to-after range; new branches use their merge base with `origin/main` so historical commits are not retroactively rejected. Manual dispatch validates HEAD. Event text is read from GitHub's JSON payload, never interpolated into shell commands. A squash merge must retain the validated PR title as its summary; other merge methods must also preserve compliant messages.
+CI validates every new commit in the PR base-to-head range, including merge commits, and the PR title for squash-merge readiness. Pushes validate their before-to-after range. New branches and forced `feature/*` pushes whose previous tip is missing from the checkout validate the full branch from its merge base with `origin/main`. This fallback never replaces a nonzero `main` push range. Prefer updating PR branches by rebase: GitHub's default merge message does not meet the scoped commit policy. Manual dispatch validates HEAD. Event text is read from GitHub's JSON payload, never interpolated into shell commands. A squash merge must retain the validated PR title as its summary; other merge methods must also preserve compliant messages.
 
 CI verifies committed code and messages, but cannot prove that local hooks ran; mandatory hook use is also a contribution policy. Hooks can technically be bypassed and repository scripts can be changed.
 
