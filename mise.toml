@@ -41,8 +41,29 @@ confirm = "Remove this checkout's development stack and its data volumes?"
 run = "python3 scripts/dev.py reset"
 
 [tasks.check]
-description = "Run the shared formatting, lint and test checks"
+description = "Run formatting, lint and fast unit checks"
 run = "python3 scripts/guardrails.py check"
+
+[tasks."check:integration"]
+description = "Run shared checks with all Rust targets and doctests"
+run = "python3 scripts/guardrails.py check --integration"
+
+[tasks.fixture]
+description = "Serve the isolated shell for exploratory testing on an ephemeral loopback port"
+run = "cargo run --locked --offline --example fixture"
+
+[tasks."acceptance:install"]
+description = "Download the headless Chromium revision pinned by Playwright"
+run = "npm exec --offline -- playwright install --only-shell chromium"
+
+[tasks."acceptance:generate"]
+description = "Type-check steps and generate scenarios without launching a browser"
+run = ["npm exec --offline -- tsc -p acceptance", "npm exec --offline -- bddgen"]
+
+[tasks.acceptance]
+description = "Run Gherkin scenarios in Chromium against a fresh fixture"
+depends = ["acceptance:generate"]
+run = ["cargo build --locked --offline --example fixture", "npm exec --offline -- playwright test"]
 
 [tasks.coverage]
 description = "Generate Rust LCOV and HTML from one Nextest run"

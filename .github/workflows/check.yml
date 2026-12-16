@@ -28,8 +28,8 @@ jobs:
         run: |
           cargo fetch --locked
           mise run web:install
-      - name: Shared local and CI checks
-        run: mise run check
+      - name: Shared checks including Rust integration tests and doctests
+        run: mise run check:integration
       - run: cargo build --locked --offline
       - name: Retain uninstrumented Rust timings
         if: ${{ !cancelled() }}
@@ -102,9 +102,59 @@ jobs:
           overwrite: true
           retention-days: 7
 
+  acceptance:
+    name: Acceptance tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: rustup show active-toolchain
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.10.25
+      - name: Prepare fixture and headless Chromium
+        run: |
+          cargo fetch --locked
+          mise run web:install
+          mise exec -- npm exec --offline -- playwright install --with-deps --only-shell chromium
+      - name: Run Gherkin acceptance scenarios
+        run: mise run acceptance
+      - name: Retain scenario outcomes for review
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: acceptance
+          path: target/acceptance/acceptance.xml
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - name: Retain readable Gherkin and step outcomes
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: features
+          path: target/acceptance/features.html
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - name: Retain synthetic failure evidence
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: acceptance-diagnostics
+          path: |
+            target/acceptance/diagnostics/**/*.png
+            target/acceptance/diagnostics/**/trace.zip
+          if-no-files-found: ignore
+          overwrite: true
+          retention-days: 7
+
   review:
     name: Test timings and line coverage
-    needs: [check, commit-policy, coverage]
+    needs: [check, commit-policy, coverage, acceptance]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -118,7 +168,7 @@ jobs:
           install_args: python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: '{rust,python,web,coverage}'
+          pattern: '{rust,python,web,coverage,acceptance}'
           path: target/reports
       - run: mise exec -- python3 scripts/review.py target/reports
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

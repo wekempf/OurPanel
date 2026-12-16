@@ -35,7 +35,11 @@ test('repeat runs update only the bot comment for the matching open PR', async (
   const sha = randomUUID()
   const run = { id: 11, head_repository: repo, head_branch: ref, head_sha: sha }
   const pr = { number: 3, state: 'open', head: { repo, ref, sha }, base: { repo } }
-  const results = { incomplete: false, suites: { Rust: [80, 0, 0, 4], Python: [26, 0, 0, 8], Frontend: [4, 0, 0, 0.1] }, slow: [] }
+  const results = {
+    incomplete: false,
+    suites: { Rust: [80, 0, 0, 4], Python: [26, 0, 0, 8], Frontend: [4, 0, 0, 0.1], Acceptance: [5, 0, 0, 2] },
+    slow: [], scenarios: [['Acceptance', 'Open Whiteboard', 1]],
+  }
   const bytes = Buffer.from(JSON.stringify(results))
   const artifact = { id: 5, name: 'review.json', size_in_bytes: bytes.length }
   const comments = [{ id: 7, user: { login: 'contributor' }, body: '<!-- ourpanel-test-results -->' }]
@@ -59,6 +63,7 @@ test('repeat runs update only the bot comment for the matching open PR', async (
 
   assert.equal(comments.length, 2)
   assert.equal(comments[0].body, '<!-- ourpanel-test-results -->')
-  assert.match(comments[1].body, /Total\*\* \| 110/)
+  assert.match(comments[1].body, /Total\*\* \| 115/)
+  assert.match(comments[1].body, /1\.000s · Acceptance · `Open Whiteboard`/)
   assert.match(comments[1].body, /actions\/runs\/12/)
 })

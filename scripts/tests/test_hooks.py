@@ -56,7 +56,7 @@ class HookTests(unittest.TestCase):
         self.assertNotEqual(commit.returncode, 0)
         self.assertNotEqual(head.returncode, 0)
 
-    def test_valid_commit_runs_all_checks_and_leaves_clean_tree(self):
+    def test_valid_commit_runs_fast_checks_only_and_leaves_clean_tree(self):
         valid = "test(hooks): verify installation"
 
         commit = self.call("git", "commit", "-m", valid, check=False)
@@ -66,8 +66,7 @@ class HookTests(unittest.TestCase):
         self.assertEqual(self.calls.read_text().splitlines(), [
             "fmt --all --check",
             "clippy --locked --offline --all-targets -- -D warnings",
-            "nextest run --locked --offline --all-targets",
-            "test --locked --offline --doc",
+            "nextest run --locked --offline --lib --bins",
         ])
         self.assertEqual(status.stdout, "")
 

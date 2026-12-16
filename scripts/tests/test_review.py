@@ -76,6 +76,24 @@ class TestResults(unittest.TestCase):
             self.assertIn('broken', output.getvalue())
             self.assertIn('0/90', output.getvalue())
 
+    def test_acceptance_scenario_is_reported_once_without_requiring_browser_coverage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = io.StringIO()
+            (root / 'acceptance').mkdir()
+            (root / 'acceptance/acceptance.xml').write_text('''<testsuites><testsuite name="Dashboard">
+                <testcase name="Open Today" time="1.25"/>
+            </testsuite></testsuites>''')
+
+            summary = review.summarize(root, output)
+            analytics = ElementTree.parse(root / 'analytics.xml')
+
+            self.assertEqual(summary['suites'], {'Acceptance': [1, 0, 0, 1.25]})
+            self.assertEqual(summary['scenarios'], [['Acceptance', 'Open Today', 1.25]])
+            self.assertEqual(summary['slow'], [])
+            self.assertNotIn('acceptance/lcov.info', output.getvalue())
+            self.assertEqual([case.get('name') for case in analytics.iter('testcase')], ['Open Today'])
+
     def test_lcov_rejects_partial_record_instead_of_reporting_zero(self):
         lines = [f'SF:{token_hex()}', 'LH:0', 'end_of_record']
 

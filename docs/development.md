@@ -21,6 +21,7 @@ OurPanel uses one Rust package. `Cargo.toml`, `Cargo.lock` and `rust-toolchain.t
 | `templates/` | Render HTML with Askama. |
 | `web/`, `build.rs`, `vite.config.js` | Type-check browser behavior, bundle the default theme into the executable and test display policy. |
 | `tests/` | Exercise adapters and the executable. Rust unit tests live alongside their modules. |
+| `acceptance/`, `playwright.config.ts`, `examples/fixture.rs` | Define [Gherkin acceptance scenarios](acceptance.md), browser steps and a loopback-only test executable. |
 | `scripts/` | Run contributor checks, orchestrate the dev stack and test the Python tooling. |
 | `deploy/dev/` | Build the application image and configure the local Compose services and Collector. |
 | `.github/workflows/` | Run hosted checks. |
@@ -142,6 +143,8 @@ Open `/health`, stop the server and look for `ourpanel.startup` and `GET /health
 
 ## Checks
 
+Use `mise run check` for formatting, lint and fast unit checks during development. Defer integration tests, acceptance tests and coverage to CI or run once before pushing and opening a PR. Use `mise run check:integration` for the shared checks plus all Rust targets and doctests, `mise run report:python` for the Python suite including real hook tests, and [the acceptance guide](acceptance.md) for Chromium. The commands below target individual Rust checks.
+
 ```sh
 cargo fmt --all --check
 cargo clippy --locked --all-targets -- -D warnings
@@ -160,11 +163,11 @@ mise exec -- cargo test --locked --doc
 
 Once the pinned toolchain and locked dependencies have been downloaded, add `--offline` to Cargo build/test commands to avoid registry access. Initial toolchain/dependency acquisition is separate from test execution; no tests need iCloud, production credentials or developer infrastructure.
 
-HTTP tests exercise the actual Axum router and Askama rendering in memory. Server tests use ephemeral loopback ports, synthetic handlers, explicit readiness/completion signals and bounded deadlines. Executable tests provide child-local environment values; they never mutate the test runner's global environment. OTLP tests launch the binary with an isolated environment, decode protobuf at a loopback receiver and exercise unavailable sinks without production credentials. Unix process-signal tests also require the system `kill` command. No browser toolchain is selected or installed by these checks.
+HTTP tests exercise the actual Axum router and Askama rendering in memory. Server tests use ephemeral loopback ports, synthetic handlers, explicit readiness/completion signals and bounded deadlines. Executable tests provide child-local environment values; they never mutate the test runner's global environment. OTLP tests launch the binary with an isolated environment, decode protobuf at a loopback receiver and exercise unavailable sinks without production credentials. Unix process-signal tests also require the system `kill` command. These checks neither download nor launch browsers.
 
 ## Coverage
 
-`mise run check` uses Nextest for ordinary Rust tests and `cargo test --doc` for documentation examples. `cargo test --locked --all-targets` remains usable. The uninstrumented Nextest run writes `target/nextest/default/rust.xml`. Coverage runs separately, so instrumentation overhead does not distort Rust timings.
+`mise run check` uses Nextest only for library and binary unit tests. `mise run check:integration` runs Nextest on all targets and `cargo test --doc` for documentation examples. `cargo test --locked --all-targets` remains usable. The uninstrumented Nextest run writes `target/nextest/default/rust.xml`. Coverage runs separately, so instrumentation overhead does not distort Rust timings.
 
 | Command | HTML entry point | Other outputs in the report directory |
 |---|---|---|
@@ -180,12 +183,12 @@ The initial Linux baseline has 4 pure unit tests and 13 adapter/process tests. I
 
 ## GitHub Actions
 
-`.github/workflows/check.yml` defines build/lint/test, commit-policy/hook-test and coverage jobs on GitHub-hosted Ubuntu 24.04 runners. It runs on pull requests (including title edits), pushes to `main`/`feature/**`, and manual dispatch. The build job fetches locked dependencies, then runs the same offline check script as pre-commit.
+`.github/workflows/check.yml` defines build/lint/test, commit-policy/hook-test and coverage jobs on GitHub-hosted Ubuntu 24.04 runners. It runs on pull requests (including title edits), pushes to `main`/`feature/**`, and manual dispatch. The build job fetches locked dependencies and runs the shared offline check script with integration tests enabled. The separate **Acceptance tests** job runs [Gherkin scenarios](acceptance.md) against the fixture executable and retains Cucumber HTML even when scenarios fail.
 
 - The toolchain and coverage-tool versions are pinned; actions use commit SHAs.
 - Check jobs have read-only repository access, no persisted Git credentials, deployment access or homelab runners. The three existing required checks still determine whether builds and tests pass. Neither coverage nor timing has a threshold.
-- Open **Test timings and line coverage** on the run summary for suite totals, slowest tests, failure/skip reasons, per-file missed lines and expandable timings. Durations are sums of individual cases, not elapsed CI time. Only the uninstrumented Rust, full Python and reporting Node runs contribute; hook checks, doctests and instrumented Rust reruns are not counted again. Missing reports are identified, not shown as zero tests passed.
-- Download `rust`, `coverage`, `python` and `web` artifacts within seven days for JUnit, LCOV and HTML. Extract each archive before opening its HTML index. The `tests` artifact combines the three JUnit reports for Codecov, wrapping Node's top-level cases in a suite and expanding empty skip elements for parser compatibility. The review job also writes a small `review.json` on PRs.
+- Open **Test timings and line coverage** on the run summary for suite totals, slowest tests, failure/skip reasons, per-file missed lines and expandable timings. Durations are sums of individual cases, not elapsed CI time. Only the uninstrumented Rust, full Python, reporting Node and acceptance runs contribute; hook checks, doctests and instrumented Rust reruns are not counted again. Missing reports are identified, not shown as zero tests passed.
+- Download `rust`, `coverage`, `python` and `web` artifacts within seven days for JUnit, LCOV and HTML. Extract each archive before opening its HTML index. The `tests` artifact combines the four JUnit reports for Codecov, wrapping Node's top-level cases in a suite and expanding empty skip elements for parser compatibility. The review job also writes a small `review.json` on PRs.
 - [Test comment publisher](../.github/workflows/test-comment.yml): the default branch's `workflow_run` job has actions/content read and PR write. It never checks out the PR, executes its scripts or extracts archives. It matches the triggering repository, branch and current open PR head, validates limited numeric fields and test labels, then updates its own marked comment. A fork supplies data, never a target PR number. This workflow only starts after it exists on the default branch.
 
 ### Codecov setup
@@ -223,7 +226,7 @@ Installation is explicit per clone; builds do not install hooks or alter Git con
 
 1. Reject unstaged tracked changes, unresolved conflicts and non-ignored untracked files.
 2. Run fast message-policy and display-mode tests.
-3. Check formatting, run Clippy on all targets with warnings denied, then run Rust unit and adapter tests through Nextest and doctests through Cargo.
+3. Check formatting, run Clippy on all targets with warnings denied, then run only Rust library and binary unit tests through Nextest.
 4. Check index/working-tree agreement again.
 
 The shared checks include `npm test --offline` for the display policy. Cargo checks run sequentially to avoid build-lock contention. They are offline and locked; dependency acquisition is a separate explicit step. `Cargo.toml` forbids first-party unsafe code and denies `dbg!`, `todo!` and `unimplemented!`. Hooks never format, stage, stash or download dependencies automatically. They fail with guidance rather than changing the proposed commit.
@@ -234,13 +237,11 @@ Run checks during development without the clean-index requirement:
 
 ```sh
 mise run check
-mise exec -- actionlint .github/workflows/check.yml
+mise exec -- actionlint .github/workflows/*.yml
 mise exec -- gitleaks git --staged --redact
-# Tooling integration tests use disposable Git repositories, never this history:
-mise exec -- python3 -m unittest discover -s scripts/tests -v
 ```
 
-Hook integration tests use real Git/Lefthook/cocogitto with a recording Cargo stub to verify orchestration and failures; the shared check command separately verifies real Cargo behavior.
+The Python reporting job runs hook integration tests in disposable repositories using real Git/Lefthook/cocogitto with a recording Cargo stub to verify orchestration and failures; the shared check command separately verifies real Cargo behavior.
 
 ### Commit-message policy
 

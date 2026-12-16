@@ -70,15 +70,17 @@ def require_index_matches_worktree():
         )
 
 
-def checks(staged):
+def checks(staged, integration):
     if staged:
         require_index_matches_worktree()
     run(sys.executable, "-m", "unittest", "discover", "-s", "scripts/tests", "-p", "test_policy.py")
     run("npm", "test", "--offline")
     run("cargo", "fmt", "--all", "--check")
     run("cargo", "clippy", "--locked", "--offline", "--all-targets", "--", "-D", "warnings")
-    run("cargo", "nextest", "run", "--locked", "--offline", "--all-targets")
-    run("cargo", "test", "--locked", "--offline", "--doc")
+    targets = ["--all-targets"] if integration else ["--lib", "--bins"]
+    run("cargo", "nextest", "run", "--locked", "--offline", *targets)
+    if integration:
+        run("cargo", "test", "--locked", "--offline", "--doc")
     if staged:
         require_index_matches_worktree()
 
@@ -98,7 +100,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     check = commands.add_parser("check")
-    check.add_argument("--staged", action="store_true")
+    mode = check.add_mutually_exclusive_group()
+    mode.add_argument("--staged", action="store_true")
+    mode.add_argument("--integration", action="store_true")
     message = commands.add_parser("message")
     message.add_argument("file", type=Path)
     history = commands.add_parser("range")
@@ -107,7 +111,7 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == "check":
-            checks(args.staged)
+            checks(args.staged, args.integration)
         elif args.command == "message":
             validate_message(args.file.read_text(encoding="utf-8"))
         else:
