@@ -34,7 +34,7 @@ sudo apt install git build-essential curl ca-certificates dash procps
 | mise — Git hooks | Lefthook 2.3.2 and cocogitto 7.0.0 for commit validation. |
 | mise — verification | cargo-llvm-cov 0.9.4 for coverage, actionlint 1.7.7 for workflows and Gitleaks 8.24.3 for secret scanning. |
 | [rust-toolchain.toml](rust-toolchain.toml) | Rust 1.97.1, rustfmt, Clippy and LLVM tools, installed on demand by rustup. |
-| [Cargo.toml](Cargo.toml) and [Cargo.lock](Cargo.lock) | Tokio, Axum, Askama, OpenFeature, toml, OpenTelemetry API/SDK/OTLP and reqwest. Tests also use fake, tempfile, http-body-util, Tower, opentelemetry-proto and prost. The lockfile records exact versions and transitive dependencies. |
+| [Cargo.toml](Cargo.toml) and [Cargo.lock](Cargo.lock) | Tokio, Axum, Askama, OpenFeature, toml, OpenTelemetry API/SDK/OTLP, reqwest, httpdate, Tower and Tower Resilience (retry and circuit breaker). Tests also use fake, tempfile, http-body-util, opentelemetry-proto and prost. The lockfile records exact versions and transitive dependencies. |
 | [Development stack](deploy/dev/compose.yaml) and [Containerfile](deploy/dev/Containerfile) | Podman pulls digest-pinned Rust 1.97.1 and distroless CC Debian 13 images, OpenTelemetry Collector Contrib 0.167.0 and Aspire Dashboard 13.6.5. |
 
 No system Python, global Compose provider, Node.js, database service or secret manager is needed. Initial downloads require network access.
