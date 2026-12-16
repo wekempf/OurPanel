@@ -2,9 +2,9 @@
 
 ## Current foundation
 
-OurPanel currently serves an Askama-rendered introduction at `/` and a plain-text liveness response (`ok` followed by a newline) at `/health`. HEAD requests are supported. Unsupported methods return 405; unimplemented pages return 404.
+OurPanel serves an Askama-rendered introduction at `/` when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
 
-This is a development foundation, not a usable household dashboard. Calendar, whiteboard, persistence, authentication, setup and runtime release decisions are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
+This is a development foundation, not a usable household dashboard. Calendar, whiteboard, persistence, authentication and setup are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
 ## Repository layout
 
@@ -15,7 +15,8 @@ OurPanel uses one Rust package. `Cargo.toml`, `Cargo.lock` and `rust-toolchain.t
 | `src/main.rs` | Compose the executable and manage startup and shutdown. |
 | `src/lib.rs` | Expose application modules to the executable and integration tests. |
 | `src/application/` | Resolve configuration and orchestrate use cases. |
-| `src/adapters/` | Handle HTTP requests and the server lifecycle. |
+| `src/adapters/` | Handle HTTP requests, the server lifecycle and release configuration. |
+| `deploy/toggles/` | Maintain versioned safe and upcoming release profiles. |
 | `src/telemetry.rs`, `src/telemetry/export.rs` | Define typed operation scopes and manage optional OTLP export. |
 | `templates/` | Render HTML with Askama. |
 | `tests/` | Exercise adapters and the executable. Rust unit tests live alongside their modules. |
@@ -54,6 +55,32 @@ On Unix, register SIGINT and SIGTERM handlers before announcing startup. On othe
 Errors remain typed through composition and are formatted only at the executable boundary. Startup failures do not echo invalid environment values. I/O failures report safe error categories (such as address-in-use or permission-denied), not raw underlying error messages. Console diagnostics remain independent of telemetry.
 
 There are no application background jobs in this foundation. Job supervision, cancellation of integrations, blocking work and broader error policies will be designed with the operations that need them.
+
+## Release toggles
+
+The executable reads **`toggles.toml` alongside the executable**, not from the working directory. With `cargo run` or `mise run run` this is normally `target/debug/toggles.toml`. No environment variable or search path selects a different file. Changes take effect at the next start; there is no polling.
+
+| Startup input | Result |
+|---|---|
+| No file | Enable every release toggle, including new ones. Intended for native development. |
+| Present file | Enable only entries explicitly set to `true`. An empty file or empty `[release]` disables everything. |
+| Unreadable file, dangling link, non-file, malformed TOML, unknown section or key, non-boolean value | Fail before binding the HTTP listener. Diagnostics exclude file contents and unknown names. |
+
+Use flat, stable `snake_case` keys under `[release]`. For example:
+
+```toml
+[release]
+application_shell = true
+```
+
+`application_shell` is a top-level gate for the introduction and upcoming touch shell. Disabled means `/` is not registered, even for direct requests. `/health` is always registered. Remove this gate and both profile entries when the shell ships unconditionally. There are no shell actions or background jobs yet; gate these at the server boundary when introduced. Release toggles are not access controls.
+
+- [Safe](../deploy/toggles/safe.toml) disables the unfinished shell. Future production tooling must verify this file exists and install it as `toggles.toml` before launching. No production deployment tooling is included.
+- [Upcoming](../deploy/toggles/upcoming.toml) enables the shell. `mise run dev` requires this file before invoking Compose and mounts it read-only at `/usr/local/bin/toggles.toml`. Recreate the stack after editing it. The image alone does not contain a profile.
+
+The [OpenFeature adapter](../src/adapters/release.rs) evaluates the immutable profile once. The [application](../src/application/release.rs) models feature-specific decisions as `Release<T>`: only the enabled variant carries the feature and its child decisions. Disabled parents suppress children without changing configured values. The router receives the resolved shell decision, not a provider. Replacing the adapter with a live source requires taking a consistent snapshot at each operation boundary.
+
+When telemetry is enabled, inspect the startup span for `ourpanel.release.resolved`: `release.provider`, `release.source`, `release.enabled_count`, `release.disabled_count` and each `release.<key>` boolean. Configuration failures emit `ourpanel.release.failed` with a safe reason instead. No per-request evaluation or telemetry lookup is needed.
 
 ## Local development stack
 

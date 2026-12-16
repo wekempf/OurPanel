@@ -50,6 +50,62 @@ impl Capture {
 }
 
 #[tokio::test]
+async fn resolved_release_event_reports_effective_state_in_the_startup_span() {
+    use crate::application::release::Release;
+    let capture = Capture::default();
+    let telemetry = capture.telemetry();
+    let decisions = ReleaseDecisions {
+        application_shell: Release::Disabled,
+    };
+
+    telemetry
+        .startup(async {
+            telemetry.release_decisions(&Ok((Source::File, decisions)));
+            Ok::<_, ()>(())
+        })
+        .await
+        .unwrap();
+    let records = capture.records();
+    let event = &records[1];
+    let fields: std::collections::HashMap<_, _> = event
+        .attributes_iter()
+        .map(|(key, value)| (key.as_str(), value.clone()))
+        .collect();
+
+    assert_eq!(event.event_name(), Some("ourpanel.release.resolved"));
+    assert_eq!(
+        event.trace_context().unwrap().span_id,
+        records[0].trace_context().unwrap().span_id
+    );
+    assert_eq!(fields["release.provider"], AnyValue::from("toml"));
+    assert_eq!(fields["release.source"], AnyValue::from("toggles.toml"));
+    assert_eq!(fields["release.enabled_count"], AnyValue::Int(0));
+    assert_eq!(fields["release.disabled_count"], AnyValue::Int(1));
+    assert_eq!(
+        fields["release.application_shell"],
+        AnyValue::Boolean(false)
+    );
+}
+
+#[test]
+fn invalid_release_configuration_emits_a_safe_error() {
+    let capture = Capture::default();
+    let telemetry = capture.telemetry();
+
+    telemetry.release_decisions(&Err(LoadError::UnknownToggle));
+    let records = capture.records();
+
+    assert_eq!(records[0].event_name(), Some("ourpanel.release.failed"));
+    assert_eq!(records[0].severity_number(), Some(Severity::Error));
+    assert_eq!(
+        records[0].body(),
+        Some(&AnyValue::from(
+            "Release configuration failed: unknown release toggle in toggles.toml"
+        ))
+    );
+}
+
+#[tokio::test]
 async fn startup_returns_the_work_result_unchanged() {
     let capture = Capture::default();
     let telemetry = capture.telemetry();

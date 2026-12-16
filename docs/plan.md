@@ -2,7 +2,7 @@
 
 OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen browser. Use **OurPanel** in prose and `ourpanel` for package, executable, repository and image identifiers.
 
-**Status:** the runnable HTTP/template foundation is implemented, locally verified and locally reviewed, pending hosted CI verification. The [local development stack](development.md#local-development-stack) includes the application, Collector and Aspire Dashboard. Calendar, whiteboard, setup and production deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
+**Status:** the runnable HTTP/template foundation has passed hosted CI. The application shell route is gated by a release decision. The [local development stack](development.md#local-development-stack) includes the application, Collector and Aspire Dashboard. Calendar, whiteboard, setup and production deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
 
 ## Product scope
 
@@ -156,7 +156,7 @@ Use short-lived PR branches and keep trunk buildable and deployable. Gate unfini
 - Track purpose, default and removal criteria; remove retired toggles and dead paths.
 - Treat release state, authorization, configuration and health as separate concepts.
 
-Flag storage/provider, reload behavior and outage policy remain open. No external flag service is required for unit tests. Release toggles do not reverse schema changes.
+The [release adapter](development.md#release-toggles) uses OpenFeature with a startup-only TOML provider. Read `toggles.toml` beside the executable. Absence enables all release features; a present file enables only explicitly enabled entries. Invalid or unreadable configuration fails startup. Providers own refresh policy. A future live provider must publish coherent snapshots and supply one per operation rather than freezing a startup value. Flat keys are independent of Rust type names; disabling a parent suppresses its children. No external flag service is required. Release toggles do not reverse schema changes.
 
 ## Resilience
 

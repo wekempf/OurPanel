@@ -10,6 +10,16 @@ import dev
 
 
 class DevelopmentStackTests(unittest.TestCase):
+    @patch("dev.compose")
+    def test_missing_upcoming_profile_stops_before_compose(self, compose):
+        with patch.object(sys, "argv", ["dev.py", "up"]), patch.object(dev, "UPCOMING_PROFILE") as profile:
+            profile.is_file.return_value = False
+
+            with self.assertRaisesRegex(SystemExit, "deploy/toggles/upcoming.toml"):
+                dev.main()
+
+        compose.assert_not_called()
+
     def test_another_services_telemetry_does_not_make_ourpanel_ready(self):
         other = {"name": token_hex(8), "hasLogs": True, "hasTraces": True, "hasMetrics": True}
 

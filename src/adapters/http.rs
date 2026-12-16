@@ -1,4 +1,7 @@
-use crate::telemetry::Telemetry;
+use crate::{
+    application::release::{ApplicationShell, Release},
+    telemetry::Telemetry,
+};
 use askama::Template;
 use axum::{
     Router,
@@ -13,24 +16,22 @@ use axum::{
 #[template(path = "index.html")]
 struct Index;
 
-pub fn router() -> Router {
-    router_with_telemetry(Telemetry::default())
-}
-
-pub fn router_with_telemetry(telemetry: Telemetry) -> Router {
-    Router::new()
-        .route("/", get(index))
-        .route("/health", get(|| async { "ok\n" }))
-        .layer(middleware::from_fn(move |request: Request, next: Next| {
-            let telemetry = telemetry.clone();
-            async move {
-                let route = request.extensions().get::<MatchedPath>().cloned();
-                let method = request.method().clone();
-                telemetry
-                    .http_request(method, route, next.run(request))
-                    .await
-            }
-        }))
+pub fn router(shell: Release<ApplicationShell>, telemetry: Telemetry) -> Router {
+    let routes = Router::new().route("/health", get(|| async { "ok\n" }));
+    let routes = match shell {
+        Release::Enabled(ApplicationShell) => routes.route("/", get(index)),
+        Release::Disabled => routes,
+    };
+    routes.layer(middleware::from_fn(move |request: Request, next: Next| {
+        let telemetry = telemetry.clone();
+        async move {
+            let route = request.extensions().get::<MatchedPath>().cloned();
+            let method = request.method().clone();
+            telemetry
+                .http_request(method, route, next.run(request))
+                .await
+        }
+    }))
 }
 
 async fn index() -> Result<Html<String>, StatusCode> {

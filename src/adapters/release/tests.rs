@@ -1,0 +1,86 @@
+use super::*;
+use fake::{Fake, Faker};
+use open_feature::provider::NoOpProvider;
+
+#[tokio::test]
+async fn missing_file_enables_the_shell() {
+    let file = None;
+
+    let (source, decisions) = resolve(file).await.unwrap();
+
+    assert_eq!(source, Source::ImplicitDefaults);
+    assert_eq!(
+        decisions.application_shell,
+        Release::Enabled(ApplicationShell)
+    );
+}
+
+#[tokio::test]
+async fn present_file_with_no_toggle_disables_the_shell() {
+    for text in ["", "[release]\n"] {
+        let (source, decisions) = resolve(Some(text)).await.unwrap();
+
+        assert_eq!(source, Source::File);
+        assert_eq!(decisions.application_shell, Release::Disabled);
+    }
+}
+
+#[tokio::test]
+async fn upcoming_profile_enables_the_shell() {
+    let upcoming = include_str!("../../../deploy/toggles/upcoming.toml");
+
+    let (source, decisions) = resolve(Some(upcoming)).await.unwrap();
+
+    assert_eq!(source, Source::File);
+    assert_eq!(
+        decisions.application_shell,
+        Release::Enabled(ApplicationShell)
+    );
+}
+
+#[tokio::test]
+async fn safe_profile_disables_the_shell() {
+    let safe = include_str!("../../../deploy/toggles/safe.toml");
+
+    let (source, decisions) = resolve(Some(safe)).await.unwrap();
+
+    assert_eq!(source, Source::File);
+    assert_eq!(decisions.application_shell, Release::Disabled);
+}
+
+#[test]
+fn invalid_documents_reject_the_entire_configuration() {
+    let unknown = format!(
+        "[release]\napplication_shell = true\nunknown_{} = false",
+        Faker.fake::<u64>()
+    );
+    let cases = [
+        ("[release", LoadError::InvalidToml),
+        ("[other]", LoadError::UnknownSection),
+        ("release = true", LoadError::InvalidSection),
+        (&unknown, LoadError::UnknownToggle),
+        (
+            "[release]\napplication_shell = 'true'",
+            LoadError::ExpectedBoolean,
+        ),
+        (
+            "[release.application_shell]\nenabled = true",
+            LoadError::ExpectedBoolean,
+        ),
+    ];
+
+    for (document, expected) in cases {
+        let result = parse_shell(document);
+
+        assert_eq!(result, Err(expected));
+    }
+}
+
+#[tokio::test]
+async fn failed_evaluation_does_not_fall_back_to_defaults() {
+    let unavailable = NoOpProvider::default();
+
+    let result = evaluate(unavailable).await;
+
+    assert_eq!(result, Err(LoadError::Evaluation));
+}
