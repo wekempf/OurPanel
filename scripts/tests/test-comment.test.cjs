@@ -1,7 +1,28 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { randomUUID, randomInt } = require('node:crypto')
-const { publish, render } = require('../test-comment.cjs')
+const { publish, render, renderArtifact } = require('../test-comment.cjs')
+
+test('decoded JSON, text and binary downloads produce the same validated table', () => {
+  const report = { incomplete: true, suites: { Acceptance: [5, 0, 0, 2.5] }, slow: [] }
+  const text = JSON.stringify(report)
+  const bytes = new TextEncoder().encode(text)
+
+  const summaries = [report, text, bytes.buffer, Buffer.from(bytes)].map(renderArtifact)
+
+  for (const summary of summaries) {
+    assert.match(summary, /Acceptance \| 5 \| 0 \| 0 \| 2\.500s/)
+    assert.equal(summary, summaries[0])
+  }
+})
+
+test('the download limit applies to UTF-8 bytes even after JSON decoding', () => {
+  const report = { incomplete: true, slow: [], extra: 'é'.repeat(8192) }
+
+  const summary = renderArtifact(report)
+
+  assert.match(summary, /Test summary unavailable/)
+})
 
 test('test names cannot inject links, mentions or new lines into a comment', () => {
   const report = { incomplete: true, suites: {}, slow: [['Rust', '`\n@team [click](https://example.org)', 1]] }
@@ -50,7 +71,7 @@ test('repeat runs update only the bot comment for the matching open PR', async (
   const pulls = { list: async () => ({ data: [pr] }), get: async () => ({ data: pr }) }
   const actions = {
     listWorkflowRunArtifacts: async () => ({ data: { total_count: 1, artifacts: [artifact] } }),
-    downloadArtifact: async () => ({ data: bytes }),
+    downloadArtifact: async () => ({ data: results }),
   }
   const github = { rest: { issues, pulls, actions }, paginate: async () => comments }
   const context = { repo, payload: { repository: repo, workflow_run: run } }
