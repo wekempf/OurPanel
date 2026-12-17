@@ -12,12 +12,31 @@ function deviceZone() {
 }
 
 export function displayZone(now: Date) {
-  const zone = effectiveZone(choice, deviceZone())
+  const device = deviceZone()
+  const zone = effectiveZone(choice, device)
   const label = zoneLabel(zone, now)
   const follows = choice.kind === 'device'
   button.textContent = label + (follows ? ' *' : '')
   button.setAttribute('aria-label', `Time zone: ${label}, ${follows ? 'device' : 'pinned'}`)
+  if (picker.open) {
+    for (const row of list.querySelectorAll('button')) {
+      updatePreview(row, now, device)
+    }
+  }
   return zone
+}
+
+function updatePreview(row: HTMLButtonElement, now: Date, device: string) {
+  const zone = row.value || device
+  if (row.dataset.previewZone !== zone) {
+    row.dataset.previewZone = zone
+    const label = row.querySelector('span')!
+    const city = document.createElement('small')
+    city.textContent = zone.replaceAll('_', ' ')
+    label.replaceChildren(zoneLabel(zone, now) + (row.value ? '' : ' * (device)'), city)
+  }
+  row.querySelector('time')!.textContent = localTime(now, zone)
+  row.setAttribute('aria-pressed', String(row.value === (choice.kind === 'device' ? '' : choice.zone)))
 }
 
 export function setupPicker(refresh: () => void) {
@@ -38,18 +57,10 @@ export function setupPicker(refresh: () => void) {
     if (choice.kind === 'pinned') zones.add(choice.zone)
     const options = document.createDocumentFragment()
     for (const value of ['', ...[...zones].sort()]) {
-      const zone = value || device
       const row = document.createElement('button')
-      const label = document.createElement('span')
-      const city = document.createElement('small')
-      const time = document.createElement('time')
-      label.textContent = zoneLabel(zone, now) + (value ? '' : ' * (device)')
-      city.textContent = zone.replaceAll('_', ' ')
-      time.textContent = localTime(now, zone)
-      label.append(city)
-      row.append(label, time)
+      row.append(document.createElement('span'), document.createElement('time'))
       row.value = value
-      row.setAttribute('aria-pressed', String(value === (choice.kind === 'device' ? '' : choice.zone)))
+      updatePreview(row, now, device)
       options.append(row)
     }
     list.replaceChildren(options)

@@ -219,4 +219,4 @@ dialog p { margin-top: .8em; white-space: pre-wrap; }
 [data-zones] button[aria-pressed=true] { background: var(--tint); }
 [data-zones] button[aria-pressed=true]::before { content: '✓'; color: var(--accent); }
 [data-zones] small { display: block; color: var(--quiet); }
-[data-zones] time { margin-left: auto; white-space: nowrap; }
+[data-zones] time { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
