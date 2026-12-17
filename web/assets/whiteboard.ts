@@ -21,6 +21,13 @@ function paint(ctx: CanvasRenderingContext2D, stroke: Stroke, phase: 'move' | 'f
   const start = phase === 'replay' ? 0 : phase === 'move' ? last - 1 : last
   const from = start ? midpoint(points[start - 1], points[start]) : points[0]
   ctx.beginPath()
+  if (last === 0) {
+    // A zero-length line does not reliably paint a round cap across browsers.
+    ctx.arc(from.x, from.y, ctx.lineWidth / 2, 0, 2 * Math.PI)
+    ctx.fillStyle = ctx.strokeStyle
+    ctx.fill()
+    return
+  }
   ctx.moveTo(from.x, from.y)
   for (let i = start; i < last; i++) {
     const to = midpoint(points[i], points[i + 1])
