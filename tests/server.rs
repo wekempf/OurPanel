@@ -1,6 +1,7 @@
 use std::{io, net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{Router, routing::get};
+mod support;
 use fake::{Fake, Faker};
 use ourpanel::{
     adapters::{
@@ -10,6 +11,8 @@ use ourpanel::{
     application::release::Release,
     telemetry::Telemetry,
 };
+use support::assert_all;
+use test_that::prelude::*;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -53,9 +56,14 @@ async fn running_server_answers_health_requests() {
         .await
         .unwrap();
 
-    assert!(result.is_ok());
-    assert!(response.starts_with("HTTP/1.1 200 OK\r\n"));
-    assert!(response.ends_with("ok\n"));
+    assert_all(
+        "the server completes a health request",
+        [
+            verify_that!(result, ok(anything())),
+            verify_that!(response, starts_with("HTTP/1.1 200 OK\r\n")),
+            verify_that!(response, ends_with("ok\n")),
+        ],
+    );
 }
 
 #[tokio::test]
@@ -71,8 +79,13 @@ async fn shutdown_closes_the_listener() {
         .await
         .unwrap();
 
-    assert!(result.is_ok());
-    assert!(reconnect.is_err());
+    assert_all(
+        "shutdown closes the listener",
+        [
+            verify_that!(result, ok(anything())),
+            verify_that!(reconnect.is_err(), eq(true)),
+        ],
+    );
 }
 
 #[tokio::test]
@@ -110,8 +123,13 @@ async fn shutdown_allows_in_flight_requests_to_complete() {
         .await
         .unwrap();
 
-    assert!(result.is_ok());
-    assert!(response.ends_with(&expected));
+    assert_all(
+        "shutdown drains the in-flight response",
+        [
+            verify_that!(result, ok(anything())),
+            verify_that!(response, ends_with(expected.as_str())),
+        ],
+    );
 }
 
 #[tokio::test]

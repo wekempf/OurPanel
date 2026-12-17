@@ -13,6 +13,9 @@ use ourpanel::{
     telemetry::Telemetry,
 };
 use tokio::net::TcpListener;
+mod support;
+use support::assert_all;
+use test_that::prelude::*;
 
 async fn request(server: Router, policy: Policy, replay: Replay) -> Result<(), Error> {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -66,8 +69,13 @@ async fn transient_server_failure_recovers_on_the_second_request() {
 
     let result = request(server, policy, Replay::ReadOnly).await;
 
-    assert_eq!(result, Ok(()));
-    assert_eq!(calls.load(SeqCst), 2);
+    assert_all(
+        "a single retry recovers",
+        [
+            verify_that!(result, eq(Ok(()))),
+            verify_that!(calls.load(SeqCst), eq(2)),
+        ],
+    );
 }
 
 #[tokio::test]
@@ -84,14 +92,17 @@ async fn rate_limit_longer_than_the_budget_is_not_retried() {
 
     let result = request(server, Policy::default(), Replay::ReadOnly).await;
 
-    assert_eq!(
-        result,
-        Err(Error::Upstream(Failure::Http {
-            status: StatusCode::TOO_MANY_REQUESTS,
-            retry_after: Some(Duration::from_secs(60))
-        }))
+    let rate_limit = Failure::Http {
+        status: StatusCode::TOO_MANY_REQUESTS,
+        retry_after: Some(Duration::from_secs(60)),
+    };
+    assert_all(
+        "return the rate limit without retrying",
+        [
+            verify_that!(result, eq(Err(Error::Upstream(rate_limit)))),
+            verify_that!(calls.load(SeqCst), eq(1)),
+        ],
     );
-    assert_eq!(calls.load(SeqCst), 1);
 }
 
 #[tokio::test]
@@ -112,6 +123,11 @@ async fn unresponsive_server_hits_attempt_timeout_without_replaying_a_single_del
 
     let result = request(server, policy, Replay::Once).await;
 
-    assert_eq!(result, Err(Error::Upstream(Failure::Timeout)));
-    assert_eq!(calls.load(SeqCst), 1);
+    assert_all(
+        "a single delivery times out without replay",
+        [
+            verify_that!(result, eq(Err(Error::Upstream(Failure::Timeout)))),
+            verify_that!(calls.load(SeqCst), eq(1)),
+        ],
+    );
 }

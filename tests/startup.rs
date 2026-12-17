@@ -1,6 +1,9 @@
 use std::{ffi::OsStr, process::Output, time::Duration};
 
+mod support;
 use fake::{Fake, Faker};
+use support::assert_all;
+use test_that::prelude::*;
 use tokio::{net::TcpListener, process::Command, time::timeout};
 
 const DEADLINE: Duration = Duration::from_secs(5);
@@ -24,11 +27,8 @@ async fn empty_configuration_fails_instead_of_using_the_default() {
     let empty = "";
 
     let output = run(empty).await;
-    let diagnostic = String::from_utf8(output.stderr).unwrap();
 
-    assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
-    assert!(diagnostic.contains("OURPANEL_LISTEN must be an IP address and port"));
+    assert_invalid_address(output);
 }
 
 #[tokio::test]
@@ -38,10 +38,18 @@ async fn invalid_configuration_exits_unsuccessfully_without_echoing_input() {
     let output = run(&invalid).await;
     let diagnostic = String::from_utf8(output.stderr).unwrap();
 
-    assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
-    assert!(diagnostic.contains("OURPANEL_LISTEN must be an IP address and port"));
-    assert!(!diagnostic.contains(&invalid));
+    assert_all(
+        "invalid input is rejected without disclosure",
+        [
+            verify_that!(output.status.success(), eq(false)),
+            verify_that!(output.stdout.len(), eq(0)),
+            verify_that!(
+                diagnostic.contains("OURPANEL_LISTEN must be an IP address and port"),
+                eq(true)
+            ),
+            verify_that!(diagnostic.contains(&invalid), eq(false)),
+        ],
+    );
 }
 
 #[tokio::test]
@@ -56,10 +64,15 @@ async fn occupied_port_reports_error_kind_without_echoing_address() {
     let output = run(&address).await;
     let diagnostic = String::from_utf8(output.stderr).unwrap();
 
-    assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
-    assert!(diagnostic.contains(&expected));
-    assert!(!diagnostic.contains(&address));
+    assert_all(
+        "a bind failure reports only its error kind",
+        [
+            verify_that!(output.status.success(), eq(false)),
+            verify_that!(output.stdout.len(), eq(0)),
+            verify_that!(diagnostic.contains(&expected), eq(true)).failure_message(expected),
+            verify_that!(diagnostic.contains(&address), eq(false)),
+        ],
+    );
 }
 
 #[cfg(unix)]
@@ -90,9 +103,18 @@ async fn termination_signals_exit_successfully_after_startup() {
             .unwrap();
         let exit = timeout(DEADLINE, child.wait()).await.unwrap().unwrap();
 
-        assert!(ready.starts_with("OurPanel listening on http://127.0.0.1:"));
-        assert!(sent.success(), "could not send {signal}");
-        assert!(exit.success(), "exit after {signal}: {exit}");
+        assert_all(
+            signal,
+            [
+                verify_that!(
+                    ready,
+                    starts_with("OurPanel listening on http://127.0.0.1:")
+                ),
+                verify_that!(sent.success(), eq(true)).failure_message("signal delivery"),
+                verify_that!(exit.success(), eq(true))
+                    .with_failure_message(|| format!("exit: {exit}")),
+            ],
+        );
     }
 }
 
@@ -103,9 +125,22 @@ async fn non_unicode_configuration_exits_unsuccessfully() {
     let invalid = OsString::from_vec(vec![0xff]);
 
     let output = run(invalid).await;
-    let diagnostic = String::from_utf8(output.stderr).unwrap();
 
-    assert!(!output.status.success());
-    assert!(output.stdout.is_empty());
-    assert!(diagnostic.contains("OURPANEL_LISTEN must be an IP address and port"));
+    assert_invalid_address(output);
+}
+
+#[track_caller]
+fn assert_invalid_address(output: Output) {
+    let diagnostic = String::from_utf8(output.stderr).unwrap();
+    assert_all(
+        "invalid listen address stops startup",
+        [
+            verify_that!(output.status.success(), eq(false)),
+            verify_that!(output.stdout.len(), eq(0)),
+            verify_that!(
+                diagnostic.contains("OURPANEL_LISTEN must be an IP address and port"),
+                eq(true)
+            ),
+        ],
+    );
 }

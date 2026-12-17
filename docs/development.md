@@ -167,6 +167,22 @@ Once the pinned toolchain and locked dependencies have been downloaded, add `--o
 
 HTTP tests exercise the actual Axum router and Askama rendering in memory. Server tests use ephemeral loopback ports, synthetic handlers, explicit readiness/completion signals and bounded deadlines. Executable tests provide child-local environment values; they never mutate the test runner's global environment. OTLP tests launch the binary with an isolated environment, decode protobuf at a loopback receiver and exercise unavailable sinks without production credentials. Unix process-signal tests also require the system `kill` command. These checks neither download nor launch browsers.
 
+### Compound assertions
+
+Prefer `assert_eq!` for a single expected value. When several observations establish one result, use [`assert_all`](../tests/support/mod.rs) with `test_that::verify_that!`. For example, the [calendar response tests](../tests/http.rs) check both ends of one trip's civil date interval together. Cache policy and lesson time conversion are separate behaviors.
+
+```rust
+assert_all(
+    "the trip keeps its civil dates",
+    [
+        verify_that!(trip.start, eq("2026-03-09")).failure_message("inclusive arrival date"),
+        verify_that!(trip.end, eq("2026-03-12")).failure_message("exclusive checkout date"),
+    ],
+);
+```
+
+Import `test_that::prelude::*` and `crate::tests::assert_all` in library unit tests. Integration test files using the helper declare `mod support;` and import `support::assert_all`. The helper collects returned mismatches into one panic so their values, locations and explanations survive in the Nextest JUnit failure body. It does not catch panics: establish prerequisites before the group, and avoid indexing or unwrapping inside it. Compare only safe observations; matchers can print the entire input on failure.
+
 ## Coverage
 
 `mise run check` uses Nextest only for library and binary unit tests. `mise run check:integration` runs Nextest on all targets and `cargo test --doc` for documentation examples. `cargo test --locked --all-targets` remains usable. The uninstrumented Nextest run writes `target/nextest/default/rust.xml`. Coverage runs separately, so instrumentation overhead does not distort Rust timings.

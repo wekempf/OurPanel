@@ -1,4 +1,4 @@
-import { strictEqual } from 'node:assert'
+import { deepStrictEqual, strictEqual } from 'node:assert'
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
 import { effectiveZone, localDay, zoneChoice } from '../assets/zones.ts'
@@ -9,8 +9,7 @@ test('device mode follows a change of time zone', () => {
   const before = effectiveZone(choice, 'America/Chicago')
   const after = effectiveZone(choice, 'Asia/Tokyo')
 
-  strictEqual(before, 'America/Chicago')
-  strictEqual(after, 'Asia/Tokyo')
+  deepStrictEqual({ before, after }, { before: 'America/Chicago', after: 'Asia/Tokyo' })
 })
 
 test('pinning the current zone keeps it when the device moves', () => {
@@ -19,8 +18,7 @@ test('pinning the current zone keeps it when the device moves', () => {
   const before = effectiveZone(choice, 'America/Chicago')
   const after = effectiveZone(choice, 'Asia/Tokyo')
 
-  strictEqual(before, 'America/Chicago')
-  strictEqual(after, 'America/Chicago')
+  deepStrictEqual({ before, after }, { before: 'America/Chicago', after: 'America/Chicago' })
 })
 
 test('an unrecognized saved zone falls back to device mode', () => {
@@ -38,6 +36,5 @@ test('midnight uses the display zone, not UTC or the machine running the tests',
   const previous = localDay(before, 'America/New_York')
   const next = localDay(midnight, 'America/New_York')
 
-  strictEqual(previous, '2026-03-08')
-  strictEqual(next, '2026-03-09')
+  deepStrictEqual({ previous, next }, { previous: '2026-03-08', next: '2026-03-09' })
 })

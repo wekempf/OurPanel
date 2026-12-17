@@ -157,21 +157,21 @@ mod tests {
         let practices: Vec<_> = events
             .iter()
             .filter(|event| event.title == "Soccer practice")
+            .map(|event| (event.location.as_str(), &event.recurrence))
             .collect();
 
-        assert_eq!(practices.len(), 2);
-        assert_eq!(practices[0].location, "East field");
-        assert!(matches!(
-            practices[0].recurrence,
-            Recurrence::ModifiedWeekly {
-                weekday: Weekday::Wednesday,
-                ..
-            }
-        ));
-        assert_eq!(practices[1].location, "West field");
         assert_eq!(
-            practices[1].recurrence,
-            Recurrence::Weekly(Weekday::Wednesday)
+            practices,
+            [
+                (
+                    "East field",
+                    &Recurrence::ModifiedWeekly {
+                        weekday: Weekday::Wednesday,
+                        change: "East field instead of West field".into(),
+                    }
+                ),
+                ("West field", &Recurrence::Weekly(Weekday::Wednesday)),
+            ]
         );
     }
 
@@ -182,7 +182,8 @@ mod tests {
 
         let events = samples(&window).unwrap();
 
-        assert_eq!(events.len(), 1);
-        assert_eq!(events[0].title, "Piano lesson");
+        let titles: Vec<_> = events.iter().map(|event| event.title.as_str()).collect();
+
+        assert_eq!(titles, ["Piano lesson"]);
     }
 }

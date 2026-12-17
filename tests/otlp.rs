@@ -18,7 +18,10 @@ use opentelemetry_proto::tonic::{
     metrics::v1::metric::Data,
     resource::v1::Resource,
 };
+mod support;
 use prost::Message;
+use support::assert_all;
+use test_that::prelude::*;
 use tokio::{net::TcpListener, process::Command, task::JoinHandle, time::timeout};
 
 const DEADLINE: Duration = Duration::from_secs(6);
@@ -117,17 +120,36 @@ fn attribute<'a>(resource: &'a Option<Resource>, key: &str) -> Option<&'a str> {
     }
 }
 
-#[tokio::test]
-async fn failed_startup_flushes_correlated_logs_and_spans_without_private_input() {
+async fn failed_startup(address: &str) -> Vec<Upload> {
     let collector = Collector::start(StatusCode::OK).await;
-    let private = format!("invalid-{}", Faker.fake::<u64>());
     let mut child = app();
     child
-        .env("OURPANEL_LISTEN", &private)
+        .env("OURPANEL_LISTEN", address)
         .env("OTEL_EXPORTER_OTLP_ENDPOINT", &collector.endpoint);
 
     let exit = timeout(DEADLINE, child.output()).await.unwrap().unwrap();
-    let uploads: Vec<_> = collector.uploads.try_iter().collect();
+    assert!(!exit.status.success(), "startup unexpectedly succeeded");
+    collector.uploads.try_iter().collect()
+}
+
+#[tokio::test]
+async fn failed_startup_omits_private_input_from_each_signal() {
+    let private = format!("invalid-{}", Faker.fake::<u64>());
+
+    let uploads = failed_startup(&private).await;
+    let mut sanitized: Vec<_> = uploads
+        .iter()
+        .filter(|upload| !String::from_utf8_lossy(&upload.body).contains(&private))
+        .map(|upload| upload.path.as_str())
+        .collect();
+    sanitized.sort_unstable();
+
+    assert_eq!(sanitized, ["/v1/logs", "/v1/metrics", "/v1/traces"]);
+}
+
+#[tokio::test]
+async fn failed_startup_flushes_correlated_logs_and_spans() {
+    let uploads = failed_startup("").await;
     let traces = uploads.iter().find(|u| u.path == "/v1/traces").unwrap();
     let logs = uploads.iter().find(|u| u.path == "/v1/logs").unwrap();
     let trace_batch = ExportTraceServiceRequest::decode(traces.body.clone()).unwrap();
@@ -135,30 +157,42 @@ async fn failed_startup_flushes_correlated_logs_and_spans_without_private_input(
     let span = &trace_batch.resource_spans[0].scope_spans[0].spans[0];
     let events = &log_batch.resource_logs[0].scope_logs[0].log_records;
 
-    assert!(!exit.status.success());
-    assert_eq!(span.name, "ourpanel.startup");
-    assert_eq!(
-        attribute(&trace_batch.resource_spans[0].resource, "service.name"),
-        Some("ourpanel")
+    let service = attribute(&trace_batch.resource_spans[0].resource, "service.name");
+    let messages: Vec<_> = events
+        .iter()
+        .map(
+            |event| match event.body.as_ref().and_then(|body| body.value.as_ref()) {
+                Some(Value::StringValue(text)) => text.as_str(),
+                _ => "<missing message>",
+            },
+        )
+        .collect();
+    let timestamps: Vec<_> = events.iter().map(|event| event.time_unix_nano).collect();
+    let contexts: Vec<_> = events
+        .iter()
+        .map(|event| (&event.trace_id, &event.span_id))
+        .collect();
+
+    assert_all(
+        "start and failure logs describe the exported startup span",
+        [
+            verify_that!(service, eq(Some("ourpanel"))),
+            verify_that!(span.name, eq("ourpanel.startup")),
+            verify_that!(
+                messages,
+                contains_exactly![
+                    eq("ourpanel.startup started"),
+                    starts_with("ourpanel.startup ended: failure")
+                ]
+                .in_order()
+            ),
+            verify_that!(
+                timestamps,
+                eq(vec![span.start_time_unix_nano, span.end_time_unix_nano])
+            ),
+            verify_that!(contexts, eq(vec![(&span.trace_id, &span.span_id); 2])),
+        ],
     );
-    assert_eq!(events.len(), 2);
-    assert!(
-        matches!(events[0].body.as_ref().and_then(|body| body.value.as_ref()),
-        Some(Value::StringValue(message)) if message == "ourpanel.startup started")
-    );
-    assert!(
-        matches!(events[1].body.as_ref().and_then(|body| body.value.as_ref()),
-        Some(Value::StringValue(message)) if message.starts_with("ourpanel.startup ended: failure"))
-    );
-    assert_eq!(events[0].time_unix_nano, span.start_time_unix_nano);
-    assert_eq!(events[1].time_unix_nano, span.end_time_unix_nano);
-    for event in events {
-        assert_eq!(event.trace_id, span.trace_id);
-        assert_eq!(event.span_id, span.span_id);
-    }
-    for upload in uploads {
-        assert!(!String::from_utf8_lossy(&upload.body).contains(&private));
-    }
 }
 
 #[tokio::test]
@@ -183,29 +217,34 @@ async fn exported_metric_uses_the_signal_endpoint_and_bounded_labels() {
     let batch = ExportMetricsServiceRequest::decode(upload.body).unwrap();
     let metric = &batch.resource_metrics[0].scope_metrics[0].metrics[0];
 
-    assert!(!exit.status.success());
-    assert_eq!(metric.name, "ourpanel.operation.duration");
-    assert_eq!(metric.unit, "s");
     let Some(Data::Histogram(histogram)) = &metric.data else {
         panic!("missing histogram")
     };
     let point = &histogram.data_points[0];
-    assert_eq!(point.count, 1);
     let mut keys = point
         .attributes
         .iter()
         .map(|a| a.key.as_str())
         .collect::<Vec<_>>();
     keys.sort_unstable();
-    assert_eq!(keys, ["operation", "outcome"]);
+
+    assert_all(
+        "the metrics endpoint receives one bounded startup duration",
+        [
+            verify_that!(exit.status.success(), eq(false)),
+            verify_that!(metric.name, eq("ourpanel.operation.duration")),
+            verify_that!(metric.unit, eq("s")),
+            verify_that!(point.count, eq(1)),
+            verify_that!(keys, eq(vec!["operation", "outcome"])),
+        ],
+    );
 }
 
 #[tokio::test]
-async fn all_signals_use_configured_headers_and_resource_identity() {
+async fn all_signals_use_the_configured_resource_identity() {
     let collector = Collector::start(StatusCode::OK).await;
     let service = Faker.fake::<String>();
     let zone = Faker.fake::<String>();
-    let marker = format!("synthetic-{}", Faker.fake::<u64>());
     let mut child = app();
     child
         .env("OURPANEL_LISTEN", "")
@@ -214,7 +253,40 @@ async fn all_signals_use_configured_headers_and_resource_identity() {
         .env(
             "OTEL_RESOURCE_ATTRIBUTES",
             format!("test.zone={zone},service.name=overridden"),
-        )
+        );
+
+    timeout(DEADLINE, child.output()).await.unwrap().unwrap();
+    let uploads: Vec<_> = collector.uploads.try_iter().collect();
+    let checks = uploads.iter().flat_map(|upload| {
+        let resource = upload.resource();
+        [
+            verify_that!(
+                attribute(&resource, "service.name"),
+                eq(Some(service.as_str()))
+            ),
+            verify_that!(attribute(&resource, "test.zone"), eq(Some(zone.as_str()))),
+            verify_that!(
+                attribute(&resource, "service.version"),
+                eq(Some(env!("CARGO_PKG_VERSION")))
+            ),
+        ]
+        .map(|check| check.with_failure_message(|| upload.path.clone()))
+    });
+
+    assert_all(
+        "all signals share the configured identity",
+        std::iter::once(verify_that!(uploads.len(), eq(3))).chain(checks),
+    );
+}
+
+#[tokio::test]
+async fn the_export_marker_is_sent_only_in_headers() {
+    let collector = Collector::start(StatusCode::OK).await;
+    let marker = format!("synthetic-{}", Faker.fake::<u64>());
+    let mut child = app();
+    child
+        .env("OURPANEL_LISTEN", "")
+        .env("OTEL_EXPORTER_OTLP_ENDPOINT", &collector.endpoint)
         .env(
             "OTEL_EXPORTER_OTLP_HEADERS",
             format!("x-test-marker={marker}"),
@@ -222,21 +294,32 @@ async fn all_signals_use_configured_headers_and_resource_identity() {
 
     let exit = timeout(DEADLINE, child.output()).await.unwrap().unwrap();
     let uploads: Vec<_> = collector.uploads.try_iter().collect();
-
-    assert!(!String::from_utf8_lossy(&exit.stderr).contains(&marker));
-    assert_eq!(uploads.len(), 3);
+    let leaked = String::from_utf8_lossy(&exit.stderr).contains(&marker);
+    let mut checks = vec![
+        verify_that!(leaked, eq(false)).failure_message("stderr"),
+        verify_that!(uploads.len(), eq(3)),
+    ];
     for upload in uploads {
-        assert_eq!(upload.headers["content-type"], "application/x-protobuf");
-        assert_eq!(upload.headers["x-test-marker"], marker);
-        assert!(!String::from_utf8_lossy(&upload.body).contains(&marker));
-        let resource = upload.resource();
-        assert_eq!(attribute(&resource, "service.name"), Some(service.as_str()));
-        assert_eq!(attribute(&resource, "test.zone"), Some(zone.as_str()));
-        assert_eq!(
-            attribute(&resource, "service.version"),
-            Some(env!("CARGO_PKG_VERSION"))
+        let mime = upload
+            .headers
+            .get("content-type")
+            .and_then(|v| v.to_str().ok());
+        let sent = upload
+            .headers
+            .get("x-test-marker")
+            .is_some_and(|value| value == &marker);
+        let in_body = String::from_utf8_lossy(&upload.body).contains(&marker);
+        checks.extend(
+            [
+                verify_that!(mime, eq(Some("application/x-protobuf"))),
+                verify_that!(sent, eq(true)),
+                verify_that!(in_body, eq(false)),
+            ]
+            .map(|check| check.with_failure_message(|| upload.path.clone())),
         );
     }
+
+    assert_all("the marker stays in the OTLP request headers", checks);
 }
 
 #[tokio::test]
@@ -279,8 +362,13 @@ async fn signal_override_alone_does_not_enable_export() {
 
     let exit = timeout(DEADLINE, child.output()).await.unwrap().unwrap();
 
-    assert!(!exit.status.success());
-    assert_eq!(collector.uploads.try_iter().count(), 0);
+    assert_all(
+        "a signal override alone leaves export disabled",
+        [
+            verify_that!(exit.status.success(), eq(false)),
+            verify_that!(collector.uploads.try_iter().count(), eq(0)),
+        ],
+    );
 }
 
 #[tokio::test]
@@ -294,8 +382,13 @@ async fn disabled_sdk_does_not_contact_the_configured_receiver() {
 
     let exit = timeout(DEADLINE, child.output()).await.unwrap().unwrap();
 
-    assert!(!exit.status.success());
-    assert_eq!(collector.uploads.try_iter().count(), 0);
+    assert_all(
+        "the disabled SDK sends no startup telemetry",
+        [
+            verify_that!(exit.status.success(), eq(false)),
+            verify_that!(collector.uploads.try_iter().count(), eq(0)),
+        ],
+    );
 }
 
 #[tokio::test]
@@ -309,9 +402,14 @@ async fn invalid_endpoint_reports_only_the_setting_and_preserves_startup_diagnos
     let exit = timeout(DEADLINE, child.output()).await.unwrap().unwrap();
     let diagnostic = String::from_utf8(exit.stderr).unwrap();
 
-    assert!(diagnostic.contains("OTEL_EXPORTER_OTLP_ENDPOINT"));
-    assert!(!diagnostic.contains(&private));
-    assert!(diagnostic.contains("OURPANEL_LISTEN"));
+    assert_all(
+        "invalid telemetry configuration preserves safe startup diagnostics",
+        [
+            verify_that!(diagnostic.contains("OTEL_EXPORTER_OTLP_ENDPOINT"), eq(true)),
+            verify_that!(diagnostic.contains(&private), eq(false)),
+            verify_that!(diagnostic.contains("OURPANEL_LISTEN"), eq(true)),
+        ],
+    );
 }
 
 #[cfg(unix)]
@@ -379,16 +477,23 @@ async fn graceful_shutdown_exports_successful_requests_without_the_query() {
         .flat_map(|batch| batch.scope_spans)
         .flat_map(|scope| scope.spans);
 
-    assert!(response.ends_with("ok\n"));
-    assert!(signal.success());
-    assert!(exit.success());
-    assert_eq!(
-        spans.map(|span| span.name).collect::<Vec<_>>(),
-        ["ourpanel.startup", "GET /health"]
+    let names: Vec<_> = spans.map(|span| span.name).collect();
+    let leaks: Vec<_> = uploads
+        .iter()
+        .filter(|upload| String::from_utf8_lossy(&upload.body).contains(&private))
+        .map(|upload| upload.path.as_str())
+        .collect();
+
+    assert_all(
+        "shutdown flushes the successful health request without its query",
+        [
+            verify_that!(response.ends_with("ok\n"), eq(true)),
+            verify_that!(signal.success(), eq(true)),
+            verify_that!(exit.success(), eq(true)),
+            verify_that!(names, eq(vec!["ourpanel.startup", "GET /health"])),
+            verify_that!(leaks, is_empty()),
+        ],
     );
-    for upload in uploads {
-        assert!(!String::from_utf8_lossy(&upload.body).contains(&private));
-    }
 }
 
 #[cfg(unix)]
@@ -420,7 +525,12 @@ async fn stalled_collector_does_not_block_health_or_normal_shutdown() {
     let response = timeout(DEADLINE, get(&address, "/health")).await.unwrap();
     let (signal, exit) = timeout(DEADLINE, terminate(child)).await.unwrap();
 
-    assert!(response.ends_with("ok\n"));
-    assert!(signal.success());
-    assert!(exit.success());
+    assert_all(
+        "the stalled collector does not block the server lifecycle",
+        [
+            verify_that!(response.ends_with("ok\n"), eq(true)),
+            verify_that!(signal.success(), eq(true)),
+            verify_that!(exit.success(), eq(true)),
+        ],
+    );
 }

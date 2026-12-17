@@ -1,6 +1,8 @@
 use super::*;
+use crate::tests::assert_all;
 use fake::{Fake, Faker};
 use jiff::civil::date;
+use test_that::prelude::*;
 
 fn event(when: When) -> Event {
     let (title, location, description, recurring) = Faker.fake();
@@ -22,9 +24,16 @@ fn a_six_week_grid_is_the_largest_request() {
     let first = date(2026, 3, 1);
 
     let full = Window::new(first..date(2026, 4, 12), &TimeZone::UTC);
+
+    assert_that!(full, ok(anything()));
+}
+
+#[test]
+fn a_seventh_week_exceeds_the_request_limit() {
+    let first = date(2026, 3, 1);
+
     let longer = Window::new(first..date(2026, 4, 13), &TimeZone::UTC);
 
-    assert!(full.is_ok());
     assert_eq!(longer.unwrap_err(), InvalidWindow::TooLong);
 }
 
@@ -35,8 +44,13 @@ fn empty_or_reversed_windows_are_invalid() {
     let empty = Window::new(first..first, &TimeZone::UTC);
     let reversed = Window::new(first..first.yesterday().unwrap(), &TimeZone::UTC);
 
-    assert_eq!(empty.unwrap_err(), InvalidWindow::Empty);
-    assert_eq!(reversed.unwrap_err(), InvalidWindow::Empty);
+    assert_all(
+        "non-positive date ranges are empty",
+        [
+            verify_that!(empty, err(eq(InvalidWindow::Empty))),
+            verify_that!(reversed, err(eq(InvalidWindow::Empty))),
+        ],
+    );
 }
 
 #[test]
@@ -49,8 +63,13 @@ fn an_all_day_trip_is_visible_through_the_day_before_its_exclusive_end() {
     let active = last.project([event(When::AllDay(trip.clone()))]);
     let expired = after.project([event(When::AllDay(trip))]);
 
-    assert_eq!(active.len(), 1);
-    assert!(expired.is_empty());
+    assert_all(
+        "an all-day trip ends at the start of its checkout date",
+        [
+            verify_that!(active.len(), eq(1)).failure_message("visible on the last night"),
+            verify_that!(expired.len(), eq(0)).failure_message("absent on checkout day"),
+        ],
+    );
 }
 
 #[test]
@@ -69,8 +88,9 @@ fn spring_forward_day_excludes_events_touching_either_midnight() {
         event(When::Timed(end..after)),
     ]);
 
-    assert_eq!(visible.len(), 1);
-    assert_eq!(visible[0].when, When::Timed(before..after));
+    let intervals: Vec<_> = visible.into_iter().map(|event| event.when).collect();
+
+    assert_eq!(intervals, [When::Timed(before..after)]);
 }
 
 #[test]

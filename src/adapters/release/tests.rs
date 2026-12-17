@@ -6,22 +6,34 @@ use open_feature::provider::NoOpProvider;
 async fn missing_file_enables_the_shell() {
     let file = None;
 
-    let (source, decisions) = resolve(file).await.unwrap();
+    let resolved = resolve(file).await.unwrap();
 
-    assert_eq!(source, Source::ImplicitDefaults);
     assert_eq!(
-        decisions.application_shell,
-        Release::Enabled(ApplicationShell)
+        resolved,
+        (
+            Source::ImplicitDefaults,
+            ReleaseDecisions {
+                application_shell: Release::Enabled(ApplicationShell)
+            }
+        )
     );
 }
 
 #[tokio::test]
 async fn present_file_with_no_toggle_disables_the_shell() {
     for text in ["", "[release]\n"] {
-        let (source, decisions) = resolve(Some(text)).await.unwrap();
+        let resolved = resolve(Some(text)).await.unwrap();
 
-        assert_eq!(source, Source::File);
-        assert_eq!(decisions.application_shell, Release::Disabled);
+        assert_eq!(
+            resolved,
+            (
+                Source::File,
+                ReleaseDecisions {
+                    application_shell: Release::Disabled
+                }
+            ),
+            "profile: {text:?}"
+        );
     }
 }
 
@@ -29,12 +41,16 @@ async fn present_file_with_no_toggle_disables_the_shell() {
 async fn upcoming_profile_enables_the_shell() {
     let upcoming = include_str!("../../../deploy/toggles/upcoming.toml");
 
-    let (source, decisions) = resolve(Some(upcoming)).await.unwrap();
+    let resolved = resolve(Some(upcoming)).await.unwrap();
 
-    assert_eq!(source, Source::File);
     assert_eq!(
-        decisions.application_shell,
-        Release::Enabled(ApplicationShell)
+        resolved,
+        (
+            Source::File,
+            ReleaseDecisions {
+                application_shell: Release::Enabled(ApplicationShell)
+            }
+        )
     );
 }
 
@@ -42,10 +58,17 @@ async fn upcoming_profile_enables_the_shell() {
 async fn safe_profile_disables_the_shell() {
     let safe = include_str!("../../../deploy/toggles/safe.toml");
 
-    let (source, decisions) = resolve(Some(safe)).await.unwrap();
+    let resolved = resolve(Some(safe)).await.unwrap();
 
-    assert_eq!(source, Source::File);
-    assert_eq!(decisions.application_shell, Release::Disabled);
+    assert_eq!(
+        resolved,
+        (
+            Source::File,
+            ReleaseDecisions {
+                application_shell: Release::Disabled
+            }
+        )
+    );
 }
 
 #[test]

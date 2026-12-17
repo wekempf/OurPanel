@@ -10,10 +10,23 @@ test('decoded JSON, text and binary downloads produce the same validated table',
 
   const summaries = [report, text, bytes.buffer, Buffer.from(bytes)].map(renderArtifact)
 
-  for (const summary of summaries) {
-    assert.match(summary, /Acceptance \| 5 \| 0 \| 0 \| 2\.500s/)
-    assert.equal(summary, summaries[0])
-  }
+  assert.deepEqual(summaries, Array(4).fill(render(report)))
+})
+
+test('the acceptance row includes counts and summed duration', () => {
+  const report = { incomplete: true, suites: { Acceptance: [5, 0, 0, 2.5] }, slow: [] }
+
+  const summary = render(report)
+
+  assert.match(summary, /Acceptance \| 5 \| 0 \| 0 \| 2\.500s/)
+})
+
+test('incomplete reports are labelled', () => {
+  const report = { incomplete: true, suites: {}, slow: [] }
+
+  const summary = render(report)
+
+  assert.match(summary, /Incomplete reports/)
 })
 
 test('the download limit applies to UTF-8 bytes even after JSON decoding', () => {
@@ -29,7 +42,6 @@ test('test names cannot inject links, mentions or new lines into a comment', () 
 
   const markdown = render(report)
 
-  assert.match(markdown, /Incomplete reports/)
   assert.doesNotMatch(markdown, /@team|\[click\]|`\n@/)
 })
 
@@ -50,17 +62,29 @@ test('a run for a previous head never fetches an artifact or posts a comment', a
   assert.equal(result, undefined)
 })
 
+test('the total includes acceptance scenarios', () => {
+  const report = { incomplete: false, suites: { Rust: [80, 0, 0, 4], Python: [26, 0, 0, 8], Frontend: [4, 0, 0, 0.1], Acceptance: [5, 0, 0, 2] }, slow: [] }
+
+  const summary = render(report)
+
+  assert.match(summary, /Total\*\* \| 115/)
+})
+
+test('the timing list includes named acceptance scenarios', () => {
+  const report = { incomplete: true, suites: { Acceptance: [1, 0, 0, 1] }, slow: [], scenarios: [['Acceptance', 'Open Whiteboard', 1]] }
+
+  const summary = render(report)
+
+  assert.match(summary, /1\.000s · Acceptance · `Open Whiteboard`/)
+})
+
 test('repeat runs update only the bot comment for the matching open PR', async () => {
   const repo = { id: randomInt(1, 100000), owner: { login: randomUUID() } }
   const ref = randomUUID()
   const sha = randomUUID()
   const run = { id: 11, head_repository: repo, head_branch: ref, head_sha: sha }
   const pr = { number: 3, state: 'open', head: { repo, ref, sha }, base: { repo } }
-  const results = {
-    incomplete: false,
-    suites: { Rust: [80, 0, 0, 4], Python: [26, 0, 0, 8], Frontend: [4, 0, 0, 0.1], Acceptance: [5, 0, 0, 2] },
-    slow: [], scenarios: [['Acceptance', 'Open Whiteboard', 1]],
-  }
+  const results = { incomplete: true, suites: {}, slow: [] }
   const bytes = Buffer.from(JSON.stringify(results))
   const artifact = { id: 5, name: 'review.json', size_in_bytes: bytes.length }
   const comments = [{ id: 7, user: { login: 'contributor' }, body: '<!-- ourpanel-test-results -->' }]
@@ -82,9 +106,12 @@ test('repeat runs update only the bot comment for the matching open PR', async (
   run.id = 10
   await publish(github, context)
 
-  assert.equal(comments.length, 2)
-  assert.equal(comments[0].body, '<!-- ourpanel-test-results -->')
-  assert.match(comments[1].body, /Total\*\* \| 115/)
-  assert.match(comments[1].body, /1\.000s · Acceptance · `Open Whiteboard`/)
-  assert.match(comments[1].body, /actions\/runs\/12/)
+  const published = comments.map(({ id, body }) => ({
+    id, content: body.match(/actions\/runs\/\d+/)?.[0] ?? body,
+  }))
+
+  assert.deepEqual(published, [
+    { id: 7, content: '<!-- ourpanel-test-results -->' },
+    { id: 8, content: 'actions/runs/12' },
+  ])
 })

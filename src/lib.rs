@@ -4,3 +4,7 @@ pub mod adapters;
 pub mod application;
 mod calendar;
 pub mod telemetry;
+
+#[cfg(test)]
+#[path = "../tests/support/mod.rs"]
+mod tests;

@@ -22,9 +22,18 @@ class TestResults(unittest.TestCase):
         review.write_analytics([document], output)
         combined = ElementTree.fromstring(output.getvalue())
 
-        self.assertEqual(combined.findall('testcase'), [])
-        self.assertCountEqual([case.get('name') for case in combined.findall('testsuite/testcase')],
-                              ['direct', 'nested'])
+        direct = combined.findall('testcase')
+        nested = sorted(case.get('name') for case in combined.findall('testsuite/testcase'))
+
+        self.assertEqual({'direct': direct, 'nested': nested},
+                         {'direct': [], 'nested': ['direct', 'nested']})
+
+    def test_analytics_expands_skipped_tags_for_codecov(self):
+        document = ElementTree.fromstring('<testsuites><testcase><skipped/></testcase></testsuites>')
+        output = io.BytesIO()
+
+        review.write_analytics([document], output)
+
         self.assertIn(b'<skipped></skipped>', output.getvalue())
 
     def test_direct_node_case_and_nested_suite_have_individual_durations(self):
@@ -65,18 +74,59 @@ class TestResults(unittest.TestCase):
                 <testcase name="slow" time="1"><failure message="broken"/></testcase>
                 <testcase name="ignored"><skipped/></testcase>
             </testsuites>''')
-            (root / 'web/lcov.info').write_text('SF:web/assets/shell.ts\nLF:90\nLH:0\nend_of_record\n')
 
             summary = review.summarize(root, output)
 
-            self.assertTrue(summary['incomplete'])
-            self.assertEqual(summary['suites'], {'Frontend': [1, 1, 1, 1.001]})
-            self.assertEqual(summary['slow'], [['Frontend', 'slow', 1], ['Frontend', 'fast', 0.001]])
+            self.assertEqual({key: summary[key] for key in ('incomplete', 'suites')},
+                             {'incomplete': True, 'suites': {'Frontend': [1, 1, 1, 1.001]}})
+
+    def test_missing_report_is_named_in_the_summary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = io.StringIO()
+
+            review.summarize(Path(directory), output)
+
             self.assertIn('rust/rust.xml', output.getvalue())
-            self.assertIn('broken', output.getvalue())
+
+    def test_slowest_list_orders_executed_cases_and_omits_skips(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'web').mkdir()
+            (root / 'web/web.xml').write_text('''<testsuites>
+                <testcase name="fast" time="0.001"/>
+                <testcase name="slow" time="1"><failure/></testcase>
+                <testcase name="ignored" time="2"><skipped/></testcase>
+            </testsuites>''')
+
+            summary = review.summarize(root, io.StringIO())
+
+            self.assertEqual(summary['slow'], [['Frontend', 'slow', 1], ['Frontend', 'fast', 0.001]])
+
+    def test_summary_includes_failure_reason(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = io.StringIO()
+            reason = token_hex()
+            (root / 'web').mkdir()
+            (root / 'web/web.xml').write_text(
+                f'<testsuites><testcase name="{token_hex()}"><failure message="{reason}"/></testcase></testsuites>')
+
+            review.summarize(root, output)
+
+            self.assertIn(reason, output.getvalue())
+
+    def test_summary_includes_files_with_no_coverage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            output = io.StringIO()
+            (root / 'web').mkdir()
+            (root / 'web/lcov.info').write_text(f'SF:{token_hex()}.ts\nLF:90\nLH:0\nend_of_record\n')
+
+            review.summarize(root, output)
+
             self.assertIn('0/90', output.getvalue())
 
-    def test_acceptance_scenario_is_reported_once_without_requiring_browser_coverage(self):
+    def test_acceptance_timings_are_separate_from_unit_timings(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             output = io.StringIO()
@@ -86,12 +136,32 @@ class TestResults(unittest.TestCase):
             </testsuite></testsuites>''')
 
             summary = review.summarize(root, output)
+
+            self.assertEqual({key: summary[key] for key in ('suites', 'scenarios', 'slow')}, {
+                'suites': {'Acceptance': [1, 0, 0, 1.25]},
+                'scenarios': [['Acceptance', 'Open Today', 1.25]],
+                'slow': [],
+            })
+
+    def test_acceptance_does_not_require_browser_coverage(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = io.StringIO()
+
+            review.summarize(Path(directory), output)
+
+            self.assertNotIn('acceptance/lcov.info', output.getvalue())
+
+    def test_acceptance_scenario_appears_once_in_analytics(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'acceptance').mkdir()
+            (root / 'acceptance/acceptance.xml').write_text('''<testsuites><testsuite name="Dashboard">
+                <testcase name="Open Today" time="1.25"/>
+            </testsuite></testsuites>''')
+
+            review.summarize(root, io.StringIO())
             analytics = ElementTree.parse(root / 'analytics.xml')
 
-            self.assertEqual(summary['suites'], {'Acceptance': [1, 0, 0, 1.25]})
-            self.assertEqual(summary['scenarios'], [['Acceptance', 'Open Today', 1.25]])
-            self.assertEqual(summary['slow'], [])
-            self.assertNotIn('acceptance/lcov.info', output.getvalue())
             self.assertEqual([case.get('name') for case in analytics.iter('testcase')], ['Open Today'])
 
     def test_lcov_rejects_partial_record_instead_of_reporting_zero(self):

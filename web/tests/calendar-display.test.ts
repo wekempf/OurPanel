@@ -1,4 +1,4 @@
-import { strictEqual } from 'node:assert'
+import { deepStrictEqual, strictEqual } from 'node:assert'
 import { test } from 'node:test'
 import { dateAfterRollover, eventTime, swipeDirection } from '../assets/calendar-display.ts'
 
@@ -47,14 +47,17 @@ test('opposite horizontal swipes navigate opposite periods', () => {
   const left = swipeDirection(-66, 0)
   const right = swipeDirection(66, 0)
 
-  strictEqual(left, 'next')
-  strictEqual(right, 'prev')
+  deepStrictEqual({ left, right }, { left: 'next', right: 'prev' })
 })
 
-test('short gestures and diagonal scrolling do not change the period', () => {
-  const short = swipeDirection(65, 0)
-  const diagonal = swipeDirection(-80, 40)
+test('a gesture at the distance threshold does not change the period', () => {
+  const direction = swipeDirection(65, 0)
 
-  strictEqual(short, 'stay')
-  strictEqual(diagonal, 'stay')
+  strictEqual(direction, 'stay')
+})
+
+test('diagonal scrolling does not change the period', () => {
+  const direction = swipeDirection(-80, 40)
+
+  strictEqual(direction, 'stay')
 })

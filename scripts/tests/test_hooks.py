@@ -63,12 +63,14 @@ class HookTests(unittest.TestCase):
         status = self.call("git", "status", "--porcelain")
 
         self.assertEqual(commit.returncode, 0, commit.stdout + commit.stderr)
-        self.assertEqual(self.calls.read_text().splitlines(), [
-            "fmt --all --check",
-            "clippy --locked --offline --all-targets -- -D warnings",
-            "nextest run --locked --offline --lib --bins",
-        ])
-        self.assertEqual(status.stdout, "")
+        with self.subTest('fast checks only'):
+            self.assertEqual(self.calls.read_text().splitlines(), [
+                "fmt --all --check",
+                "clippy --locked --offline --all-targets -- -D warnings",
+                "nextest run --locked --offline --lib --bins",
+            ])
+        with self.subTest('clean working tree'):
+            self.assertEqual(status.stdout, "")
 
     def test_cargo_failure_blocks_commit(self):
         self.env["TEST_CARGO_EXIT"] = "1"
@@ -76,9 +78,12 @@ class HookTests(unittest.TestCase):
         commit = self.call("git", "commit", "-m", "test(hooks): reject failing checks", check=False)
         head = self.call("git", "rev-parse", "--verify", "HEAD", check=False)
 
-        self.assertNotEqual(commit.returncode, 0)
-        self.assertNotEqual(head.returncode, 0)
-        self.assertEqual(self.calls.read_text().splitlines(), ["fmt --all --check"])
+        with self.subTest('commit rejected'):
+            self.assertNotEqual(commit.returncode, 0)
+        with self.subTest('no commit created'):
+            self.assertNotEqual(head.returncode, 0)
+        with self.subTest('checks stopped after formatting failed'):
+            self.assertEqual(self.calls.read_text().splitlines(), ["fmt --all --check"])
 
     def test_unstaged_work_blocks_commit_without_changing_index_or_worktree(self):
         config = self.root / "lefthook.yml"
@@ -89,10 +94,14 @@ class HookTests(unittest.TestCase):
         commit = self.call("git", "commit", "-m", "test(hooks): reject unstaged changes", check=False)
         after = self.call("git", "write-tree").stdout
 
-        self.assertNotEqual(commit.returncode, 0)
-        self.assertEqual(after, before)
-        self.assertEqual(config.read_text(), unstaged)
-        self.assertFalse(self.calls.exists())
+        with self.subTest('commit rejected'):
+            self.assertNotEqual(commit.returncode, 0)
+        with self.subTest('index preserved'):
+            self.assertEqual(after, before)
+        with self.subTest('working copy preserved'):
+            self.assertEqual(config.read_text(), unstaged)
+        with self.subTest('no Cargo invocation'):
+            self.assertFalse(self.calls.exists())
 
     def test_untracked_work_blocks_commit_before_cargo(self):
         (self.root / "untracked template.html").write_text(token_hex(8))

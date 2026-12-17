@@ -43,9 +43,9 @@ class DevelopmentStackTests(unittest.TestCase):
             dev.main()
 
         command = run.call_args.args[0]
-        self.assertIn("down", command)
-        self.assertNotIn("--volumes", command)
-        self.assertNotIn("-v", command)
+        teardown = set(command).intersection({'down', '--volumes', '-v'})
+
+        self.assertEqual(teardown, {'down'})
 
     @patch("dev.subprocess.run")
     def test_reset_is_scoped_to_this_checkout(self, run):
@@ -53,10 +53,20 @@ class DevelopmentStackTests(unittest.TestCase):
             dev.main()
 
         command = run.call_args.args[0]
-        self.assertEqual(command[0], "podman-compose")
-        self.assertEqual(command[command.index("-p") + 1], dev.PROJECT)
-        self.assertIn("down", command)
-        self.assertIn("--volumes", command)
+        project = command[command.index('-p') + 1]
+
+        self.assertEqual({'provider': command[0], 'project': project},
+                         {'provider': 'podman-compose', 'project': dev.PROJECT})
+
+    @patch("dev.subprocess.run")
+    def test_reset_explicitly_removes_volumes(self, run):
+        with patch.object(sys, "argv", ["dev.py", "reset"]):
+            dev.main()
+
+        command = run.call_args.args[0]
+        teardown = set(command).intersection({'down', '--volumes'})
+
+        self.assertEqual(teardown, {'down', '--volumes'})
 
 
 if __name__ == "__main__":

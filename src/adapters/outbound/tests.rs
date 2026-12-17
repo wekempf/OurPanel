@@ -1,9 +1,11 @@
 use super::*;
+use crate::tests::assert_all;
 use reqwest::StatusCode;
 use std::{
     future::ready,
     sync::atomic::{AtomicUsize, Ordering::SeqCst},
 };
+use test_that::prelude::*;
 
 #[test]
 fn invalid_connection_limits_are_rejected_before_serving_requests() {
@@ -98,8 +100,13 @@ fn transport_classification_fails_closed_for_unknown_or_permanent_errors() {
         Failure::Transport,
     ];
 
-    assert!(transient.into_iter().all(Failure::transient));
-    assert!(!terminal.into_iter().any(Failure::transient));
+    let retryable: Vec<_> = transient
+        .into_iter()
+        .chain(terminal)
+        .filter(|failure| failure.transient())
+        .collect();
+
+    assert_eq!(retryable, transient);
 }
 
 #[tokio::test(start_paused = true)]
@@ -122,8 +129,13 @@ async fn transient_errors_back_off_exponentially_before_success() {
         })
         .await;
 
-    assert_eq!(result, Ok(()));
-    assert_eq!(start.elapsed(), Duration::from_millis(750));
+    assert_all(
+        "success after 250 ms and 500 ms retries",
+        [
+            verify_that!(result, eq(Ok(()))),
+            verify_that!(start.elapsed(), eq(Duration::from_millis(750))),
+        ],
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -142,9 +154,14 @@ async fn jitter_is_bounded_and_capped_after_randomization() {
         })
         .await;
 
-    assert_eq!(result, Err(Error::Upstream(Failure::TemporaryDns)));
     // Tokio rounds the wake-up to the next millisecond.
-    assert!((188..=276).contains(&start.elapsed().as_millis()));
+    assert_all(
+        "one jittered retry within the cap",
+        [
+            verify_that!(result, eq(Err(Error::Upstream(Failure::TemporaryDns)))),
+            verify_that!(start.elapsed().as_millis(), all!(ge(188), le(276))),
+        ],
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -154,24 +171,45 @@ async fn non_idempotent_write_is_not_replayed_after_attempt_timeout() {
 
     let result = connection.run::<(), _, _>(Replay::Once, pending).await;
 
-    assert_eq!(result, Err(Error::Upstream(Failure::Timeout)));
-    assert_eq!(start.elapsed(), Duration::from_secs(5));
+    assert_all(
+        "the write stops at its first timeout",
+        [
+            verify_that!(result, eq(Err(Error::Upstream(Failure::Timeout)))),
+            verify_that!(start.elapsed(), eq(Duration::from_secs(5))),
+        ],
+    );
 }
 
 #[tokio::test(start_paused = true)]
-async fn total_deadline_interrupts_the_last_attempt_and_counts_one_failure() {
+async fn total_deadline_interrupts_the_last_attempt() {
+    let connection = Connection::new(Policy::default(), Telemetry::default()).unwrap();
+    let start = Instant::now();
+
+    let result = connection.run::<(), _, _>(Replay::ReadOnly, pending).await;
+
+    assert_all(
+        "the deadline bounds all attempts together",
+        [
+            verify_that!(result, eq(Err(Error::Deadline))),
+            verify_that!(start.elapsed(), eq(Duration::from_secs(15))),
+        ],
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn exceeding_the_total_deadline_counts_as_a_breaker_failure() {
     let policy = Policy {
         consecutive_failures: 1,
         ..Policy::default()
     };
     let connection = Connection::new(policy, Telemetry::default()).unwrap();
-    let start = Instant::now();
+    connection
+        .run::<(), _, _>(Replay::ReadOnly, pending)
+        .await
+        .unwrap_err();
 
-    let result = connection.run::<(), _, _>(Replay::ReadOnly, pending).await;
     let next = connection.run(Replay::ReadOnly, || ready(Ok(()))).await;
 
-    assert_eq!(result, Err(Error::Deadline));
-    assert_eq!(start.elapsed(), Duration::from_secs(15));
     assert_eq!(next, Err(Error::CircuitOpen));
 }
 
@@ -188,8 +226,13 @@ async fn retry_after_over_budget_returns_the_original_failure_without_waiting() 
         .run(Replay::ReadOnly, move || ready(Err::<(), _>(failure)))
         .await;
 
-    assert_eq!(result, Err(Error::Upstream(failure)));
-    assert_eq!(start.elapsed(), Duration::ZERO);
+    assert_all(
+        "reject the unaffordable retry immediately",
+        [
+            verify_that!(result, eq(Err(Error::Upstream(failure)))),
+            verify_that!(start.elapsed(), eq(Duration::ZERO)),
+        ],
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -209,14 +252,18 @@ async fn server_delay_takes_precedence_over_local_backoff_cap() {
         .run(Replay::ReadOnly, move || ready(Err::<(), _>(failure)))
         .await;
 
-    assert_eq!(result, Err(Error::Upstream(failure)));
-    assert_eq!(start.elapsed(), Duration::from_secs(3));
+    assert_all(
+        "honor the full server delay before the final failure",
+        [
+            verify_that!(result, eq(Err(Error::Upstream(failure)))),
+            verify_that!(start.elapsed(), eq(Duration::from_secs(3))),
+        ],
+    );
 }
 
 #[tokio::test(start_paused = true)]
 async fn breaker_counts_exhausted_operations_across_clones_not_attempts_or_terminal_errors() {
     let connection = Connection::new(Policy::default(), Telemetry::default()).unwrap();
-    let other = Connection::new(Policy::default(), Telemetry::default()).unwrap();
     let fail = || ready(Err::<(), _>(Failure::ConnectionRefused));
     let auth = || ready(Err::<(), _>(Failure::Authentication));
 
@@ -225,14 +272,37 @@ async fn breaker_counts_exhausted_operations_across_clones_not_attempts_or_termi
     let terminal = connection.run(Replay::ReadOnly, auth).await;
     let third = connection.run(Replay::ReadOnly, fail).await;
     let blocked = connection.clone().run(Replay::ReadOnly, fail).await;
+
+    let refused = Err(Error::Upstream(Failure::ConnectionRefused));
+    assert_eq!(
+        [first, second, terminal, third, blocked],
+        [
+            refused,
+            refused,
+            Err(Error::Upstream(Failure::Authentication)),
+            refused,
+            Err(Error::CircuitOpen)
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn opening_one_breaker_does_not_block_an_independent_connection() {
+    let policy = Policy {
+        consecutive_failures: 1,
+        ..Policy::default()
+    };
+    let connection = Connection::new(policy, Telemetry::default()).unwrap();
+    let other = Connection::new(policy, Telemetry::default()).unwrap();
+    connection
+        .run(Replay::Once, || {
+            ready(Err::<(), _>(Failure::ConnectionRefused))
+        })
+        .await
+        .unwrap_err();
+
     let independent = other.run(Replay::ReadOnly, || ready(Ok(()))).await;
 
-    assert_eq!(
-        [first, second, third],
-        [Err(Error::Upstream(Failure::ConnectionRefused)); 3]
-    );
-    assert_eq!(terminal, Err(Error::Upstream(Failure::Authentication)));
-    assert_eq!(blocked, Err(Error::CircuitOpen));
     assert_eq!(independent, Ok(()));
 }
 
@@ -250,9 +320,14 @@ async fn failed_half_open_probe_does_not_retry_and_reopens_the_breaker() {
 
     let probe = connection.run(Replay::ReadOnly, fail).await;
 
-    assert_eq!(probe, Err(Error::Upstream(Failure::ConnectionReset)));
-    assert_eq!(start.elapsed(), Duration::ZERO);
-    assert_eq!(connection.0.handle.state(), CircuitState::Open);
+    assert_all(
+        "the first failed probe immediately reopens the breaker",
+        [
+            verify_that!(probe, eq(Err(Error::Upstream(Failure::ConnectionReset)))),
+            verify_that!(start.elapsed(), eq(Duration::ZERO)),
+            verify_that!(connection.0.handle.state(), eq(CircuitState::Open)),
+        ],
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -274,9 +349,14 @@ async fn cancelled_probe_releases_the_only_slot_and_success_restores_service() {
     drop(probe);
     let recovered = connection.run(Replay::ReadOnly, || ready(Ok(()))).await;
 
-    assert_eq!(blocked, Err(Error::CircuitOpen));
-    assert_eq!(recovered, Ok(()));
-    assert_eq!(connection.0.handle.state(), CircuitState::Closed);
+    assert_all(
+        "cancellation frees the sole probe slot for recovery",
+        [
+            verify_that!(blocked, eq(Err(Error::CircuitOpen))),
+            verify_that!(recovered, eq(Ok(()))),
+            verify_that!(connection.0.handle.state(), eq(CircuitState::Closed)),
+        ],
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -298,8 +378,13 @@ async fn cancelling_backoff_releases_capacity_and_prevents_further_attempts() {
     let next = connection.run(Replay::Once, || ready(Ok(()))).await;
     tokio::time::advance(Duration::from_secs(15)).await;
 
-    assert_eq!(next, Ok(()));
-    assert_eq!(calls.load(SeqCst), 1);
+    assert_all(
+        "the cancelled operation leaves no pending work",
+        [
+            verify_that!(next, eq(Ok(()))),
+            verify_that!(calls.load(SeqCst), eq(1)),
+        ],
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -318,8 +403,13 @@ async fn queued_request_checks_the_breaker_again_after_capacity_is_released() {
 
     let (completed, rejected) = tokio::join!(biased; first, queued);
 
-    assert_eq!(completed, Err(Error::Upstream(Failure::Timeout)));
-    assert_eq!(rejected, Err(Error::CircuitOpen));
+    assert_all(
+        "the first timeout blocks the queued operation",
+        [
+            verify_that!(completed, eq(Err(Error::Upstream(Failure::Timeout)))),
+            verify_that!(rejected, eq(Err(Error::CircuitOpen))),
+        ],
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -340,8 +430,13 @@ async fn coincident_backoff_and_total_deadline_never_start_another_attempt() {
         })
         .await;
 
-    assert_eq!(result, Err(Error::Deadline));
-    assert_eq!(calls.load(SeqCst), 1);
+    assert_all(
+        "the deadline wins over the retry",
+        [
+            verify_that!(result, eq(Err(Error::Deadline))),
+            verify_that!(calls.load(SeqCst), eq(1)),
+        ],
+    );
 }
 
 #[tokio::test(start_paused = true)]
@@ -360,7 +455,12 @@ async fn queued_operation_expires_without_network_or_breaker_failure() {
     drop(first);
     let next = connection.run(Replay::Once, || ready(Ok(()))).await;
 
-    assert_eq!(queued, Err(Error::CapacityTimeout));
-    assert_eq!(start.elapsed(), Duration::from_secs(15));
-    assert_eq!(next, Ok(()));
+    assert_all(
+        "capacity expiry leaves the breaker available",
+        [
+            verify_that!(queued, eq(Err(Error::CapacityTimeout))),
+            verify_that!(start.elapsed(), eq(Duration::from_secs(15))),
+            verify_that!(next, eq(Ok(()))),
+        ],
+    );
 }
