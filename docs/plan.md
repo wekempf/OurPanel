@@ -92,7 +92,7 @@ Recoverable input and I/O failures produce results, not routine panics. Diagnost
 
 Use Jiff for server-side date and timezone calculations. Use FullCalendar 7.1.5 Standard, bundled locally with Vite, to lay out the month grid and week/day timelines. Keep provider data and calendar rules independent of FullCalendar. OurPanel owns the controls, event details and day/night styling.
 
-- Open on the current month by default. Provide a touch-friendly Month / Week / Day segmented control, not a dropdown. Preserve the selected date across view changes.
+- Open on the current month by default. Provide a touch-friendly Month / Week / Day segmented control, not a dropdown. Preserve the selected date across view changes. Returning from Whiteboard in the same tab restores the browsed date and active view, including Day opened by tapping a date. If the calendar was showing today, follow the current day on return.
 - Provide previous, Today and next buttons. Tapping a date opens Day view. Keep crowded dates usable with a visible overflow control rather than shrinking tap targets.
 - Mark recurring event titles with ↻ and an accessible recurrence label. In the details panel, describe the series in plain language and identify any change specific to that occurrence. Leave single events unmarked. Use series metadata rather than inferring repeats from similar titles or dates.
 - Tapping an event opens a read-only panel with the full title, date, time, location and description when available. Support dismissal by close button, outside tap or Escape. Return focus to the calendar.

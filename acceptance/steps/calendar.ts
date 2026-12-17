@@ -23,6 +23,18 @@ Then('the clock shows 4:30 PM on March 31 and the calendar shows March 2026', as
   await expect(page.getByRole('heading', { name: 'March 2026' })).toBeVisible()
 })
 
+When('I tap the date {string}', async ({ page }, date: string) => {
+  await page.getByRole('link', { name: date, exact: true }).tap()
+})
+
+When('I go back in the browser', async ({ page }) => {
+  await page.goBack()
+})
+
+Then('the calendar heading is {string}', async ({ page }, date: string) => {
+  await expect(page.getByRole('heading', { name: date, exact: true })).toBeVisible()
+})
+
 When('I tap a {string} event', async ({ page }, title: string) => {
   await page.getByRole('button', { name: title }).first().tap()
 })

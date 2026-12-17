@@ -6,6 +6,19 @@ import monarch from 'fullcalendar/themes/monarch'
 import { localDay, localTime } from './zones.ts'
 
 const preference = 'ourpanel.calendar.view'
+const returnKey = 'ourpanel.calendar.return'
+let returnPosition: string | null = null
+
+// HTMX history misses reload the document. Keep only the view and civil date in this tab.
+function takeReturnPosition() {
+  let position = returnPosition
+  returnPosition = null
+  try {
+    position ??= sessionStorage.getItem(returnKey)
+    sessionStorage.removeItem(returnKey)
+  } catch { /* In-memory position still works for page swaps. */ }
+  return position?.split(':') ?? []
+}
 
 function enableSwipe(grid: HTMLElement, calendar: Calendar, signal: AbortSignal) {
   let start: Touch | undefined
@@ -37,6 +50,16 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
     const saved = localStorage.getItem(preference)
     if (saved && views.some(button => button.dataset.view === saved)) view = saved
   } catch { /* Storage is optional. */ }
+
+  const [returnView, returnDate] = takeReturnPosition()
+  let initialDate = today
+  if (returnView && views.some(button => button.dataset.view === returnView)) {
+    view = returnView
+    const date = new Date(returnDate)
+    if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === returnDate) {
+      initialDate = returnDate
+    }
+  }
 
   let hideStatus: number | undefined
   let pending: AbortController | undefined
@@ -84,7 +107,7 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
   }
 
   const calendar = new Calendar(grid, {
-    plugins: [monarch, month, timeGrid], initialView: view, initialDate: today, timeZone: zone,
+    plugins: [monarch, month, timeGrid], initialView: view, initialDate, timeZone: zone,
     headerToolbar: false, height: '100%', events: load, lazyFetching: false,
     navLinks: true, navLinkDayClick: 'timeGridDay', navLinkClass: 'date-link',
     eventInteractive: true, moreLinkClass: 'more-events',
@@ -154,6 +177,9 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
   signal.addEventListener('abort', () => {
     pending?.abort()
     window.clearTimeout(hideStatus)
+    const selected = localDay(calendar.getDate(), zone)
+    returnPosition = `${calendar.view.type}:${selected === today ? '' : selected}`
+    try { sessionStorage.setItem(returnKey, returnPosition) } catch { /* Storage is optional. */ }
     calendar.destroy()
   }, { once: true })
   return (nextZone: string, nextDay: string) => {

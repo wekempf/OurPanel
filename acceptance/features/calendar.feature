@@ -23,6 +23,17 @@ Feature: Family calendar
     When I close the event details
     Then the dashboard header and navigation are still in view
 
+  Scenario: Return to a date opened from Week after visiting Whiteboard
+    Given it is April 1 at 02:30 UTC in 2026
+    And I am viewing Today on a landscape display
+    When I select Week view
+    And I tap the date "April 3, 2026"
+    And I open Whiteboard
+    Then I should see Whiteboard
+    When I go back in the browser
+    Then I should be back in Day view
+    And the calendar heading is "April 3, 2026"
+
   Scenario: A pinned time zone changes the clock and calendar together
     Given it is April 1 at 02:30 UTC in 2026
     And I am viewing Today on a portrait display
