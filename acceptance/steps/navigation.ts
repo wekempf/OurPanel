@@ -7,6 +7,7 @@ const initialTimeOrigin = new WeakMap<Page, number>()
 const displays = {
   portrait: { width: 1080, height: 1920 },
   landscape: { width: 1920, height: 1080 },
+  'compact portrait': { width: 768, height: 1024 },
   'narrow phone': { width: 320, height: 640 },
   'short landscape': { width: 640, height: 320 },
 }
@@ -39,7 +40,7 @@ Then(/^(Today|Whiteboard) should be selected in the navigation$/, async ({ page 
   await expect(navigation(page).locator('[aria-current="page"]')).toHaveCount(1)
 })
 
-When(/^I resize to a (narrow phone|short landscape) display$/, async ({ page }, display: keyof typeof displays) => {
+When(/^I resize to a (compact portrait|narrow phone|short landscape) display$/, async ({ page }, display: keyof typeof displays) => {
   await page.setViewportSize(displays[display])
 })
 

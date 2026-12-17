@@ -2,7 +2,7 @@
 
 OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen browser. Use **OurPanel** in prose and `ourpanel` for package, executable, repository and image identifiers.
 
-**Status:** the runnable HTTP/template foundation has passed hosted CI. A release decision gates the touch shell, its Today and Whiteboard placeholders and embedded assets. The [local development stack](development.md#local-development-stack) includes the application, Collector and Aspire Dashboard. Calendar, whiteboard, setup and production deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
+**Status:** the runnable HTTP/template foundation has passed hosted CI. A release decision gates the touch shell, its synthetic Today calendar, Whiteboard placeholder and embedded assets. The [local development stack](development.md#local-development-stack) includes the application, Collector and Aspire Dashboard. Live calendar synchronization, drawing, setup and production deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
 
 ## Product scope
 
@@ -10,7 +10,7 @@ OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen browse
 
 Deliver two usable pages for in-home dashboards:
 
-- **Today:** a read-only view of one family iCloud calendar, with today's events and a short upcoming agenda.
+- **Today:** a full, read-only family iCloud calendar with Month, Week and Day views.
 - **Whiteboard:** one shared persistent drawing surface, restored after navigation and service restart.
 
 Include three scheduled custom themes: Christmas in December, New Year’s in January and a personalized birthday theme on a configured annual date. All three are required for release, including day and night appearances.
@@ -26,6 +26,16 @@ Extend the same application with personal mobile access, additional calendar sou
 These first-party features run in process. Optional specialized integrations, including a Protect camera view, can use out-of-process HTML-island extensions. The core owns layout, navigation, access policy and routing; an extension owns its domain behavior, persistence and external access. The extension protocol is a later deliverable.
 
 Mobile access will distinguish personal browsers from enrolled in-home dashboards using explicit authenticated identities and capabilities. Screen size, source IP and hostname alone do not establish trust.
+
+### Installable web app
+
+Plan Progressive Web App (PWA) installation on phones and tablets independently of remote access. An installation must work over trusted HTTPS on the home network without a public endpoint. Installing the app grants no additional access and does not enroll the device as a dashboard.
+
+- Provide a web app manifest, local icons and platform-specific installation instructions. Verify installation and relaunch from the home screen on iOS and Android.
+- Request `standalone` display mode. Keep controls clear of system bars, cutouts and gesture areas. Preserve ordinary browser use and the separate wall-panel kiosk configuration.
+- Expanding the calendar hides OurPanel’s header, navigation and other widgets within the available viewport. Do not request browser fullscreen. Restoring the dashboard preserves the calendar view, selected date and scroll position.
+
+Installation does not imply offline support. The app still needs the server and network. Offline access and persistent caching of private content require a separate decision.
 
 ## Hardware and hosting requirements
 
@@ -60,7 +70,7 @@ Treat theme identity, day/night choice and orientation as independent. Let theme
 
 The [default theme](themes.md) uses native CSS grid, component typography variables, local fonts and a separate background layer. HTMX swaps the page region; native transitions reveal the image and wordmark without delaying the request. Respect reduced motion. Vite and TypeScript run during development and compilation only. The built-in theme is embedded in the binary.
 
-Non-sensitive display preferences belong to each browser, not shared application settings. Day/night selection is independent of theme selection. Automatic mode uses local time; future inputs may include sunset calculations, external services or a light sensor. Themes may use no photograph, one shared image or distinct day and night images.
+Non-sensitive display preferences belong to each browser, not shared application settings. Day/night selection is independent of theme selection. Automatic mode uses the effective display timezone; future inputs may include sunset calculations, external services or a light sensor. Themes may use no photograph, one shared image or distinct day and night images.
 
 Support external theme assets without rebuilding OurPanel. A scheduled birthday takes precedence over the monthly theme for one day; then resume the applicable monthly or base theme. Keep personal dates, names and artwork out of shared defaults. Preserve the selected display mode and active work across theme changes. Resolve A15 in the [release tracker](christmas-release.md) before implementation. The three release themes do not require a general-purpose template or JavaScript loader; external executable content needs a separate trust decision.
 
@@ -80,18 +90,41 @@ Recoverable input and I/O failures produce results, not routine panics. Diagnost
 
 ## Calendar
 
+Use Jiff for server-side date and timezone calculations. Use FullCalendar 7.1.5 Standard, bundled locally with Vite, to lay out the month grid and week/day timelines. Keep provider data and calendar rules independent of FullCalendar. OurPanel owns the controls, event details and day/night styling.
+
+- Open on the current month by default. Provide a touch-friendly Month / Week / Day segmented control, not a dropdown. Preserve the selected date across view changes. Returning from Whiteboard in the same tab restores the browsed date and active view, including Day opened by tapping a date. If the calendar was showing today, follow the current day on return.
+- Provide previous, Today and next buttons. Tapping a date opens Day view. Keep crowded dates usable with a visible overflow control rather than shrinking tap targets.
+- Mark recurring event titles with ↻ and an accessible recurrence label. In the details panel, describe the series in plain language and identify any change specific to that occurrence. Leave single events unmarked. Use series metadata rather than inferring repeats from similar titles or dates.
+- Tapping an event opens a read-only panel with the full title, date, time, location and description when available. Support dismissal by close button, outside tap or Escape. Return focus to the calendar.
+- Allow expansion and restoration within the application viewport, independent of kiosk or browser presentation.
+
+### Calendar browsing
+
+Allow navigation into the past and future without a fixed cutoff. Load events that overlap the visible date range, including leading and trailing dates from adjacent months in the month grid. With live sync, prefetch neighboring periods in the background. Bound each query and recurrence expansion to the requested period. Never fetch the entire calendar history.
+
+### Display timezone
+
+Default to the device timezone. Tapping the timezone in the header opens a searchable picker with local times. Use the browser’s `Intl` APIs for timezone choices and formatting. Show the current device zone as a distinct option, for example `Central Time * (device)`. The header shows `Central Time *` in device mode and `Central Time` when pinned. Convey the distinction in accessible names too.
+
+Remember the choice per browser. Selecting a named IANA zone pins it even if it matches the device zone. Only device mode follows timezone changes during travel. Apply changes immediately and recheck the device zone on wake. Use the same effective zone for the clock, date, calendar and midnight rollover. Supply its IANA identifier to the server for validation and projection with Jiff. Keep all-day dates unchanged.
+
+### Calendar connection and refresh
+
+D04 serves only synthetic events. Its manual refresh reloads samples and shows a temporary sample timestamp. The following synchronization policy applies to live data in D13.
+
 - Connect privately to iCloud using an Apple Account and app-specific password held by the secret manager.
 - Discover available calendars and select one family calendar.
 - Read events on the server; keep provider credentials out of the browser after submission.
-- Fetch outside page-request latency and cache the last successful result.
+- Fetch outside page-request latency and cache the last successful result. The server refreshes the connected calendar every five minutes, even with no browsers open. Navigation and manual refreshes do not reset the schedule. Share in-flight work across overlapping scheduled and manual requests for the same data.
+- Provide a 48 × 48 CSS pixel refresh button in the calendar toolbar. Indicate progress in place, respecting reduced motion. Keep stale or failed status visible. Show the last successful sync time in a compact status overlay, not in the button or a dedicated toolbar column. Make status accessible by touch and keyboard without relying on hover. Status changes must not move or widen controls.
 - Show clear unconfigured, fresh, stale and failure states. An upstream outage must not erase cached events or prevent the rest of the app from working.
-- Handle all-day events, timezones, recurring events, exceptions, moved occurrences and cancellations. Bound queries and recurrence expansion to the display horizon.
+- Handle all-day events, timezones, recurring events, exceptions, moved occurrences and cancellations.
 - Update the Today projection at date rollover even if upstream data has not changed.
 - Replacing credentials must not destroy a working connection before the replacement has been validated. Disconnecting or changing the selected calendar must have explicit cache semantics.
 
 Connection settings provide credential entry/replacement, connection testing, calendar selection, sync status, retry and disconnect. Never redisplay a stored app-specific password. Local disconnection and password revocation at Apple are distinct operations.
 
-Calendar parsing libraries, refresh cadence and display horizon remain implementation gates in the release tracker. Use the shared [outbound policy](#resilience) for calendar requests.
+Calendar parsing libraries and cache policy remain implementation gates in the release tracker. Use the shared [outbound policy](#resilience) for calendar requests.
 
 ## Whiteboard
 

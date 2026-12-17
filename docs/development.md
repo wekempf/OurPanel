@@ -2,9 +2,11 @@
 
 ## Current foundation
 
-OurPanel serves the Askama-rendered Today (`/`) and Whiteboard (`/whiteboard`) placeholders when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
+OurPanel serves Today (`/`) with a synthetic calendar and a Whiteboard placeholder (`/whiteboard`) when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
 
-This is a development foundation, not a usable household dashboard. Calendar, whiteboard, persistence, authentication and setup are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
+Today requires JavaScript for the interactive calendar. `GET /calendar/samples?start=2026-03-09&end=2026-03-10&zone=America%2FChicago` returns only synthetic events. Supply ISO civil dates (start inclusive, end exclusive) for up to 42 days and an IANA time zone. The server projects fixed Chicago appointments into the requested window, leaving all-day dates unchanged. Jiff bundles its zone database so the runtime image needs no host zone files. Invalid queries return 400. Refresh reloads sample data, not iCloud; there is no periodic provider job.
+
+This is a development foundation, not a usable household dashboard. Live calendar data, drawing, persistence, authentication and setup are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
 ## Repository layout
 
@@ -79,7 +81,7 @@ Use flat, stable `snake_case` keys under `[release]`. For example:
 application_shell = true
 ```
 
-`application_shell` is a top-level gate for the touch shell. Disabled means `/`, `/whiteboard` and `/assets/{name}` are not registered, even for direct requests. `/health` is always registered. Remove this gate and both profile entries when the shell ships unconditionally. There are no shell actions or background jobs yet; gate these at the server boundary when introduced. Release toggles are not access controls.
+`application_shell` is a top-level gate for the touch shell. Disabled means `/`, `/whiteboard`, `/calendar/samples` and `/assets/{name}` are not registered, even for direct requests. `/health` is always registered. Remove this gate and both profile entries when the shell ships unconditionally. Replace the sample endpoint when live calendar wiring ships. Gate future actions and background jobs at the server boundary. Release toggles are not access controls.
 
 - [Safe](../deploy/toggles/safe.toml) disables the unfinished shell. Future production tooling must verify this file exists and install it as `toggles.toml` before launching. No production deployment tooling is included.
 - [Upcoming](../deploy/toggles/upcoming.toml) enables the shell. `mise run dev` requires this file before invoking Compose and mounts it read-only at `/usr/local/bin/toggles.toml`. Recreate the stack after editing it. The image alone does not contain a profile.
@@ -164,6 +166,22 @@ mise exec -- cargo test --locked --doc
 Once the pinned toolchain and locked dependencies have been downloaded, add `--offline` to Cargo build/test commands to avoid registry access. Initial toolchain/dependency acquisition is separate from test execution; no tests need iCloud, production credentials or developer infrastructure.
 
 HTTP tests exercise the actual Axum router and Askama rendering in memory. Server tests use ephemeral loopback ports, synthetic handlers, explicit readiness/completion signals and bounded deadlines. Executable tests provide child-local environment values; they never mutate the test runner's global environment. OTLP tests launch the binary with an isolated environment, decode protobuf at a loopback receiver and exercise unavailable sinks without production credentials. Unix process-signal tests also require the system `kill` command. These checks neither download nor launch browsers.
+
+### Compound assertions
+
+Prefer `assert_eq!` for a single expected value. When several observations establish one result, use [`assert_all`](../tests/support/mod.rs) with `test_that::verify_that!`. For example, the [calendar response tests](../tests/http.rs) check both ends of one trip's civil date interval together. Cache policy and lesson time conversion are separate behaviors.
+
+```rust
+assert_all(
+    "the trip keeps its civil dates",
+    [
+        verify_that!(trip.start, eq("2026-03-09")).failure_message("inclusive arrival date"),
+        verify_that!(trip.end, eq("2026-03-12")).failure_message("exclusive checkout date"),
+    ],
+);
+```
+
+Import `test_that::prelude::*` and `crate::tests::assert_all` in library unit tests. Integration test files using the helper declare `mod support;` and import `support::assert_all`. The helper collects returned mismatches into one panic so their values, locations and explanations survive in the Nextest JUnit failure body. It does not catch panics: establish prerequisites before the group, and avoid indexing or unwrapping inside it. Compare only safe observations; matchers can print the entire input on failure.
 
 ## Coverage
 

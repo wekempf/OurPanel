@@ -11,7 +11,10 @@
 <body>
   <div class="scenery" aria-hidden="true"><span>OurPanel</span></div>
   <header hidden data-header>
-    <time data-clock></time>
+    <div class="clock-line">
+      <time data-clock></time>
+      <button type="button" data-zone aria-haspopup="dialog"></button>
+    </div>
     <time data-date></time>
     <label class="mode">
       <span class="icon" aria-hidden="true" data-mode-icon></span>
@@ -22,21 +25,24 @@
       </select>
     </label>
   </header>
+  <dialog id="zones" aria-labelledby="zone-heading">
+    <form method="dialog"><h2 id="zone-heading">Time zone</h2><button aria-label="Close">×</button></form>
+    <input type="search" placeholder="Search cities or time zones" aria-label="Search time zones" autofocus>
+    <div data-zones></div>
+  </dialog>
   <main id="content" hx-history-elt>
     <article id="page" tabindex="-1" data-page="{{ page.path() }}" aria-labelledby="heading">
       <h1 id="heading">{{ page.title() }}</h1>
+      {% match page %}
+      {% when Page::Today %}
+      {% include "calendar.html" %}
+      {% when Page::Whiteboard %}
       <div class="empty">
-        {% match page %}
-        {% when Page::Today %}
-        <span class="icon" aria-hidden="true">&#xe935;</span>
-        <h2>Your day at a glance</h2>
-        <p>Calendar events will appear here once calendar support is available.</p>
-        {% when Page::Whiteboard %}
         <span class="icon" aria-hidden="true">&#xe746;</span>
         <h2>A space for everyone</h2>
         <p>Drawing and shared notes are not available yet.</p>
-        {% endmatch %}
       </div>
+      {% endmatch %}
     </article>
   </main>
   <div class="notice" role="status" data-loading hidden>Loading…</div>

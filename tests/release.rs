@@ -1,6 +1,9 @@
 use std::{fs, path::Path, process::Stdio, time::Duration};
 
+mod support;
 use fake::{Fake, Faker};
+use support::assert_all;
+use test_that::prelude::*;
 use tokio::{
     io::{AsyncBufReadExt, BufReader},
     process::Command,
@@ -78,9 +81,14 @@ async fn replacing_the_profile_changes_routes_only_on_restart() {
     let updated = client.get(url).send().await.unwrap();
     restarted.kill().await.unwrap();
 
-    assert_eq!(shell.status(), reqwest::StatusCode::NOT_FOUND);
-    assert_eq!(health.status(), reqwest::StatusCode::OK);
-    assert_eq!(updated.status(), reqwest::StatusCode::OK);
+    assert_all(
+        "the new shell profile takes effect only after restart",
+        [
+            verify_that!(shell.status(), eq(reqwest::StatusCode::NOT_FOUND)),
+            verify_that!(health.status(), eq(reqwest::StatusCode::OK)),
+            verify_that!(updated.status(), eq(reqwest::StatusCode::OK)),
+        ],
+    );
 }
 
 #[tokio::test]
@@ -95,10 +103,18 @@ async fn invalid_profile_fails_before_listening_without_disclosing_the_unknown_k
         .unwrap();
     let diagnostic = String::from_utf8(exit.stderr).unwrap();
 
-    assert!(!exit.status.success());
-    assert!(exit.stdout.is_empty());
-    assert!(diagnostic.contains("unknown release toggle in toggles.toml"));
-    assert!(!diagnostic.contains(&private));
+    assert_all(
+        "an unknown toggle stops startup without disclosing the key",
+        [
+            verify_that!(exit.status.success(), eq(false)),
+            verify_that!(exit.stdout.len(), eq(0)),
+            verify_that!(
+                diagnostic.contains("unknown release toggle in toggles.toml"),
+                eq(true)
+            ),
+            verify_that!(diagnostic.contains(&private), eq(false)),
+        ],
+    );
 }
 
 #[cfg(unix)]
@@ -114,7 +130,12 @@ async fn broken_profile_link_is_not_treated_as_an_absent_file() {
         .unwrap();
     let diagnostic = String::from_utf8(exit.stderr).unwrap();
 
-    assert!(!exit.status.success());
-    assert!(diagnostic.contains("cannot read toggles.toml"));
-    assert!(!diagnostic.contains(&missing));
+    assert_all(
+        "a broken profile link fails without disclosing its target",
+        [
+            verify_that!(exit.status.success(), eq(false)),
+            verify_that!(diagnostic.contains("cannot read toggles.toml"), eq(true)),
+            verify_that!(diagnostic.contains(&missing), eq(false)),
+        ],
+    );
 }

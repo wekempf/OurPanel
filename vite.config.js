@@ -1,14 +1,25 @@
+import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
   root: 'web',
+  plugins: [{
+    name: 'calendar-notices',
+    generateBundle() {
+      const notices = [
+        'fullcalendar/LICENSE.md', '@fullcalendar/core/LICENSE.md', '@full-ui/headless-calendar/LICENSE.md',
+        'preact/LICENSE', 'temporal-polyfill/LICENSE', 'temporal-utils/LICENSE', 'temporal-spec/LICENSE',
+      ].map(path => `${path}\n\n${readFileSync(resolve('node_modules', path), 'utf8')}`)
+      this.emitFile({ type: 'asset', fileName: 'assets/calendar-licenses.txt', source: notices.join('\n\n') })
+    },
+  }],
   appType: 'custom',
   server: {
     host: '127.0.0.1',
     strictPort: true,
     fs: { allow: [resolve('web'), resolve('node_modules')] },
-    proxy: { '^/(whiteboard|health)?(\\?.*)?$': 'http://127.0.0.1:3000' },
+    proxy: { '^/(whiteboard|health|calendar/samples)?(\\?.*)?$': 'http://127.0.0.1:3000' },
   },
   build: {
     outDir: resolve(process.env.OUT_DIR ?? 'target/web', 'shell'),

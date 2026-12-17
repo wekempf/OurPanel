@@ -29,8 +29,8 @@ class ValidatorTests(unittest.TestCase):
                                     cwd=root, env=env, capture_output=True, text=True, timeout=10)
 
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(config.read_bytes(), before)
-            self.assertFalse((root / ".gitconfig").exists())
+            self.assertEqual({'repository': config.read_bytes(), 'created_global': (root / '.gitconfig').exists()},
+                             {'repository': before, 'created_global': False})
 
     @patch("guardrails.subprocess.run")
     def test_validator_crash_is_not_reported_as_a_policy_rejection(self, run):
@@ -51,14 +51,22 @@ class EventTests(unittest.TestCase):
 
     @patch("ci_messages.validate_range")
     @patch("ci_messages.validate_message")
-    def test_pr_checks_title_and_actual_head_not_synthetic_merge(self, message, history):
+    def test_pr_checks_the_literal_title(self, message, history):
         title = "feat(ui): show $(untrusted) text"
-        base, head = f"aa{token_hex(19)}", f"bb{token_hex(19)}"
-        pr = {"title": title, "base": {"sha": base}, "head": {"sha": head}}
+        pr = {"title": title, "base": {"sha": token_hex(20)}, "head": {"sha": token_hex(20)}}
 
         self.dispatch("pull_request", {"pull_request": pr})
 
         message.assert_called_once_with(title)
+
+    @patch("ci_messages.validate_range")
+    @patch("ci_messages.validate_message")
+    def test_pr_checks_actual_head_not_synthetic_merge(self, message, history):
+        base, head = f"aa{token_hex(19)}", f"bb{token_hex(19)}"
+        pr = {"title": f"feat(ui): show {token_hex(8)}", "base": {"sha": base}, "head": {"sha": head}}
+
+        self.dispatch("pull_request", {"pull_request": pr})
+
         history.assert_called_once_with(base, head)
 
     @patch("ci_messages.validate_range")

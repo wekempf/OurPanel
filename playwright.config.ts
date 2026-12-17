@@ -19,6 +19,8 @@ export default defineConfig({
   },
   use: {
     browserName: 'chromium',
+    timezoneId: 'UTC',
+    locale: 'en-US',
     hasTouch: true,
     reducedMotion: 'reduce',
     screenshot: 'only-on-failure',
