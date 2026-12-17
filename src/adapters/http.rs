@@ -3,6 +3,7 @@ use crate::{
     telemetry::Telemetry,
 };
 use askama::Template;
+mod calendar;
 use axum::{
     Router,
     extract::{MatchedPath, Path, Request},
@@ -49,6 +50,7 @@ pub fn router(shell: Release<ApplicationShell>, telemetry: Telemetry) -> Router 
                 Page::Whiteboard.path(),
                 get(|| async { index(Page::Whiteboard) }),
             )
+            .route("/calendar/samples", get(calendar::samples))
             .route("/assets/{name}", get(asset)),
         Release::Disabled => routes,
     };
@@ -83,6 +85,7 @@ async fn asset(Path(name): Path<String>) -> Response {
         "icons.woff2" => "font/woff2",
         "inter-license.txt" => "text/plain; charset=utf-8",
         "material-license.txt" => "text/plain; charset=utf-8",
+        "calendar-licenses.txt" => "text/plain; charset=utf-8",
         "htmx-license.txt" => "text/plain; charset=utf-8",
     }
 }

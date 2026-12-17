@@ -1,20 +1,31 @@
 import { effectiveMode, preference, untilNextMinute } from './display.ts'
 
+import { displayZone, setupPicker } from './zone-picker.ts'
+import { localDay, localTime } from './zones.ts'
+import { mountCalendar } from './calendar.ts'
+
 const key = 'ourpanel.display.mode'
 const selector = document.querySelector<HTMLSelectElement>('[data-mode-selector]')!
 const clock = document.querySelector<HTMLTimeElement>('[data-clock]')!
 const date = document.querySelector<HTMLTimeElement>('[data-date]')!
-const clockFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
-const dateFormat = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+let zone: string
+let today: string
+let updateCalendar: ((zone: string, today: string) => void) | undefined
 let timer: number
 
 function refresh() {
   const now = new Date()
   const choice = preference(selector.value)
-  document.documentElement.dataset.mode = effectiveMode(choice, now.getHours())
+  zone = displayZone(now)
+  today = localDay(now, zone)
+  const hour = new Intl.DateTimeFormat('en', { timeZone: zone, hourCycle: 'h23', hour: 'numeric' })
+  document.documentElement.dataset.mode = effectiveMode(choice, Number(hour.format(now)))
   document.querySelector<HTMLElement>('[data-mode-icon]')!.dataset.symbol = choice
-  clock.textContent = clockFormat.format(now)
-  date.textContent = dateFormat.format(now)
+  clock.textContent = localTime(now, zone)
+  date.textContent = new Intl.DateTimeFormat(undefined, {
+    timeZone: zone, weekday: 'long', month: 'long', day: 'numeric',
+  }).format(now)
+  updateCalendar?.(zone, today)
   clock.dateTime = date.dateTime = now.toISOString()
   window.clearTimeout(timer)
   timer = window.setTimeout(refresh, untilNextMinute(now))
@@ -40,7 +51,17 @@ selector.addEventListener('change', () => {
 window.addEventListener('storage', event => {
   if (event.key === key || event.key === null) restore()
 })
+setupPicker(refresh)
 window.addEventListener('pageshow', restore)
+window.addEventListener('focus', refresh)
+document.addEventListener('click', event => {
+  if (event.target instanceof HTMLDialogElement) {
+    const rect = event.target.getBoundingClientRect()
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
+      event.target.close()
+    }
+  }
+})
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refresh()
 })
@@ -82,6 +103,8 @@ function mountPage() {
   }, { signal: lifetime.signal })
   // Keep page-owned listeners out of the persistent shell after a swap.
   page.addEventListener('focusin', () => { error.hidden = true }, { signal: lifetime.signal })
+  const calendar = page.querySelector<HTMLElement>('.calendar')
+  updateCalendar = calendar ? mountCalendar(calendar, zone, today, lifetime.signal) : undefined
   return page
 }
 mountPage()

@@ -2,7 +2,7 @@
 
 Deliver the in-home Today/calendar page and shared persistent whiteboard described in [plan.md](plan.md). Follow [development guidelines](../AGENTS.md) for implementation and review.
 
-**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is merged. The touch shell is verified locally with Today and Whiteboard placeholders. Calendar integration, drawing and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
+**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is merged. Today previews a read-only synthetic calendar. Live calendar integration, drawing and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
 
 ## Release scope
 
@@ -13,7 +13,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 - First-run setup, protected calendar settings, passkey-capable administration and authorized reset.
 - Local deployment, startup/restart behavior, observability, resilience and verification.
 
-Personal mobile access, additional organizer features and extension infrastructure follow in subsequent releases. Cached data still requires the application server and local network.
+[PWA installability](plan.md#installable-web-app) is a separate planned deliverable, not a Christmas release requirement. It does not depend on remote access. Personal mobile access, additional organizer features and extension infrastructure follow in subsequent releases. Cached data still requires the application server and local network.
 
 ## Tracking
 
@@ -36,7 +36,7 @@ Personal mobile access, additional organizer features and extension infrastructu
 | [x] | D02 | Touch-first application shell | D01, D01d | Done | [PR #12](https://github.com/wekempf/OurPanel/pull/12), [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49860442289), [local verification](#d02--shell-verification) |
 | [ ] | D02a | Review-focused test and coverage reporting | D02, A1 | In progress | [Verification](#d02a--reporting-verification) |
 | [ ] | D03 | Fixture browser-test harness | D02a, A1 | In progress | [Acceptance guide](acceptance.md), [verification](#d03--harness-verification) |
-| [ ] | D04 | Today page with synthetic events | D02 | Not started | — |
+| [ ] | D04 | Today page with synthetic events | D02 | In review | [Local verification](#d04--calendar-verification) |
 | [ ] | D05 | Local whiteboard interaction | D02, D03, A5 | Not started | — |
 | [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | Not started | — |
 | [ ] | D05b | Scheduled Christmas, New Year’s and birthday themes | D02, D03, A15 | Not started | — |
@@ -61,7 +61,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 resolved: Playwright Test, playwright-bdd, a standalone Rust fixture and a separate Chromium CI job. Requiring the job for merges needs hosted evidence and separate approval. |
 | A2 | LAN-first dashboard, passkeys, multiple credentials, limited kiosk session, protected settings, reset | Session/enrollment policy, password fallback if any, WebAuthn library, RP ID/origin setup, CSRF policy, reset authorization |
 | A3 | SQLite default, UI-owned application settings, OpenBao adapter, alternate-store boundary | SQLite crate, migrations, image placement, concurrency, manager authentication/policies, bootstrap and backup procedures |
-| A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence | Calendar/time libraries, refresh interval, horizon, cache and malformed-data policy |
+| A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence. D04: Jiff for server-side time calculations and FullCalendar 7.1.5 Standard for display. [Device timezone by default, optional per-browser pin](plan.md#display-timezone). [Unrestricted browsing with bounded queries](plan.md#calendar-browsing). Server-owned [five-minute and manual refresh](plan.md#calendar-connection-and-refresh) in D13. | CalDAV and event parsing libraries, cache and malformed-data policy |
 | A5 | One shared persistent whiteboard with a small tool set | Canvas dimensions/encoding, exact controls, save cadence and navigation behavior |
 | A6 | Adaptive Playwright CLI exploration through `/explore` | CLI/package/version, fixture launch commands and runtime verification |
 | A7 | Portable executable/OCI deployment; rootless development containers with a read-only non-root app; reference Podman/Quadlet tooling | D15: production permissions, LAN hostname/TLS, startup, kiosk management and reference-host details |
@@ -185,11 +185,16 @@ Developer-workflow follow-up to D01, separate from application functionality.
 
 ### D04 — Fixture-backed Today page
 
-- [ ] Model timed/all-day events explicitly; pure projection takes supplied time/timezone.
-- [ ] Render realistic, clearly identified synthetic events.
-- [ ] Cover Today/upcoming, empty days, long titles and overlapping events.
-- [ ] Unit-test sorting, midnight, all-day/multi-day boundaries and DST-relevant dates.
-- [ ] Verify the rendered agenda with realistic event density in both orientations. Check long titles, scrolling, readable text and access to navigation on narrow and short screens.
+- [x] Model timed/all-day events explicitly; pure projection takes supplied time/timezone.
+- [ ] Verify the header timezone picker, `* (device)` choice and `*` header marker. Pin the current zone, then change the device zone. Only device mode should follow the change. Keep the clock, date, calendar and rollover consistent without shifting all-day dates.
+- [x] Render realistic, clearly identified synthetic events.
+- [x] Distinguish single events, weekly repeats and modified occurrences in the sample calendar. Show the schedule and any exception in event details.
+- [ ] Demonstrate manual refresh with sample data only. Verify progress and sample refresh time without resizing or shifting toolbar controls, including on narrow screens. Never report a live sync.
+- [x] Open on the current month. Verify past and future navigation and events overlapping the visible grid, including dates from adjacent months. Switch between Month, Week and Day with touch-friendly segmented controls. Navigate periods, open a date and return to today.
+- [ ] Show full event details in a dismissible, read-only panel. Cover empty days, crowded dates, long titles and overlapping events.
+- [ ] Expand and restore the calendar without browser fullscreen or losing the selected date, view or scroll position.
+- [x] Unit-test sorting, midnight, all-day/multi-day boundaries and DST-relevant dates.
+- [ ] Verify all three calendar views with realistic event density in both orientations. Check long titles, scrolling, readable text and access to navigation on narrow and short screens.
 
 ### D05 — Local drawing
 
@@ -246,7 +251,7 @@ Developer-workflow follow-up to D01, separate from application functionality.
 ### D09 — Calendar normalization
 
 - [ ] Convert provider data into validated domain events.
-- [ ] Cover timezone/all-day handling, recurrence, exceptions, moved instances, cancellations and multi-day spans.
+- [ ] Cover timezone/all-day handling, recurrence, exceptions, moved instances, cancellations and multi-day spans. Preserve the series schedule and occurrence-specific changes for display.
 - [ ] Bound expansion and apply explicit malformed/unsupported-data behavior.
 - [ ] Use synthetic fixtures with independently specified expected occurrences.
 - [ ] Verify display-window edges, day rollover and DST deterministically.
@@ -281,7 +286,9 @@ Developer-workflow follow-up to D01, separate from application functionality.
 ### D13 — Live Today composition
 
 - [ ] Wire configuration, secret access, CalDAV, normalization, cache and Today rendering.
-- [ ] Refresh outside page-request latency with bounded retry/cancellation behavior.
+- [ ] Refresh on the server every five minutes independently of browser count, with bounded retries and cancellation. Verify concurrent manual and scheduled requests share work and neither manual refresh nor navigation resets the schedule.
+- [ ] Show the last successful sync time without shifting controls. A failed refresh must not advance that time.
+- [ ] Verify bounded visible-range queries and background prefetch of neighboring periods without loading the full calendar history.
 - [ ] Preserve cached events over restart/upstream failure and expose accurate freshness/error state.
 - [ ] Handle expired credentials, changed/deleted events and calendar switching/disconnection.
 - [ ] Update date projections independently of upstream changes.
@@ -401,7 +408,13 @@ The [summary generator](../scripts/review.py) counted 80 Rust, 32 Python and eig
 
 The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237) passed all jobs, including four Codecov uploads. The [PR #15 run](https://github.com/wekempf/OurPanel/actions/runs/49900389288) reported five passing scenarios in the combined JUnit report and 26 passing steps in Cucumber HTML.
 
-`mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. Integration, browser execution, report artifacts and coverage are deferred to hosted CI.
+`mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. The hosted run above verified successful reports; failure-only diagnostics remain to be verified.
+
+### D04 — calendar verification
+
+`mise run check` passed formatting, Clippy and 51 Rust, eight frontend and five Python unit tests. A targeted Chromium check verified repeat markers in all three views, the weekly lesson schedule, the soccer field exception and an unmarked single trip. `mise run acceptance:generate` and list-only discovery found eight scenarios, including three [calendar scenarios](../acceptance/features/calendar.feature). Full integration, acceptance and coverage runs are deferred to CI.
+
+Targeted Chromium checks against the isolated fixture exercised the three views at 1080×1920, 1920×1080, 320×640 and 640×320. Five- and six-week month grids fit without scrolling at 1080×1920, 900×1250, 800×1100, 768×1024, 720×960, 640×900, 390×844 and 320×640. At 768×1024, tapping a truncated lesson title showed the complete title. Manual review confirmed that compact landscape fits the month by marking dates with events instead of displaying inline titles. Tap a date to see the events in Day view. The refresh target remained 48×48 CSS pixels in place while the timestamp was visible. Checks also covered event details, overflow into Day, date navigation, expansion and restoration, returning from Whiteboard, a month rollover with a controlled clock, and a simulated device zone change while pinned. Physical touch verification remains part of D16.
 
 ### D02 — shell verification
 

@@ -1,0 +1,20 @@
+Feature: Family calendar
+  Everyone can read event details without leaving the dashboard.
+
+  Scenario: Check where to go for a lesson
+    Given I am viewing Today on a portrait display
+    When I tap a "Piano lesson" event
+    Then its details show "Music studio" and "Bring the new sheet music."
+    When I close the event details
+    Then I should be back in Month view
+
+  Scenario: See the whole month on a smaller portrait screen
+    Given I am viewing Today on a portrait display
+    When I resize to a compact portrait display
+    Then the first and last dates in the grid are visible without scrolling
+
+  Scenario: Refresh feedback leaves the view controls available
+    Given I am viewing Today on a landscape display
+    When I refresh the sample calendar
+    And I select Week view
+    Then I should be in Week view

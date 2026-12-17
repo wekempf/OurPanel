@@ -24,7 +24,13 @@ fn router() -> axum::Router {
 #[tokio::test]
 async fn disabled_shell_removes_the_route_for_all_methods() {
     let app = http::router(Release::Disabled, Telemetry::default());
-    for path in ["/", "/whiteboard", "/assets/app.js", "/assets/day.webp"] {
+    for path in [
+        "/",
+        "/whiteboard",
+        "/calendar/samples",
+        "/assets/app.js",
+        "/assets/day.webp",
+    ] {
         for method in [Method::GET, Method::HEAD, Method::POST] {
             let request = Request::builder()
                 .method(&method)
@@ -131,6 +137,56 @@ async fn request_logs_show_the_route_and_status_but_not_private_request_data() {
     assert_eq!(messages[2], "_OTHER <unmatched> started");
     assert!(messages[3].starts_with("_OTHER <unmatched> → 404 Not Found ("));
     assert!(!format!("{records:?}").contains(&private));
+}
+
+#[tokio::test]
+async fn samples_include_the_trip_and_lesson_on_the_first_monday_after_dst_starts() {
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Entry {
+        all_day: bool,
+        start: String,
+        end: String,
+    }
+    let request =
+        Request::get("/calendar/samples?start=2026-03-09&end=2026-03-10&zone=America%2FChicago")
+            .body(Body::empty())
+            .unwrap();
+
+    let response = router().oneshot(request).await.unwrap();
+    let (parts, body) = response.into_parts();
+    let bytes = body.collect().await.unwrap().to_bytes();
+    let axum::Json(events) = axum::Json::<Vec<Entry>>::from_bytes(&bytes).unwrap();
+
+    assert_eq!(parts.status, StatusCode::OK);
+    assert_eq!(parts.headers[header::CACHE_CONTROL], "no-store");
+    assert_eq!(events.len(), 2);
+    assert!(events[0].all_day);
+    assert_eq!(events[0].start, "2026-03-09");
+    assert_eq!(events[0].end, "2026-03-12");
+    assert!(!events[1].all_day);
+    assert_eq!(events[1].start, "2026-03-09T21:00:00Z");
+}
+
+#[tokio::test]
+async fn invalid_calendar_queries_are_rejected_without_echoing_input() {
+    for query in [
+        "start=2026-03-09&end=2026-03-10&zone=Unknown",
+        "start=2026-03-09&end=2026-05-10&zone=UTC",
+        "start=2026-03-09T12:00:00Z&end=2026-03-10&zone=UTC",
+        "zone=UTC",
+    ] {
+        let request = Request::get(format!("/calendar/samples?{query}"))
+            .body(Body::empty())
+            .unwrap();
+
+        let response = router().oneshot(request).await.unwrap();
+        let (parts, body) = response.into_parts();
+        let content = body.collect().await.unwrap().to_bytes();
+
+        assert_eq!(parts.status, StatusCode::BAD_REQUEST);
+        assert!(content.is_empty());
+    }
 }
 
 #[tokio::test]

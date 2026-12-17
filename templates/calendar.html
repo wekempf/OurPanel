@@ -1,0 +1,35 @@
+<section class="calendar" aria-label="Sample calendar">
+  <div class="calendar-title">
+    <h2 data-period aria-live="polite"></h2>
+    <span class="sample-label">Sample events</span>
+    <button data-refresh aria-label="Refresh sample events" aria-describedby="sample-status">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg>
+    </button>
+    <button data-expand aria-label="Expand calendar" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+    </button>
+    <div role="status" id="sample-status"></div>
+  </div>
+  <div class="calendar-tools">
+    <div class="period-buttons">
+      <button data-prev aria-label="Previous period">‹</button>
+      <button data-today>Today</button>
+      <button data-next aria-label="Next period">›</button>
+    </div>
+    <div class="views" role="group" aria-label="Calendar view">
+      <button data-view="dayGridMonth">Month</button>
+      <button data-view="timeGridWeek">Week</button>
+      <button data-view="timeGridDay">Day</button>
+    </div>
+  </div>
+  <div class="calendar-window"><div data-grid></div></div>
+  <noscript>Enable JavaScript to browse the sample calendar.</noscript>
+  <dialog data-details aria-labelledby="event-title">
+    <form method="dialog"><span>Sample event</span><button aria-label="Close" autofocus>×</button></form>
+    <h2 id="event-title"></h2>
+    <p data-when></p>
+    <p data-recurrence hidden></p>
+    <p data-location></p>
+    <p data-description></p>
+  </dialog>
+</section>

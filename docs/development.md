@@ -2,9 +2,11 @@
 
 ## Current foundation
 
-OurPanel serves the Askama-rendered Today (`/`) and Whiteboard (`/whiteboard`) placeholders when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
+OurPanel serves Today (`/`) with a synthetic calendar and a Whiteboard placeholder (`/whiteboard`) when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
 
-This is a development foundation, not a usable household dashboard. Calendar, whiteboard, persistence, authentication and setup are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
+Today requires JavaScript for the interactive calendar. `GET /calendar/samples?start=2026-03-09&end=2026-03-10&zone=America%2FChicago` returns only synthetic events. Supply ISO civil dates (start inclusive, end exclusive) for up to 42 days and an IANA time zone. The server projects fixed Chicago appointments into the requested window, leaving all-day dates unchanged. Jiff bundles its zone database so the runtime image needs no host zone files. Invalid queries return 400. Refresh reloads sample data, not iCloud; there is no periodic provider job.
+
+This is a development foundation, not a usable household dashboard. Live calendar data, drawing, persistence, authentication and setup are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
 ## Repository layout
 
@@ -79,7 +81,7 @@ Use flat, stable `snake_case` keys under `[release]`. For example:
 application_shell = true
 ```
 
-`application_shell` is a top-level gate for the touch shell. Disabled means `/`, `/whiteboard` and `/assets/{name}` are not registered, even for direct requests. `/health` is always registered. Remove this gate and both profile entries when the shell ships unconditionally. There are no shell actions or background jobs yet; gate these at the server boundary when introduced. Release toggles are not access controls.
+`application_shell` is a top-level gate for the touch shell. Disabled means `/`, `/whiteboard`, `/calendar/samples` and `/assets/{name}` are not registered, even for direct requests. `/health` is always registered. Remove this gate and both profile entries when the shell ships unconditionally. Replace the sample endpoint when live calendar wiring ships. Gate future actions and background jobs at the server boundary. Release toggles are not access controls.
 
 - [Safe](../deploy/toggles/safe.toml) disables the unfinished shell. Future production tooling must verify this file exists and install it as `toggles.toml` before launching. No production deployment tooling is included.
 - [Upcoming](../deploy/toggles/upcoming.toml) enables the shell. `mise run dev` requires this file before invoking Compose and mounts it read-only at `/usr/local/bin/toggles.toml`. Recreate the stack after editing it. The image alone does not contain a profile.

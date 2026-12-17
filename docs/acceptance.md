@@ -26,9 +26,16 @@ Replace `<page>` with `Today` or `Whiteboard`. Do not include the angle brackets
 | `When I open <page>` | Tap that navigation choice. |
 | `Then I should see <page>` | The page heading is visible. |
 | `And <page> should be selected in the navigation` | Only this destination is current. |
-| `When I resize to a <size> display` | Change the same viewport to `narrow phone` or `short landscape`. |
+| `When I resize to a <size> display` | Change the same viewport to `compact portrait`, `narrow phone` or `short landscape`. |
+| `Then the first and last dates in the grid are visible without scrolling` | Both ends of the month grid fit in the available height. |
 | `Then I should still be on <page> without a reload` | The original document, heading and selection remain after resizing. |
 | `And both navigation choices should fit across the screen` | Both choices are reachable without horizontal scrolling. |
+| `When I tap a "Piano lesson" event` | Open a matching sample event. |
+| `Then its details show "Music studio" and "Bring the new sheet music."` | Check the location and description in the details panel. |
+| `When I close the event details` | Dismiss the panel. |
+| `When I refresh the sample calendar` | Request samples again and observe the temporary timestamp. |
+| `When I select Week view` | Tap Month, Week or Day. |
+| `Then I should be in Week view` | Check the selected view without an open dialog. `back in` is also accepted. |
 
 ## Developer commands
 
@@ -48,7 +55,7 @@ mise run acceptance
 
 Linux may require additional browser system libraries. CI uses Playwright's `install --with-deps --only-shell chromium` on an ephemeral runner; do not silently install system packages on developer machines. Browser binaries are separate from the npm packages and not needed for builds or unit tests.
 
-[Playwright Test](../playwright.config.ts) runs the [Rust fixture](../examples/fixture.rs) on an OS-assigned IPv4 loopback port. It waits for the bound address on stdout, passes the port to the steps and owns teardown. The fixture uses the real shell router and embedded assets with the shell enabled and no telemetry exporter. It does not read production settings, a toggle file or credentials. The shell is stateless; future data fixtures must use synthetic inputs and isolated, automatically cleaned storage. Do not add test routes or fixture switches to the production server.
+[Playwright Test](../playwright.config.ts) runs the [Rust fixture](../examples/fixture.rs) on an OS-assigned IPv4 loopback port. It waits for the bound address on stdout, passes the port to the steps and owns teardown. The fixture uses the real shell router and embedded assets with the shell enabled and no telemetry exporter. It does not read production settings, a toggle file or credentials. The server generates deterministic calendar samples for the visible range, and fresh browser contexts isolate display preferences. Future data fixtures must use synthetic inputs and isolated, automatically cleaned storage. Do not add test routes or fixture switches to the production server.
 
 For adaptive exploration, run `mise run fixture`, use the exact loopback URL printed by that process with **Playwright CLI**, then stop the fixture with Ctrl+C. This is distinct from scripted Playwright Test runs. CLI provisioning and `/explore` runtime validation are tracked under D14.
 
