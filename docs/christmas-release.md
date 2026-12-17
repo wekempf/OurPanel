@@ -418,6 +418,8 @@ The [initial PR #17 run](https://github.com/wekempf/OurPanel/actions/runs/500702
 
 Targeted Chromium checks against the isolated fixture exercised the three views at 1080×1920, 1920×1080, 320×640 and 640×320. Five- and six-week month grids fit without scrolling at 1080×1920, 900×1250, 800×1100, 768×1024, 720×960, 640×900, 390×844 and 320×640. At 768×1024, tapping a truncated lesson title showed the complete title. Manual review confirmed that compact landscape fits the month by marking dates with events instead of displaying inline titles. Tap a date to see the events in Day view. The refresh target remained 48×48 CSS pixels in place while the timestamp was visible. Checks also covered event details, overflow into Day, date navigation, expansion and restoration, returning from Whiteboard, a month rollover with a controlled clock, and a simulated device zone change while pinned. Physical touch verification remains part of D16.
 
+On short landscape screens, Day and Week place controls beside the timeline. Targeted Chromium checks opened timed events at 640×320 and 844×390 without scrolling the header or navigation away. The short-screen Day regression scenario failed before the layout change and passed afterward. A Tokyo Saturday occurrence retained its Friday series label with Central Time identified; the Chicago response omitted the redundant qualifier.
+
 ### D02 — shell verification
 
 `feature/application-shell` implements [the touch shell](plan.md#application-shell-and-themes) under `application_shell`. Both page routes and the embedded assets are absent when disabled. No drawing, provider, settings or persistence routes are introduced. D05 will attach the actual drawing component to the page lifetime.

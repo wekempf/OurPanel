@@ -13,6 +13,16 @@ Feature: Family calendar
     When I resize to a compact portrait display
     Then the first and last dates in the grid are visible without scrolling
 
+  Scenario: Read a timed event alongside navigation on a short screen
+    Given it is April 1 at 02:30 UTC in 2026
+    And I am viewing Today on a landscape display
+    When I resize to a short landscape display
+    And I select Day view
+    And I tap a "Soccer practice" event
+    Then its details show "East field" and "Remember water bottles and shin guards."
+    When I close the event details
+    Then the dashboard header and navigation are still in view
+
   Scenario: A pinned time zone changes the clock and calendar together
     Given it is April 1 at 02:30 UTC in 2026
     And I am viewing Today on a portrait display

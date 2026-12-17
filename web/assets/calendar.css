@@ -158,10 +158,31 @@ body:has(.expanded) main { grid-row: 1 / -1; padding: 0; }
 }
 @media (height < 36rem) {
   body:has(.calendar) { height: auto; }
-  .calendar { height: 42rem; }
-  body:has(.calendar) nav { position: sticky; bottom: 0; z-index: 10; padding-block: .3rem; }
+  .calendar { height: 42rem; overscroll-behavior: auto; }
+  body:has([data-kind='dayGridMonth']) nav { position: sticky; bottom: 0; z-index: 10; padding-block: .3rem; }
   body:has(.expanded) { height: 100dvh; }
   .calendar.expanded { height: 100%; }
+}
+@media (height < 36rem) and (width >= 35rem) {
+  body:has(.calendar:not(.expanded) [data-kind^='timeGrid']) {
+    grid-template-areas: 'header header' 'nav page';
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(14rem, 1fr);
+    height: 100dvh;
+    nav { flex-flow: column nowrap; padding: .25rem; }
+    nav a { flex-basis: auto; width: 6rem; }
+  }
+  .calendar:has([data-kind^='timeGrid']) {
+    height: 100%;
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    align-items: start;
+    .calendar-title { display: flex; gap: 0; }
+    .calendar-title h2 { width: 100%; font-size: 1.1rem; }
+    .calendar-tools { flex-direction: column; align-items: stretch; }
+    .views button { padding-inline: .35rem; }
+    .calendar-window { grid-area: 1 / 2 / 3 / 3; align-self: stretch; }
+  }
 }
 
 dialog {

@@ -37,6 +37,11 @@ When('I close the event details', async ({ page }) => {
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap()
 })
 
+Then('the dashboard header and navigation are still in view', async ({ page }) => {
+  await expect(page.getByRole('banner')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('navigation', { name: 'Main' })).toBeInViewport({ ratio: 1 })
+})
+
 Then('the first and last dates in the grid are visible without scrolling', async ({ page }) => {
   const calendar = page.getByRole('region', { name: 'Sample calendar' })
   const dates = calendar.getByRole('link', { name: /^Go to / })
