@@ -1,7 +1,27 @@
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
-const { When, Then } = createBdd()
+const { Given, When, Then } = createBdd()
+
+Given('it is April 1 at 02:30 UTC in 2026', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-04-01T02:30:00Z'))
+})
+
+When('I pin the time zone to Honolulu', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'April 2026' })).toBeVisible()
+  await page.getByRole('button', { name: /^Time zone:/ }).tap()
+  const picker = page.getByRole('dialog', { name: 'Time zone' })
+  await picker.getByRole('searchbox').fill('Honolulu')
+  await picker.getByRole('button', { name: /Pacific\/Honolulu/ }).filter({ hasNotText: '(device)' }).tap()
+})
+
+Then('the clock shows 4:30 PM on March 31 and the calendar shows March 2026', async ({ page }) => {
+  const header = page.getByRole('banner')
+  await expect(header.getByRole('button', { name: /pinned/ })).toBeVisible()
+  await expect(header.getByText('4:30 PM', { exact: true })).toBeVisible()
+  await expect(header.getByText('Tuesday, March 31')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'March 2026' })).toBeVisible()
+})
 
 When('I tap a {string} event', async ({ page }, title: string) => {
   await page.getByRole('button', { name: title }).first().tap()

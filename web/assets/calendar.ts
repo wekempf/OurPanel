@@ -1,22 +1,11 @@
-import { Calendar, type EventApi, type EventSourceFuncInfo } from 'fullcalendar'
+import { Calendar, type EventSourceFuncInfo } from 'fullcalendar'
+import { dateAfterRollover, eventTime, swipeDirection } from './calendar-display.ts'
 import month from 'fullcalendar/daygrid'
 import timeGrid from 'fullcalendar/timegrid'
 import monarch from 'fullcalendar/themes/monarch'
 import { localDay, localTime } from './zones.ts'
 
 const preference = 'ourpanel.calendar.view'
-
-function eventTime(event: EventApi, timeZone: string) {
-  if (event.allDay) {
-    const first = new Date(event.startStr)
-    const last = new Date(event.endStr)
-    last.setUTCDate(last.getUTCDate() - 1)
-    const dates = new Intl.DateTimeFormat(undefined, { timeZone: 'UTC', dateStyle: 'long' })
-    return `All day · ${dates.formatRange(first, last)}`
-  }
-  const dates = new Intl.DateTimeFormat(undefined, { timeZone, dateStyle: 'medium', timeStyle: 'short' })
-  return dates.formatRange(event.start!, event.end!)
-}
 
 function enableSwipe(grid: HTMLElement, calendar: Calendar, signal: AbortSignal) {
   let start: Touch | undefined
@@ -30,10 +19,8 @@ function enableSwipe(grid: HTMLElement, calendar: Calendar, signal: AbortSignal)
     const dx = event.changedTouches[0].clientX - start.clientX
     const dy = event.changedTouches[0].clientY - start.clientY
     start = undefined
-    if (Math.abs(dx) > Math.max(65, 2 * Math.abs(dy))) {
-      if (dx < 0) calendar.next()
-      else calendar.prev()
-    }
+    const direction = swipeDirection(dx, dy)
+    if (direction !== 'stay') calendar[direction]()
   }, { signal, passive: true })
 }
 
@@ -114,7 +101,10 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
     },
     eventClick({ event, el }) {
       details.querySelector('h2')!.textContent = event.title
-      details.querySelector('[data-when]')!.textContent = eventTime(event, zone)
+      const interval = event.allDay
+        ? { allDay: true, start: event.startStr, end: event.endStr } as const
+        : { allDay: false, start: event.start!, end: event.end! } as const
+      details.querySelector('[data-when]')!.textContent = eventTime(interval, zone)
       const recurrence = details.querySelector<HTMLElement>('[data-recurrence]')!
       recurrence.textContent = event.extendedProps.recurrence ?? ''
       recurrence.hidden = !recurrence.textContent
@@ -169,13 +159,13 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
   return (nextZone: string, nextDay: string) => {
     if (zone === nextZone && today === nextDay) return
     const selected = localDay(calendar.getDate(), zone)
-    const follow = selected === today
+    const destination = dateAfterRollover(selected, today, nextDay)
     const changed = zone !== nextZone
     zone = nextZone
     today = nextDay
     calendar.batchRendering(() => {
       if (changed) calendar.setOption('timeZone', zone)
-      calendar.gotoDate(follow ? today : selected)
+      calendar.gotoDate(destination)
       calendar.refetchEvents()
     })
   }

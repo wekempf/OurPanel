@@ -142,3 +142,47 @@ pub(crate) fn samples(window: &Window) -> Result<Vec<Event>, jiff::Error> {
     }
     Ok(window.project(events))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jiff::civil::date;
+
+    #[test]
+    fn the_field_change_applies_only_to_the_first_practice() {
+        let home = TimeZone::get("America/Chicago").unwrap();
+        let window = Window::new(date(2026, 4, 1)..date(2026, 4, 9), &home).unwrap();
+
+        let events = samples(&window).unwrap();
+        let practices: Vec<_> = events
+            .iter()
+            .filter(|event| event.title == "Soccer practice")
+            .collect();
+
+        assert_eq!(practices.len(), 2);
+        assert_eq!(practices[0].location, "East field");
+        assert!(matches!(
+            practices[0].recurrence,
+            Recurrence::ModifiedWeekly {
+                weekday: Weekday::Wednesday,
+                ..
+            }
+        ));
+        assert_eq!(practices[1].location, "West field");
+        assert_eq!(
+            practices[1].recurrence,
+            Recurrence::Weekly(Weekday::Wednesday)
+        );
+    }
+
+    #[test]
+    fn a_viewer_east_of_the_date_boundary_sees_the_previous_evenings_lesson() {
+        let tokyo = TimeZone::get("Asia/Tokyo").unwrap();
+        let window = Window::new(date(2026, 3, 3)..date(2026, 3, 4), &tokyo).unwrap();
+
+        let events = samples(&window).unwrap();
+
+        assert_eq!(events.len(), 1);
+        assert_eq!(events[0].title, "Piano lesson");
+    }
+}

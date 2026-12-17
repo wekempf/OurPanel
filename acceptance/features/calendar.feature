@@ -13,6 +13,12 @@ Feature: Family calendar
     When I resize to a compact portrait display
     Then the first and last dates in the grid are visible without scrolling
 
+  Scenario: A pinned time zone changes the clock and calendar together
+    Given it is April 1 at 02:30 UTC in 2026
+    And I am viewing Today on a portrait display
+    When I pin the time zone to Honolulu
+    Then the clock shows 4:30 PM on March 31 and the calendar shows March 2026
+
   Scenario: Refresh feedback leaves the view controls available
     Given I am viewing Today on a landscape display
     When I refresh the sample calendar

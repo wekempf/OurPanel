@@ -108,6 +108,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_timestamp_cannot_silently_become_a_calendar_date() {
+        let request = Request {
+            start: "2026-04-01T23:59:00".into(),
+            end: "2026-04-02".into(),
+            zone: "UTC".into(),
+        };
+
+        let result = request.window();
+
+        assert!(matches!(result, Err(StatusCode::BAD_REQUEST)));
+    }
+
+    #[test]
     fn single_events_have_no_repeat_label() {
         let label = recurrence_text(Recurrence::Single);
 

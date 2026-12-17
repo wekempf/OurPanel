@@ -392,11 +392,29 @@ async fn graceful_shutdown_exports_successful_requests_without_the_query() {
 }
 
 #[cfg(unix)]
+async fn fill_export_batch(address: &str) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut client = tokio::net::TcpStream::connect(address).await.unwrap();
+    const BATCH_SIZE: usize = 128;
+    let mut requests = "HEAD /health HTTP/1.1\r\nHost: localhost\r\n\r\n".repeat(BATCH_SIZE - 1);
+    requests.push_str("HEAD /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    client.write_all(requests.as_bytes()).await.unwrap();
+    let mut responses = String::new();
+    client.read_to_string(&mut responses).await.unwrap();
+    assert_eq!(responses.matches("HTTP/1.1 200 OK").count(), BATCH_SIZE);
+}
+
+#[cfg(unix)]
 #[tokio::test]
 async fn stalled_collector_does_not_block_health_or_normal_shutdown() {
     let stalled = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let endpoint = format!("http://{}", stalled.local_addr().unwrap());
     let (child, address) = start_server(&endpoint).await;
+    // Fill an export batch on one connection instead of waiting for the flush timer.
+    // The collector stays silent through the real process shutdown deadline.
+    timeout(DEADLINE, fill_export_batch(&address))
+        .await
+        .unwrap();
     let (_held, _) = timeout(DEADLINE, stalled.accept()).await.unwrap().unwrap();
 
     let response = timeout(DEADLINE, get(&address, "/health")).await.unwrap();
