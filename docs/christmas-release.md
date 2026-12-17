@@ -420,6 +420,8 @@ Targeted Chromium checks against the isolated fixture exercised the three views 
 
 On short landscape screens, Day and Week place controls beside the timeline. Targeted Chromium checks opened timed events at 640×320 and 844×390 without scrolling the header or navigation away. The short-screen Day regression scenario failed before the layout change and passed afterward. A Tokyo Saturday occurrence retained its Friday series label with Central Time identified; the Chicago response omitted the redundant qualifier.
 
+Targeted Chromium checks verified calendar position on direct return and browser Back from Whiteboard. The Back regression scenario failed before restoration and passed afterward. The full 45-minute lesson time was readable in Day at 1080×1920 and Week at 1920×1080. At 320×640 a controlled minute advance updated the filtered zone previews without moving the focused row. Forced-colors emulation at 390×844 distinguished the active view and destination after focus moved; physical high-contrast checks remain outstanding.
+
 ### D02 — shell verification
 
 `feature/application-shell` implements [the touch shell](plan.md#application-shell-and-themes) under `application_shell`. Both page routes and the embedded assets are absent when disabled. No drawing, provider, settings or persistence routes are introduced. D05 will attach the actual drawing component to the page lifetime.

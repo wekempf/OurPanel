@@ -205,6 +205,12 @@
   nav a:hover { background: var(--tint); }
   nav a[aria-current] { background: var(--accent); color: var(--on-accent); }
   nav .icon { font-size: 1.875rem; }
+  @media (forced-colors: active) {
+    nav a[aria-current='page'], .views button[aria-pressed='true'] {
+      text-decoration: underline .15em;
+      text-underline-offset: .2em;
+    }
+  }
 }
 
 @layer motion {
