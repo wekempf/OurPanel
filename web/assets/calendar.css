@@ -102,6 +102,11 @@ main:has(.calendar) { min-height: 0; grid-template-rows: minmax(0, 1fr); padding
 [data-grid] .date-link, [data-grid] .more-events { font-size: clamp(.9rem, 1.8cqi, 1.2rem); }
 [data-kind='dayGridMonth'] .entry-content { display: flex; flex-direction: column; align-items: start; justify-content: center; padding: .25em; }
 [data-grid] .event-time { font-weight: 650; }
+[data-kind^='timeGrid'] .calendar-entry:not(.trip) {
+  .entry-content { padding-block: 0; justify-content: center; }
+  .event-title, .event-time { padding-block: 0; line-height: 1.15; }
+  .event-time { font-size: .875em; white-space: nowrap; text-overflow: ellipsis; }
+}
 [data-grid] .entry-content { min-width: 0; max-width: 100%; }
 [data-grid] .event-title {
   display: block;
