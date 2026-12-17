@@ -1,10 +1,12 @@
 use crate::calendar::{Event, Recurrence, When, Window};
 use jiff::{SignedDuration, civil::Weekday, tz::TimeZone};
 
+pub(crate) const HOME_ZONE: &str = "America/Chicago";
+
 /// A fictional family in one fixed zone, independent of where the viewer travels.
 pub(crate) fn samples(window: &Window) -> Result<Vec<Event>, jiff::Error> {
     let dates = window.dates();
-    let home = TimeZone::get("America/Chicago")?;
+    let home = TimeZone::get(HOME_ZONE)?;
     let mut events = Vec::new();
     // Include trips already in progress and timed events crossing the viewer's midnight.
     let mut day = dates.start.yesterday()?.yesterday()?.yesterday()?;
