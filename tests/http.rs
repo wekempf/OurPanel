@@ -395,7 +395,7 @@ async fn whiteboard_supports_direct_and_enhanced_navigation() {
                     eq(true)
                 ),
                 verify_that!(page.contains(r#"href="/""#), eq(true)),
-                verify_that!(page.contains("not available yet"), eq(true)),
+                verify_that!(page.contains("Reloading clears this board"), eq(true)),
             ],
         );
     }

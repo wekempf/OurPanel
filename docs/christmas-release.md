@@ -2,7 +2,7 @@
 
 Deliver the in-home Today/calendar page and shared persistent whiteboard described in [plan.md](plan.md). Follow [development guidelines](../AGENTS.md) for implementation and review.
 
-**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is merged. Today previews a read-only synthetic calendar. Live calendar integration, drawing and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
+**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is merged. Today previews a read-only synthetic calendar. Whiteboard supports temporary local drawing. Live calendar integration, shared persistence and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
 
 ## Release scope
 
@@ -36,8 +36,8 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [x] | D02 | Touch-first application shell | D01, D01d | Done | [PR #12](https://github.com/wekempf/OurPanel/pull/12), [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49860442289), [local verification](#d02--shell-verification) |
 | [ ] | D02a | Review-focused test and coverage reporting | D02, A1 | In progress | [Verification](#d02a--reporting-verification) |
 | [ ] | D03 | Fixture browser-test harness | D02a, A1 | In progress | [Acceptance guide](acceptance.md), [verification](#d03--harness-verification) |
-| [ ] | D04 | Today page with synthetic events | D02 | In review | [Local verification](#d04--calendar-verification) |
-| [ ] | D05 | Local whiteboard interaction | D02, D03, A5 | Not started | — |
+| [ ] | D04 | Today page with synthetic events | D02 | In progress | [PR #17 merged](https://github.com/wekempf/OurPanel/pull/17), [verification](#d04--calendar-verification); remaining acceptance checks below |
+| [ ] | D05 | Local whiteboard interaction | D02, D03, A5 | In review | [Local verification](#d05--drawing-verification) |
 | [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | Not started | — |
 | [ ] | D05b | Scheduled Christmas, New Year’s and birthday themes | D02, D03, A15 | Not started | — |
 | [ ] | D06 | Setup and access protection | D02, D03, A2 | Not started | — |
@@ -60,9 +60,9 @@ These are concrete implementation questions, not competing architecture proposal
 |---|---|---|
 | A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 resolved: Playwright Test, playwright-bdd, a standalone Rust fixture and a separate Chromium CI job. Requiring the job for merges needs hosted evidence and separate approval. |
 | A2 | LAN-first dashboard, passkeys, multiple credentials, limited kiosk session, protected settings, reset | Session/enrollment policy, password fallback if any, WebAuthn library, RP ID/origin setup, CSRF policy, reset authorization |
-| A3 | SQLite default, UI-owned application settings, OpenBao adapter, alternate-store boundary | SQLite crate, migrations, image placement, concurrency, manager authentication/policies, bootstrap and backup procedures |
+| A3 | SQLite default, UI-owned application settings, OpenBao adapter, alternate-store boundary | SQLite crate, migrations, stroke storage layout, concurrency, manager authentication/policies, bootstrap and backup procedures |
 | A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence. D04: Jiff for server-side time calculations and FullCalendar 7.1.5 Standard for display. [Device timezone by default, optional per-browser pin](plan.md#display-timezone). [Unrestricted browsing with bounded queries](plan.md#calendar-browsing). Server-owned [five-minute and manual refresh](plan.md#calendar-connection-and-refresh) in D13. | CalDAV and event parsing libraries, cache and malformed-data policy |
-| A5 | One shared persistent whiteboard with a small tool set | Canvas dimensions/encoding, exact controls, save cadence and navigation behavior |
+| A5 | D05 resolved: [ordered strokes on adaptive white paper](plan.md#whiteboard), eight colors, three widths, flip-to-erase pen, bounded ink, undo/redo, confirmed clear, expansion and in-memory navigation. D08 saves after two idle seconds, periodically while drawing and on navigation. | D07: versioned stroke encoding and validation. D08: continuous-save interval and conflict protocol. |
 | A6 | Adaptive Playwright CLI exploration through `/explore` | CLI/package/version, fixture launch commands and runtime verification |
 | A7 | Portable executable/OCI deployment; rootless development containers with a read-only non-root app; reference Podman/Quadlet tooling | D15: production permissions, LAN hostname/TLS, startup, kiosk management and reference-host details |
 | A8 | Native OpenTelemetry Rust 0.33.x; [typed scopes](development.md#typed-telemetry) and [opt-in OTLP/HTTP protobuf export](development.md#otlp-export) | D01a and D01b decisions resolved |
@@ -198,12 +198,12 @@ Developer-workflow follow-up to D01, separate from application functionality.
 
 ### D05 — Local drawing
 
-- [ ] Implement approved small tool set with smooth local pointer input.
-- [ ] Avoid per-movement network calls and continuous idle rendering.
-- [ ] Rotate and resize after drawing. Preserve unsaved strokes and logical dimensions, verify new strokes land under the pointer and keep tools reachable.
-- [ ] Suppress drawing gestures only on the canvas; handle pointer cancellation.
-- [ ] Clean up listeners on navigation and explicitly indicate temporary drawings until D08.
-- [ ] Browser-test visible strokes/tools and navigation; retain physical touch checks for D16.
+- [x] Implement approved small tool set with smooth local pointer input.
+- [x] Avoid per-movement network calls and continuous idle rendering.
+- [x] Rotate and resize after drawing. Preserve unsaved strokes and logical dimensions, verify new strokes land under the pointer and keep tools reachable.
+- [x] Suppress drawing gestures only on the canvas; handle pointer cancellation.
+- [x] Clean up listeners on navigation and explicitly indicate temporary drawings until D08.
+- [x] Browser-test visible strokes/tools and navigation; retain physical touch checks for D16.
 
 ### D05a — Adaptive shell and landscape layouts (Christmas stretch)
 
@@ -234,7 +234,7 @@ Developer-workflow follow-up to D01, separate from application functionality.
 ### D07 — Whiteboard storage
 
 - [ ] Implement the approved single-board persistence adapter.
-- [ ] Validate actual encoding/dimensions and bound bytes/pixels.
+- [ ] Validate versioned sheet dimensions, stroke data, brushes and coordinates; bound encoded size, stroke count and total points.
 - [ ] Treat missing state as an empty board; preserve prior saved data on failed replacement.
 - [ ] Test temporary-resource replacement, corrupt data and storage failures separately from pure tests.
 - [ ] Keep persistence scoped to one shared board.
@@ -243,8 +243,8 @@ Developer-workflow follow-up to D01, separate from application functionality.
 
 - [ ] Load saved state and expose dirty/saving/saved/failed feedback.
 - [ ] Prevent older in-flight saves from overwriting newer work.
-- [ ] Implement approved navigation/save policy without relying on browser unload delivery.
-- [ ] Persist clear so reload cannot restore an older image.
+- [ ] Save after two idle seconds, periodically during drawing and immediately on navigation without blocking or depending on unload delivery. Retry automatically and on request.
+- [ ] Restore ordered strokes for undo across reloads. Keep redo session-only. Persist clear so reload cannot restore an older drawing.
 - [ ] Browser-test reopen/reload, service restart, failed save and retry.
 - [ ] Preserve current unsaved work and report failures honestly.
 
@@ -410,6 +410,10 @@ The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237
 
 `mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. The hosted run above verified successful reports; failure-only diagnostics remain to be verified.
 
+### D05 — drawing verification
+
+Local unit tests cover coordinate conversion, history, cancellation, capacity and clear. A fresh canvas fills the available space with tools below in portrait and alongside in landscape. Chromium checks confirmed the first stroke locks the sheet proportions through rotation, expansion, restore and undo to empty. Confirmed clear refits the paper to the available space. Expanded mode retains history controls and clear while hiding the brush palette. Targeted Chromium scenarios verified a stroke survives a trip to Today and browser Back, and that undo restores a mark erased after resizing to 640×320. The calendar Back and responsive navigation scenarios also passed. Separate synthetic Chromium checks exercised touch cancellation, tool selection and flipping, drawing after rotation, undo/redo, expand/restore, clear confirmation and reset, day/night modes and loss on reload. Drawing issued no network requests. The browser checks used cached Chromium with the loopback fixture; they do not establish physical touch or stylus performance (D16).
+
 ### D04 — calendar verification
 
 The [compound assertion](development.md#compound-assertions) follow-up separates calendar status, cache policy, ordering, all-day dates and daylight-saving conversion. Local verification passed `mise run check:integration` (110 Rust tests including 60 unit tests, 19 frontend tests and five Python policy tests), full Python discovery (48 including policy tests) and ten publisher tests. Browser and coverage reruns are deferred to CI.
@@ -424,7 +428,7 @@ Targeted Chromium checks verified calendar position on direct return and browser
 
 ### D02 — shell verification
 
-`feature/application-shell` implements [the touch shell](plan.md#application-shell-and-themes) under `application_shell`. Both page routes and the embedded assets are absent when disabled. No drawing, provider, settings or persistence routes are introduced. D05 will attach the actual drawing component to the page lifetime.
+`feature/application-shell` implements [the touch shell](plan.md#application-shell-and-themes) under `application_shell`. Both page routes and the embedded assets are absent when disabled. No drawing, provider, settings or persistence routes are introduced. D05 attaches the drawing component to the page lifetime.
 
 - `mise run web:install`, `mise run check` and `mise exec -- cargo build --locked --offline` passed. The suite includes 80 Rust tests and four Node display tests. `mise exec -- python3 -m unittest discover -s scripts/tests` passed 26 tests. `mise run coverage` reported 90.44% line coverage overall and 100% in `adapters/http.rs`.
 - Temporary Playwright checks in Chromium exercised the embedded build and Vite preview at 640 × 960, including retained header, link state, focus, both photographic transitions, history, persisted mode, reduced motion, failed navigation and no-JavaScript navigation. Checked narrow layout at 320 px. A delayed response verified loading state, removal of old page listeners and new listener activation with storage and View Transitions unavailable. The reusable browser harness remains D03; physical performance is not verified.
