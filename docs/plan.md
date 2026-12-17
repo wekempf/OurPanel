@@ -2,7 +2,7 @@
 
 OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen browser. Use **OurPanel** in prose and `ourpanel` for package, executable, repository and image identifiers.
 
-**Status:** the runnable HTTP/template foundation has passed hosted CI. A release decision gates the touch shell, its synthetic Today calendar, Whiteboard placeholder and embedded assets. The [local development stack](development.md#local-development-stack) includes the application, Collector and Aspire Dashboard. Live calendar synchronization, drawing, setup and production deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
+**Status:** the runnable HTTP/template foundation has passed hosted CI. A release decision gates the touch shell, its synthetic Today calendar, temporary local Whiteboard and embedded assets. The [local development stack](development.md#local-development-stack) includes the application, Collector and Aspire Dashboard. Live calendar synchronization, shared drawing persistence, setup and production deployment tooling remain planned. The exploratory skill and command wrapper exist; browser runtime validation is pending. See [development.md](development.md) for the current executable and [christmas-release.md](christmas-release.md) for progress.
 
 ## Product scope
 
@@ -64,7 +64,7 @@ Follow ports and adapters without adding abstractions that have no immediate pur
 
 ### Application shell and themes
 
-Today (`/`) is a dashboard, not just a calendar. Leave room for a larger page-specific clock and weather panel later without duplicating information in the compact shared header. Whiteboard (`/whiteboard`) will host the drawing surface. The header and navigation persist across enhanced navigation. Keep document links usable without JavaScript. The default shell currently uses bottom navigation. Its adaptive layout will keep navigation at the bottom in portrait and move it to a left rail in landscape to preserve vertical space.
+Today (`/`) is a dashboard, not just a calendar. Leave room for a larger page-specific clock and weather panel later without duplicating information in the compact shared header. Whiteboard (`/whiteboard`) hosts the local drawing surface. The header and navigation persist across enhanced navigation. Keep document links usable without JavaScript. The default shell currently uses bottom navigation. Its adaptive layout will keep navigation at the bottom in portrait and move it to a left rail in landscape to preserve vertical space.
 
 Treat theme identity, day/night choice and orientation as independent. Let themes override layout, typography and background imagery for any combination without requiring four complete designs. Use viewport media queries for the shell and container queries where individual components need to adapt. A short landscape phone and a large landscape dashboard need not use the same content density. Changes in layout must preserve the active page, focus, form values and unsaved drawings.
 
@@ -130,16 +130,18 @@ Calendar parsing libraries and cache policy remain implementation gates in the r
 
 Maintain one shared board, without per-person ownership or a gallery.
 
-- Draw locally using a small canvas/Pointer Events component.
-- Provide a small set of colors, brush widths, eraser and confirm-clear behavior.
-- Save the board on the server and restore it on entry.
-- Expose saving/saved/failure feedback and preserve unsaved work after a failed request.
-- Preserve logical coordinates and aspect ratio across presentation-size changes.
-- Bound image dimensions, payload size and retained client state.
-- Prevent an older in-flight save from overwriting newer content.
-- Remove event handlers and inactive drawing work on navigation.
+### Local interaction
 
-Canvas format/dimensions, exact tools and save timing are open implementation details. Navigation must not depend on an unreliable browser-unload request to preserve work. Clear must persist an empty board rather than resurrect an older image on refresh.
+- The authoritative drawing is an ordered sequence of pen and eraser strokes with a tool, width, pen color where applicable and sampled points. Draw incrementally with Pointer Events on white paper against a theme-colored surround. Ignore repeated coordinates. Cancel interrupted gestures without consuming ink.
+- A fresh sheet fills the available space. The first stroke fixes its logical dimensions at the current aspect ratio with 1800 units on the longer side. On resize, rotation, expansion or restore, center and uniformly scale the entire sheet, including blank margins. Surrounding space is not drawable. Undoing every stroke keeps the sheet for redo; confirmed clear releases its dimensions. Cap the backing canvas at 2560 pixels on the longer side.
+- Place drawing tools below the paper in portrait and on the right in landscape. Expansion hides the shell and drawing tools, retaining the active brush, undo, redo, clear, restore and low-ink feedback. Restore to change brushes.
+- Offer black, red, orange, yellow, green, blue, purple and brown, with fine, medium and broad widths for each tool. Tap the illustrated pen to flip between drawing and erasing. Keep the last ink color on the nib and reservoir, and retain each tool’s width independently. On entry and confirmed clear, select fine black ink with a medium eraser.
+- Bound the local drawing to 250,000 ink units: 16 per stroke plus one per retained point, including eraser strokes. Warn at 10% remaining. Exhaustion prevents new marks without dropping existing work. Undo removes a stroke and refunds ink. Redo remains available in memory until a new stroke is committed. Confirmed clear refills the reservoir and discards both histories.
+- D05 explicitly marks drawings as temporary. Keep strokes in document memory across enhanced navigation, including browser history swaps. Remove inactive event handlers. A reload or new tab starts empty; never put strokes in browser storage, URLs or telemetry.
+
+### Shared persistence (D07–D08)
+
+Persist sheet dimensions alongside the ordered strokes so the composition and undo survive a restart. Redo remains session-only. Choose the versioned wire/storage encoding and validation limits before D07. Restore on entry, save after two idle seconds and periodically during continuous input, and request an immediate save on navigation without blocking it. Do not depend on an unload request. Expose saving, saved and failure states. Preserve pending strokes in memory on failure and allow bounded automatic retries and manual retry. Prevent older saves from overwriting newer content; clearing must persist an empty board. Decide the continuous-save interval and conflict protocol before D08.
 
 ## Persistence and configuration
 

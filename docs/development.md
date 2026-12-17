@@ -2,11 +2,11 @@
 
 ## Current foundation
 
-OurPanel serves Today (`/`) with a synthetic calendar and a Whiteboard placeholder (`/whiteboard`) when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
+OurPanel serves Today (`/`) with a synthetic calendar and a [temporary drawing surface](plan.md#whiteboard) (`/whiteboard`) when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
 
 Today requires JavaScript for the interactive calendar. `GET /calendar/samples?start=2026-03-09&end=2026-03-10&zone=America%2FChicago` returns only synthetic events. Supply ISO civil dates (start inclusive, end exclusive) for up to 42 days and an IANA time zone. The server projects fixed Chicago appointments into the requested window, leaving all-day dates unchanged. Jiff bundles its zone database so the runtime image needs no host zone files. Invalid queries return 400. Refresh reloads sample data, not iCloud; there is no periodic provider job.
 
-This is a development foundation, not a usable household dashboard. Live calendar data, drawing, persistence, authentication and setup are not implemented. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
+This is a development foundation, not a usable household dashboard. Live calendar data, shared persistence, authentication and setup are not implemented. The Whiteboard keeps strokes in memory during HTMX page swaps. Reloading, closing the tab or opening another tab does not restore a drawing. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
 ## Repository layout
 

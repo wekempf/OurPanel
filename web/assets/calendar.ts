@@ -9,7 +9,7 @@ const preference = 'ourpanel.calendar.view'
 const returnKey = 'ourpanel.calendar.return'
 let returnPosition: string | null = null
 
-// HTMX history misses reload the document. Keep only the view and civil date in this tab.
+// Keep only the view and civil date in this tab, even if Whiteboard is reloaded.
 function takeReturnPosition() {
   let position = returnPosition
   returnPosition = null

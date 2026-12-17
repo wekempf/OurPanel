@@ -3,6 +3,7 @@
 @import 'fullcalendar/themes/monarch/theme.css' layer(vendor);
 @import 'fullcalendar/themes/monarch/palettes/green.css' layer(vendor);
 @import './calendar.css' layer(theme);
+@import './whiteboard.css' layer(theme);
 
 @font-face {
   font-family: Inter;
@@ -150,24 +151,6 @@
   }
   #page:focus { outline: none; }
   h1 { font-size: 2em; padding-bottom: .6em; border-bottom: 1px solid var(--line); }
-  .empty {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    align-content: center;
-    gap: .8em;
-    text-align: center;
-    padding-block: 2em;
-  }
-  .empty .icon {
-    font-size: 2.5em;
-    color: var(--accent);
-    background: var(--tint);
-    padding: .55em;
-    border-radius: 50%;
-    margin-bottom: .25em;
-  }
-  .empty p { color: var(--quiet); max-inline-size: 34ch; }
   .notice {
     position: fixed;
     z-index: 1;

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":true,"timeout":10000}'>
+  <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":false,"timeout":10000}'>
   <title>{{ page.title() }} · OurPanel</title>
   <link rel="stylesheet" href="/assets/shell.css">
   <script type="module" src="/assets/app.js"></script>
@@ -37,11 +37,7 @@
       {% when Page::Today %}
       {% include "calendar.html" %}
       {% when Page::Whiteboard %}
-      <div class="empty">
-        <span class="icon" aria-hidden="true">&#xe746;</span>
-        <h2>A space for everyone</h2>
-        <p>Drawing and shared notes are not available yet.</p>
-      </div>
+      {% include "whiteboard.html" %}
       {% endmatch %}
     </article>
   </main>

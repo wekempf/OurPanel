@@ -3,6 +3,7 @@ import { effectiveMode, preference, untilNextMinute } from './display.ts'
 import { displayZone, setupPicker } from './zone-picker.ts'
 import { localDay, localTime } from './zones.ts'
 import { mountCalendar } from './calendar.ts'
+import { mountWhiteboard } from './whiteboard.ts'
 
 const key = 'ourpanel.display.mode'
 const selector = document.querySelector<HTMLSelectElement>('[data-mode-selector]')!
@@ -73,7 +74,22 @@ const content = document.querySelector<HTMLElement>('#content')!
 const loading = document.querySelector<HTMLElement>('[data-loading]')!
 const error = document.querySelector<HTMLElement>('[data-error]')!
 
+// History misses use a separate HTMX request, not the boosted navigation link.
+let historyRequest: XMLHttpRequest | undefined
+document.addEventListener('htmx:historyCacheMiss', event => {
+  historyRequest?.abort()
+  const { xhr } = (event as CustomEvent<{ xhr: XMLHttpRequest }>).detail
+  historyRequest = xhr
+  xhr.timeout = 10_000
+  xhr.addEventListener('loadend', () => {
+    if (historyRequest !== xhr) return
+    historyRequest = undefined
+    if (xhr.status < 200 || xhr.status >= 400) error.hidden = false
+  })
+})
+
 navigation.addEventListener('htmx:beforeRequest', () => {
+  historyRequest?.abort()
   error.hidden = true
   loading.hidden = false
   content.setAttribute('aria-busy', 'true')
@@ -103,6 +119,8 @@ function mountPage() {
   }, { signal: lifetime.signal })
   // Keep page-owned listeners out of the persistent shell after a swap.
   page.addEventListener('focusin', () => { error.hidden = true }, { signal: lifetime.signal })
+  const board = page.querySelector<HTMLElement>('.board')
+  if (board) mountWhiteboard(board, lifetime.signal)
   const calendar = page.querySelector<HTMLElement>('.calendar')
   updateCalendar = calendar ? mountCalendar(calendar, zone, today, lifetime.signal) : undefined
   return page
