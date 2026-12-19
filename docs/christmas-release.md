@@ -33,6 +33,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [x] | D01d | Typed runtime release decisions | D01, A11 | Done | [PR #10](https://github.com/wekempf/OurPanel/pull/10); [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49822292550); [local verification](#d01d--release-profile-verification) |
 | [x] | D01e | Reusable outbound resilience | D01a, A14 | Done | [PR #11](https://github.com/wekempf/OurPanel/pull/11); [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49833993298); [local verification](#d01e--outbound-verification) |
 | [x] | D01f | Conventional Commit enforcement | D01 | Done | [PR #9](https://github.com/wekempf/OurPanel/pull/9); [hosted verification](#d01f--commit-policy-verification) |
+| [ ] | D01g | Request Dependabot rebases | D01f | In review | [Verification](#d01g--dependabot-rebase-requests) |
 | [x] | D02 | Touch-first application shell | D01, D01d | Done | [PR #12](https://github.com/wekempf/OurPanel/pull/12), [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/49860442289), [local verification](#d02--shell-verification) |
 | [ ] | D02a | Review-focused test and coverage reporting | D02, A1 | In progress | [Verification](#d02a--reporting-verification) |
 | [ ] | D03 | Fixture browser-test harness | D02a, A1 | In progress | [Acceptance guide](acceptance.md), [verification](#d03--harness-verification) |
@@ -156,6 +157,13 @@ Developer-workflow follow-up to D01, separate from application functionality.
 - [x] Verify installation and a real local commit rejection in an isolated temporary repository.
 - [x] Restore strict required checks and verify branch protection through GitHub's API.
 - [x] Observe hosted workflow checks before claiming end-to-end enforcement.
+
+### D01g — Dependabot rebase requests
+
+[Rebase requests](development.md#keeping-dependabot-prs-current) avoid generated branch-update merge messages under strict up-to-date checks. A read-only comparison against hosted PRs selected behind PR #21 and skipped #20. Live verification requires the maintainer secret and a push to `main` after publication.
+
+- [x] Check bot and repository identity, stale runs, head changes and duplicate requests locally.
+- [ ] Verify an automated comment triggers a Dependabot rebase and fresh PR checks without merging the PR.
 
 ### D02 — Application shell
 

@@ -296,6 +296,14 @@ GitHub administration controls these protections. Local hook installation does n
 
 `.github/dependabot.yml` schedules weekly Cargo, npm and GitHub Actions updates, limited to five open version-update PRs per ecosystem, with the `chore(deps)` message prefix. It takes effect on the default branch. Dependabot alerts and security updates are enabled in GitHub; they still depend on GitHub's dependency graph and advisory coverage. No automatic merging is enabled by this configuration. Review dependency changes and correct any generated messages that exceed the project's 72-character limit.
 
+### Keeping Dependabot PRs current
+
+After a push to `main`, [Request Dependabot rebases](../.github/workflows/dependabot-rebase.yml) compares each open, same-repository Dependabot update targeting `main` against the pushed commit. It requests `@dependabot rebase` only when the PR is behind. The job serializes runs, rechecks the PR and trunk tips before commenting, and skips a matching request by the same account for the same pair of revisions. It runs only the script from `main`, never PR code. It cannot merge or force-push a branch.
+
+Dependabot requires commands from a user with push access. Configure a fine-grained personal access token from such a maintainer, scoped to **only this repository**, with **Issues: Read and write** and the automatic metadata access. No contents write permission is needed. Store it as the repository **Actions** secret `DEPENDABOT_REBASE_TOKEN`, set an expiration and rotate before expiry. The normal read-only workflow token handles discovery and comparisons. The maintainer token identifies the commenter and posts the request under that account. Without the secret, a run needing to comment fails with a setup message; it does not fall back to the Actions bot.
+
+A successful request is not proof of a rebase. Verify Dependabot's response, the new PR head and the required checks. If necessary, comment `@dependabot rebase` as a maintainer. Avoid **Update with merge commit**: its generated message fails commit policy. The workflow never requests recreation, which could discard manual edits.
+
 Mise pins, the Rust toolchain, the coverage-tool command pin and third-party license obligations need separate review; Dependabot does not cover them all. Private vulnerability reporting is enabled; the dedicated reporting email remains TBD.
 
 See [AGENTS.md](../AGENTS.md) for development policy and the [release tracker](christmas-release.md) for current acceptance evidence and unresolved decisions.
