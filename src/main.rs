@@ -100,7 +100,17 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
                 .map_err(StartupError::ListenerAddress)?;
             let shutdown = server::shutdown_signal().map_err(StartupError::SignalRegistration)?;
 
-            let router = http::router(decisions.application_shell, telemetry.clone());
+            let router = match env::current_exe() {
+                Ok(exe) => {
+                    http::with_themes(
+                        decisions.application_shell,
+                        telemetry.clone(),
+                        exe.with_file_name("themes"),
+                    )
+                    .await
+                }
+                Err(_) => http::router(decisions.application_shell, telemetry.clone()),
+            };
             Ok((listener, address, router, shutdown))
         })
         .await?;

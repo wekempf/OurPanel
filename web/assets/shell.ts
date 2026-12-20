@@ -4,9 +4,10 @@ import { displayZone, setupPicker } from './zone-picker.ts'
 import { localDay, localTime } from './zones.ts'
 import { mountCalendar } from './calendar.ts'
 import { mountWhiteboard } from './whiteboard.ts'
+import { mountThemes, themeDay } from './themes.ts'
 
 const key = 'ourpanel.display.mode'
-const selector = document.querySelector<HTMLSelectElement>('[data-mode-selector]')!
+let choice = preference(null)
 const clock = document.querySelector<HTMLTimeElement>('[data-clock]')!
 const date = document.querySelector<HTMLTimeElement>('[data-date]')!
 let zone: string
@@ -16,12 +17,14 @@ let timer: number
 
 function refresh() {
   const now = new Date()
-  const choice = preference(selector.value)
   zone = displayZone(now)
   today = localDay(now, zone)
   const hour = new Intl.DateTimeFormat('en', { timeZone: zone, hourCycle: 'h23', hour: 'numeric' })
   document.documentElement.dataset.mode = effectiveMode(choice, Number(hour.format(now)))
-  document.querySelector<HTMLElement>('[data-mode-icon]')!.dataset.symbol = choice
+  themeDay(today)
+  for (const button of document.querySelectorAll<HTMLElement>('[data-choice]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.choice === choice))
+  }
   clock.textContent = localTime(now, zone)
   date.textContent = new Intl.DateTimeFormat(undefined, {
     timeZone: zone, weekday: 'long', month: 'long', day: 'numeric',
@@ -34,21 +37,18 @@ function refresh() {
 
 function restore() {
   try {
-    selector.value = preference(localStorage.getItem(key))
+    choice = preference(localStorage.getItem(key))
   } catch {
     // Storage can be disabled on a kiosk. Keep the in-memory selection.
   }
   refresh()
 }
 
-selector.addEventListener('change', () => {
+function changeMode(value: string) {
+  choice = preference(value)
   refresh()
-  try {
-    localStorage.setItem(key, selector.value)
-  } catch {
-    // The change still applies for this session.
-  }
-})
+  try { localStorage.setItem(key, choice) } catch { /* Session-only preference. */ }
+}
 window.addEventListener('storage', event => {
   if (event.key === key || event.key === null) restore()
 })
@@ -88,13 +88,13 @@ document.addEventListener('htmx:historyCacheMiss', event => {
   })
 })
 
-navigation.addEventListener('htmx:beforeRequest', () => {
+document.addEventListener('htmx:beforeRequest', () => {
   historyRequest?.abort()
   error.hidden = true
   loading.hidden = false
   content.setAttribute('aria-busy', 'true')
 })
-navigation.addEventListener('htmx:afterRequest', event => {
+document.addEventListener('htmx:afterRequest', event => {
   loading.hidden = true
   content.removeAttribute('aria-busy')
   error.hidden = !(event as CustomEvent).detail.failed
@@ -107,6 +107,7 @@ document.addEventListener('htmx:beforeTransition', event => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) event.preventDefault()
 })
 
+let previous = '/'
 function mountPage() {
   const page = content.querySelector<HTMLElement>('[data-page]')!
   for (const link of navigation.querySelectorAll('a')) {
@@ -119,6 +120,18 @@ function mountPage() {
   }, { signal: lifetime.signal })
   // Keep page-owned listeners out of the persistent shell after a swap.
   page.addEventListener('focusin', () => { error.hidden = true }, { signal: lifetime.signal })
+  const appearance = page.querySelector<HTMLElement>('.appearance')
+  if (appearance) {
+    appearance.querySelector<HTMLAnchorElement>('[data-back]')!.href = previous
+    for (const button of appearance.querySelectorAll<HTMLElement>('[data-choice]')) {
+      button.setAttribute('aria-pressed', String(button.dataset.choice === choice))
+      button.addEventListener('click', () => changeMode(button.dataset.choice!), { signal: lifetime.signal })
+    }
+    appearance.hidden = false
+  } else {
+    previous = page.dataset.page === '/whiteboard' ? '/whiteboard' : '/'
+  }
+  mountThemes(appearance, lifetime.signal)
   const board = page.querySelector<HTMLElement>('.board')
   if (board) mountWhiteboard(board, lifetime.signal)
   const calendar = page.querySelector<HTMLElement>('.calendar')

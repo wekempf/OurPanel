@@ -72,7 +72,9 @@ The [default theme](themes.md) uses native CSS grid, component typography variab
 
 Non-sensitive display preferences belong to each browser, not shared application settings. Day/night selection is independent of theme selection. Automatic mode uses the effective display timezone; future inputs may include sunset calculations, external services or a light sensor. Themes may use no photograph, one shared image or distinct day and night images.
 
-Support external theme assets without rebuilding OurPanel. A scheduled birthday takes precedence over the monthly theme for one day; then resume the applicable monthly or base theme. Keep personal dates, names and artwork out of shared defaults. Preserve the selected display mode and active work across theme changes. Resolve A15 in the [release tracker](christmas-release.md) before implementation. The three release themes do not require a general-purpose template or JavaScript loader; external executable content needs a separate trust decision.
+The header gear opens Settings (`/settings`) for local display mode and preferred theme. [Theme packages](themes.md) use metadata-only TOML, CSS and local assets. Discover them beside the executable on startup, on entering Settings after five minutes and on a missing theme request. Deduplicate by stable ID; allow a single distinct package in each month or annual date directory. Scheduled packages are also manual choices. Keep personal dates, names and artwork out of shared defaults.
+
+A manual choice takes precedence for the rest of that displayed date and becomes the lasting preference. Otherwise choose the annual day, month or preferred theme in order, with a built-in fallback. Use the effective display timezone and existing clock/wake handling. Preserve the selected display mode and active work across changes. D05c supplies optional packages; installation and scheduling are operator decisions. Custom JavaScript and other executable extensions require a separate trust and lifecycle decision. No external HTML templates.
 
 ### Functional design and dependency rejection
 

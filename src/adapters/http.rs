@@ -4,6 +4,7 @@ use crate::{
 };
 use askama::Template;
 mod calendar;
+mod themes;
 use axum::{
     Router,
     extract::{MatchedPath, Path, Request},
@@ -23,6 +24,7 @@ struct Index {
 enum Page {
     Today,
     Whiteboard,
+    Settings,
 }
 
 impl Page {
@@ -30,6 +32,7 @@ impl Page {
         match self {
             Self::Today => "Today",
             Self::Whiteboard => "Whiteboard",
+            Self::Settings => "Settings",
         }
     }
 
@@ -37,11 +40,31 @@ impl Page {
         match self {
             Self::Today => "/",
             Self::Whiteboard => "/whiteboard",
+            Self::Settings => "/settings",
         }
     }
 }
 
 pub fn router(shell: Release<ApplicationShell>, telemetry: Telemetry) -> Router {
+    routes(shell, telemetry, themes::Themes::default())
+}
+
+pub async fn with_themes(
+    shell: Release<ApplicationShell>,
+    telemetry: Telemetry,
+    root: std::path::PathBuf,
+) -> Router {
+    match shell {
+        Release::Enabled(_) => routes(shell, telemetry, themes::Themes::load(root).await),
+        Release::Disabled => router(shell, telemetry),
+    }
+}
+
+fn routes(
+    shell: Release<ApplicationShell>,
+    telemetry: Telemetry,
+    themes: themes::Themes,
+) -> Router {
     let routes = Router::new().route("/health", get(|| async { "ok\n" }));
     let routes = match shell {
         Release::Enabled(ApplicationShell) => routes
@@ -50,6 +73,11 @@ pub fn router(shell: Release<ApplicationShell>, telemetry: Telemetry) -> Router 
                 Page::Whiteboard.path(),
                 get(|| async { index(Page::Whiteboard) }),
             )
+            .route(
+                Page::Settings.path(),
+                get(|| async { index(Page::Settings) }),
+            )
+            .merge(themes::routes(themes))
             .route("/calendar/samples", get(calendar::samples))
             .route("/assets/{name}", get(asset)),
         Release::Disabled => routes,

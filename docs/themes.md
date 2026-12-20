@@ -1,13 +1,62 @@
-# Default theme
+# Themes and appearance
 
-The default theme ships **inside the executable**. There is no theme installer, external script loader or runtime template override yet. See [development](development.md#toolchain-and-startup) for local preview instructions.
+The default theme ships **inside the executable**. The header gear opens **Settings → Appearance**. Change display mode independently of the preferred theme. Both apply immediately and stay in this browser. The checkmark marks the preference; the active label explains what is showing. Back returns to the previous page.
+
+## Install a theme
+
+Place a trusted theme package in `themes/` beside the executable, or mount that directory read-only in a container. Packages are optional. No installer or schedule file is necessary. In a development checkout, `mise run run` links an existing repository `themes/` directory alongside the debug executable if there is no installation there already. See [development](development.md#toolchain-and-startup) for preview instructions.
+
+```text
+themes/
+├── Coast/
+│   ├── theme.toml
+│   ├── theme.css
+│   └── preview.webp
+├── April/
+│   └── Spring/
+│       ├── theme.toml
+│       └── theme.css
+└── April-15/
+    └── Coast -> ../Coast
+```
+
+- Ordinary top-level folders are manual choices. Full English month names and `Month-Day` names (e.g. `April-5` or `April-05`) are reserved for **schedule directories**. Use real directories for these containers. Copy a package into one or link a child directory to a package. Symlink targets must also be visible inside the container. February 29 applies only in leap years.
+- The picker includes every valid package, even those installed only for a schedule. Copies and links with the same ID represent one theme. Keep copies identical; the first package encountered in sorted directory order supplies the assets. More than one distinct ID for one date or month leaves that slot unassigned and produces a warning in Settings.
+- Selecting a theme, including the built-in one, sets the persistent preference and overrides the schedule for the rest of the displayed date. On any other date, try day, then month, then preference. Without a preference use the built-in theme. The existing clock tick, wake and timezone change handlers reevaluate the date in the effective display zone without polling or reloading the page.
+- The shared in-memory catalog is built at startup when the shell is enabled. Browsers initially fetch the catalog, then request it again on entering Settings. Settings rescans if the last scan was at least five minutes ago. An unknown requested ID or missing package stylesheet triggers one immediate rescan and lookup retry. Overlapping scans share work. Other open devices do not receive pushes.
+- Remove the package and aliases to uninstall. If a theme cannot load, the built-in appearance remains available. Reopen Settings after the cache interval or restart the server to rediscover packages. For recovery from a broken stylesheet, open `/?theme=default` and select the built-in theme in Settings. Opening that URL loads a new document: temporary drawings will be lost.
+
+## Author a package
+
+`theme.toml` contains metadata, not styling or scheduling:
+
+```toml
+id = "coast"
+name = "Coast"
+author = "Example Studio"
+version = "1.0.0"
+api_version = 1
+```
+
+Keep the ID stable when renaming folders or releasing updates. Use 1–64 ASCII letters, digits, hyphens or underscores; `default` is reserved. Include a nonempty name, author and version. An optional `preview.webp` (16:9) appears on the Settings card; otherwise the picker draws a placeholder.
+
+`theme.css` loads after the embedded defaults. Selectors are unrestricted. The version 1 compatibility surface is `:root`, `:root[data-mode='day']`, `:root[data-mode='night']`, `.scenery`, the typography variables below, `--scene`, `--gap`, `--radius`, `--ink`, `--quiet`, `--accent`, `--on-accent`, `--tint`, `--paper`, `--surface` and `--line`. Other implementation selectors may change. Respect reduced motion and keep focus, controls, contrast and drawing legible in both modes.
+
+```css
+:root { --accent: #245c68; --scene: url('./images/shore.webp'); }
+:root[data-mode='night'] { --accent: #a2dbef; --scene: url('./images/moon.webp'); }
+/* Resolve the relative image URL here, not in the embedded shell stylesheet. */
+.scenery { background-image: var(--scene); }
+```
+
+Only install reviewed CSS: it can hide or rearrange the entire interface. Use relative, local asset URLs. The server serves CSS, WebP, JPEG, PNG, GIF, AVIF, SVG, WOFF/WOFF2, TTF and OTF within the resolved package. The document restricts remote resources. No external HTML templates or theme scripts run. Limit manifests to 16 KiB, entry stylesheets to 1 MiB and individual resources to 16 MiB. Discovery reads up to 512 entries per directory and up to 512 scheduled children in total. Settings indicates invalid packages and ambiguous schedules without disclosing filesystem paths.
 
 ## Display behavior
 
-- The clock, date, calendar and automatic palette use the [display timezone](plan.md#display-timezone). Automatic mode selects day from 07:00 inclusive to 19:00 exclusive. The header control also selects Day or Night. The browser stores this preference under `ourpanel.display.mode`, an optional pinned zone under `ourpanel.display.zone` and the chosen view under `ourpanel.calendar.view`. It does not store events. With storage disabled the preference lasts for the current document.
+- The clock, date, calendar and automatic palette use the [display timezone](plan.md#display-timezone). Automatic mode selects day from 07:00 inclusive to 19:00 exclusive. Settings also offers fixed Day and Night modes. The browser stores this preference under `ourpanel.display.mode`, the theme ID and selection date under `ourpanel.display.theme`, an optional pinned zone under `ourpanel.display.zone` and the chosen view under `ourpanel.calendar.view`. It does not store events. With storage disabled the preference lasts for the current document.
 - [Display policy](../web/assets/display.ts) selects a scheme independently of the theme. The theme consumes `data-mode` on the document root. The clock resynchronizes on minute boundaries and after a suspended tab becomes visible.
 - Each link works as a normal page request. HTMX selects the new page from the server-rendered response, keeps the header and navigation mounted, moves focus and updates the current link. History restores fetch the page from the server and swap the content without a document reload or a browser HTML cache. Page-specific listeners must use the page lifetime signal in [shell.ts](../web/assets/shell.ts); HTMX cleanup aborts it before removal. Whiteboard retains its drawing in document memory only. The paper stays white in both schemes; the surrounding tools follow the theme. The inline SVG pen shows ink level, color and nib size and flips to expose the eraser, without animation under reduced motion.
-- A native View Transition turns the content away for 350 ms, reveals the background and OurPanel wordmark for 500 ms, then brings in the next page over 350 ms. Timing belongs to CSS. No JavaScript delay blocks loading. Reduced motion or lack of API support skips the effect. Without JavaScript the links still work, with no live clock or mode selector.
+- A native View Transition turns the content away for 350 ms, reveals the background and OurPanel wordmark for 500 ms, then brings in the next page over 350 ms. Timing belongs to CSS. No JavaScript delay blocks loading. Reduced motion or lack of API support skips the effect. Without JavaScript the links still work, with no live clock or interactive appearance controls.
 
 ## Theme structure
 
@@ -21,9 +70,9 @@ The [calendar styles](../web/assets/calendar.css) adapt FullCalendar’s Monarch
 
 ### Scheduled themes for Christmas
 
-[D05b](christmas-release.md#d05b--scheduled-themes-required) requires three external designs: Christmas for December, New Year’s for January and a personalized birthday theme for a configured month and day each year. The birthday overrides the monthly design for one day only. Each design supports day and night independently of the date. Use the base theme when no date matches. Keep private customizations outside the build inputs and Git.
+[D05c](christmas-release.md#d05c--seasonal-packages-required) requires three external designs: Christmas for December, New Year’s for January and a personalized birthday theme for a configured month and day each year. The birthday overrides the monthly design for one day only. Each design supports day and night independently of the date. Use the preferred theme when no date matches. Keep private customizations outside the build inputs and Git.
 
-The installation and scheduling mechanism is not implemented yet. External templates and scripts need a separate trust decision. Sunset and ambient-light inputs remain future options for automatic day/night selection.
+Packages are distributed separately from the embedded default. Operators choose which packages to install and schedule. Theme JavaScript is future work; external HTML templates are not planned. Sunset and ambient-light inputs remain future options for automatic day/night selection.
 
 ## Asset sources
 

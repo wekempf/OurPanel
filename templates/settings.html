@@ -1,0 +1,19 @@
+<section class="appearance" aria-labelledby="appearance-title" hidden>
+  <a data-back href="/" hx-boost="true" hx-target="#content" hx-select="#page"
+     hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace">← Back</a>
+  <h2 id="appearance-title">Appearance</h2>
+  <div class="mode-row">
+    <h3>Display mode</h3>
+    <div role="group" aria-label="Display mode" class="modes">
+      <button data-choice="automatic"><span class="icon" data-symbol="automatic" aria-hidden="true"></span>Automatic</button>
+      <button data-choice="day"><span class="icon" data-symbol="day" aria-hidden="true"></span>Day</button>
+      <button data-choice="night"><span class="icon" data-symbol="night" aria-hidden="true"></span>Night</button>
+    </div>
+  </div>
+  <h3>Preferred theme</h3>
+  <p class="hint">Choose a theme for this device. It takes priority today. Tomorrow, scheduled themes take priority again.</p>
+  <p data-active role="status"></p>
+  <div class="theme-grid" role="group" aria-label="Preferred theme"></div>
+  <p data-warning role="alert" hidden></p>
+</section>
+<noscript>Enable JavaScript to change appearance settings.</noscript>

@@ -31,6 +31,10 @@ async fn disabled_shell_removes_the_route_for_all_methods() {
     for path in [
         "/",
         "/whiteboard",
+        "/settings",
+        "/settings/themes",
+        "/themes",
+        "/themes/spring/theme.css",
         "/calendar/samples",
         "/assets/app.js",
         "/assets/day.webp",

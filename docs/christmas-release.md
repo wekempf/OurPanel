@@ -38,9 +38,10 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D02a | Review-focused test and coverage reporting | D02, A1 | In progress | [Verification](#d02a--reporting-verification) |
 | [ ] | D03 | Fixture browser-test harness | D02a, A1 | In progress | [Acceptance guide](acceptance.md), [verification](#d03--harness-verification) |
 | [ ] | D04 | Today page with synthetic events | D02 | In progress | [PR #17 merged](https://github.com/wekempf/OurPanel/pull/17), [verification](#d04--calendar-verification); remaining acceptance checks below |
-| [ ] | D05 | Local whiteboard interaction | D02, D03, A5 | In review | [Local verification](#d05--drawing-verification) |
+| [x] | D05 | Local whiteboard interaction | D02, D03, A5 | Done | [PR #18](https://github.com/wekempf/OurPanel/pull/18), [Local verification](#d05--drawing-verification) |
 | [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | Not started | — |
-| [ ] | D05b | Scheduled Christmas, New Year’s and birthday themes | D02, D03, A15 | Not started | — |
+| [ ] | D05b | Theme system and appearance settings | D02, D03, A15 | In review | [Theme guide](themes.md), [verification](#d05b--theme-verification) |
+| [ ] | D05c | Christmas, New Year’s and birthday packages | D05b | Not started | — |
 | [ ] | D06 | Setup and access protection | D02, D03, A2 | Not started | — |
 | [ ] | D07 | Whiteboard storage adapter | D01, A3, A5 | Not started | — |
 | [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | Not started | — |
@@ -51,7 +52,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D13 | Refresh/cache and live Today wiring | D04, D09–D12, A3, A4 | Not started | — |
 | [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | Instructions and command wrapper authored; runtime validation pending |
 | [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | Not started | — |
-| [ ] | D16 | Physical acceptance and release | D01a–D01e, D05b, D08, D13–D15 | Not started | — |
+| [ ] | D16 | Physical acceptance and release | D01a–D01e, D05c, D08, D13–D15 | Not started | — |
 
 ## Implementation decisions to resolve
 
@@ -59,7 +60,7 @@ These are concrete implementation questions, not competing architecture proposal
 
 | ID | Established direction | Remaining decisions |
 |---|---|---|
-| A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 resolved: Playwright Test, playwright-bdd, a standalone Rust fixture and a separate Chromium CI job. Requiring the job for merges needs hosted evidence and separate approval. |
+| A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 resolved: Playwright Test, playwright-bdd, a standalone Rust fixture and a separate Chromium CI job. Acceptance tests are a required branch check. |
 | A2 | LAN-first dashboard, passkeys, multiple credentials, limited kiosk session, protected settings, reset | Session/enrollment policy, password fallback if any, WebAuthn library, RP ID/origin setup, CSRF policy, reset authorization |
 | A3 | SQLite default, UI-owned application settings, OpenBao adapter, alternate-store boundary | SQLite crate, migrations, stroke storage layout, concurrency, manager authentication/policies, bootstrap and backup procedures |
 | A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence. D04: Jiff for server-side time calculations and FullCalendar 7.1.5 Standard for display. [Device timezone by default, optional per-browser pin](plan.md#display-timezone). [Unrestricted browsing with bounded queries](plan.md#calendar-browsing). Server-owned [five-minute and manual refresh](plan.md#calendar-connection-and-refresh) in D13. | CalDAV and event parsing libraries, cache and malformed-data policy |
@@ -73,7 +74,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A12 | D01 resolved: Tokio, loopback default, typed startup/serve errors, SIGINT/SIGTERM with 10-second graceful drain; no application jobs | Job supervision, integration cancellation, blocking execution and broader error boundaries deferred to affected operations |
 | A13 | Rust 1.97.1 pinned for D01; locked dependencies and reproducible application builds; MIT project license recorded in `LICENSE` and Cargo metadata | Broader support policy, dependency/asset checks and release artifact policy |
 | A14 | [Outbound policy](plan.md#resilience): Tower Resilience, Tokio deadlines and capacity, one breaker per connection counting logical operations | Resolved for D01e. Paused Tokio time and zero-duration recovery tests; separate loopback HTTP verification. |
-| A15 | Three scheduled external themes, independent of day/night mode. A matching annual date overrides the month; otherwise use the month or base theme. | Asset format and installation, trusted inputs, private personalization, calendar timezone, refresh and invalid-asset handling. Resolve before D05b. |
+| A15 | Resolved: [trusted CSS packages](themes.md), metadata-only TOML, local assets, stable IDs, month and annual day containers, event-driven discovery. Browser-local preference overrides the day and month schedule on the selection date. Use the effective display zone independently of day/night. | D05c supplies three optional packages. Future executable themes and multi-package scheduling need separate decisions. |
 
 ## Definition of done for every PR
 
@@ -220,7 +221,14 @@ Developer-workflow follow-up to D01, separate from application functionality.
 - [ ] Check large dashboards, narrow phones, short landscape viewports and split windows. Avoid clipped controls and horizontal page scrolling; keep touch targets usable.
 - [ ] Apply the same checks to setup, settings and other later screens as they land. Record remaining limitations for D16; shell navigation alone does not establish full landscape support.
 
-### D05b — Scheduled themes (required)
+### D05b — Theme system and appearance settings (required)
+
+- [x] Discover optional CSS packages at startup, on stale Settings requests and on missing IDs. Deduplicate copies and links by stable ID and reject ambiguous schedules.
+- [x] Move display mode to Settings, offer a preferred theme picker with previews and show the active theme and reason.
+- [x] Preserve preferences locally and apply day, month and preferred fallback in the display timezone. Verify a manual override through midnight without losing work.
+- [x] Verify missing and malformed package fallback and recovery, timezone changes and wake.
+
+### D05c — Seasonal packages (required)
 
 - [ ] Provide distinct Christmas, New Year’s and personalizable birthday designs without rebuilding the executable. Document installation and retain asset licenses.
 - [ ] Apply Christmas throughout December and New Year’s throughout January. On the configured birthday, override the monthly theme for that day only. Use the base theme outside scheduled dates.
@@ -418,6 +426,10 @@ The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237
 
 `mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. The hosted run above verified successful reports; failure-only diagnostics remain to be verified.
 
+### D05b — theme verification
+
+Local unit checks cover schedule naming, cache age and preference precedence. Targeted temporary-directory HTTP checks verified duplicate IDs, conflicting schedules, late installation, linked packages and asset confinement. A Chromium scenario verified that the scheduled fixture stylesheet takes effect at midnight and retains a Whiteboard stroke across Settings. Synthetic Chromium checks covered a narrow phone, manual night selection and reload. With an isolated executable and theme directory, changing the pinned zone and simulating visibility after midnight updated the active stylesheet. A malformed manifest produced a warning, removal fell back to the embedded style, recovery bypassed custom CSS and a missing-ID request discovered the reinstalled package while the ordinary Settings cache was still fresh. Production artwork and physical acceptance remain separate.
+
 ### D05 — drawing verification
 
 Local unit tests cover coordinate conversion, history, cancellation, capacity and clear. A fresh canvas fills the available space with tools below in portrait and alongside in landscape. Chromium checks confirmed the first stroke locks the sheet proportions through rotation, expansion, restore and undo to empty. Confirmed clear refits the paper to the available space. Expanded mode retains history controls and clear while hiding the brush palette. Targeted Chromium scenarios verified a stroke survives a trip to Today and browser Back, and that undo restores a mark erased after resizing to 640×320. The calendar Back and responsive navigation scenarios also passed. Separate synthetic Chromium checks exercised touch cancellation, tool selection and flipping, drawing after rotation, undo/redo, expand/restore, clear confirmation and reset, day/night modes and loss on reload. Drawing issued no network requests. Initial checks used cached Chromium. The [PR #18 acceptance run](https://github.com/wekempf/OurPanel/actions/runs/50173100781) exposed a missing single-tap erasure in Chromium Headless Shell 1259. Reproduced locally with that build; explicitly painting one-point strokes as disks restored tap behavior. All 13 acceptance scenarios then passed locally on 1259. Physical touch and stylus performance remain unverified (D16).
@@ -451,7 +463,7 @@ The [PR #8 run](https://github.com/wekempf/OurPanel/actions/runs/49373142028) an
 - Message policy requires lowercase standard type and scope, a nonempty description, and at most 72 summary characters. Merge/revert messages have no exemption; imperative wording remains a review rule. CI validates new commit ranges and PR titles, without shell interpolation of event text.
 - `mise exec -- python3 -m unittest discover -s scripts/tests -v`: 25 tests pass, including identity-free validation, validator crash diagnostics, real Lefthook installation and successful/rejected Git commits in isolated temporary repositories, unchanged index/worktree on rejection, Cargo failure propagation, cocogitto type rejection, CI bypass detection and synthetic GitHub event handling. Cargo is stubbed only in hook orchestration tests; no project history is modified.
 - `mise exec -- python3 scripts/guardrails.py check` and `cargo build --locked --offline` pass against the real application: 17 Rust tests. Three warm shared-check runs took 1.13, 1.06 and 1.15 seconds (median 1.13 seconds), excluding hook dispatch/index inspection. Tooling tests took about 5.4 seconds.
-- `lefthook validate` and actionlint 1.7.7 pass. GitHub's API confirms `main` requires PRs, linear history, resolved conversations, an up-to-date branch and all three [GitHub Actions checks](development.md#hosted-repository-protection-and-dependency-updates), including for administrators. All three checks passed for [PR #9](https://github.com/wekempf/OurPanel/pull/9) and the [subsequent main push](https://github.com/wekempf/OurPanel/actions/runs/49655174138).
+- `lefthook validate` and actionlint 1.7.7 pass. GitHub's API confirms `main` requires PRs, linear history, resolved conversations, an up-to-date branch and the [required GitHub Actions checks](development.md#hosted-repository-protection-and-dependency-updates), including for administrators. All three checks passed for [PR #9](https://github.com/wekempf/OurPanel/pull/9) and the [subsequent main push](https://github.com/wekempf/OurPanel/actions/runs/49655174138).
 - `README.md` documents manually installed prerequisites, mise-managed tools, optional verification tools and per-clone hook installation. Contribution guidance and `AGENTS.md` require hook use for human/AI contributors; passing CI is not proof that local hooks ran. Only GitHub Dependabot-generated commits are exempt from local hook execution, never from CI/message checks or maintainer review.
 - Root `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` provide contributor requirements, honest pre-release security status and community expectations. GitHub private vulnerability reporting is verified enabled; dedicated security/conduct email addresses remain TBD.
 - Dependabot alerts were already enabled; security-update PRs are now enabled and verified through GitHub's API. `.github/dependabot.yml` configures weekly Cargo/GitHub Actions updates and scoped messages. Version updates await publication of the configuration on `main`. Mise/toolchain/coverage-tool pins and license review remain separate concerns.
