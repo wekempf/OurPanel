@@ -309,6 +309,15 @@ async fn invalid_calendar_queries_are_rejected_without_echoing_input() {
 }
 
 #[tokio::test]
+async fn settings_is_available_when_the_shell_is_enabled() {
+    let request = Request::get("/settings").body(Body::empty()).unwrap();
+
+    let response = router().oneshot(request).await.unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn today_returns_an_html_document() {
     let request = Request::get("/").body(Body::empty()).unwrap();
 
@@ -496,7 +505,7 @@ async fn head_has_no_body() {
 #[tokio::test]
 async fn unknown_pages_are_not_available() {
     let missing = format!("/missing-{}", Faker.fake::<u64>());
-    for path in [&missing, "/today", "/settings"] {
+    for path in [&missing, "/today"] {
         let request = Request::get(path).body(Body::empty()).unwrap();
 
         let response = router().oneshot(request).await.unwrap();
