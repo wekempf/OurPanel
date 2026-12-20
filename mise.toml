@@ -21,7 +21,16 @@ run = "npm run dev"
 
 [tasks.run]
 description = "Run the server directly, without Podman"
-run = "cargo run --locked"
+run = '''
+if [ -d themes ]; then
+  debug="${CARGO_TARGET_DIR:-target}/debug"
+  mkdir -p "$debug"
+  if [ ! -e "$debug/themes" ] && [ ! -L "$debug/themes" ]; then
+    ln -s "$PWD/themes" "$debug/themes"
+  fi
+fi
+exec cargo run --locked
+'''
 
 [tasks.dev]
 description = "Build and start OurPanel, the Collector and Aspire; verify telemetry"

@@ -1,0 +1,51 @@
+:root {
+  --ink: #142a46;
+  --quiet: #42566e;
+  --accent: #174575;
+  --on-accent: #fff9e6;
+  --tint: #f9e5b7;
+  --paper: #fffdf5;
+  --surface: #f8f2e3;
+  --scene: url('./day.webp');
+  --line: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+:root[data-mode='night'] {
+  --ink: #fff0cd;
+  --quiet: #c4ccde;
+  --accent: #f8c567;
+  --on-accent: #191d37;
+  --tint: #35435b;
+  --paper: #12243b;
+  --surface: #0d1830;
+  --scene: url('./night.webp');
+}
+
+.scenery { background-image: var(--scene); }
+
+header {
+  background: linear-gradient(110deg, var(--surface) 30%, var(--paper), var(--tint));
+  box-shadow: inset 0 -3px #b37120;
+}
+
+nav {
+  box-shadow: inset 0 3px #1b5275;
+  --badge: clamp(0px, 50% - 7.5rem, 4.5rem);
+  background-image: url('./champagne.webp'), url('./noisemaker.webp'),
+    linear-gradient(90deg, transparent calc(50% - 10rem), var(--surface) calc(50% - 6.5rem),
+      var(--surface) calc(50% + 6.5rem), transparent calc(50% + 10rem)),
+    url('./trim.webp');
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat-x;
+  background-size: var(--badge) auto, var(--badge) auto, 100% 100%, 28rem auto;
+  background-position: left 2% center, right 2% center, center, center top;
+}
+
+@media (height < 36rem), (width < 30rem) {
+  nav { background-image: url('./champagne.webp'), url('./noisemaker.webp'); }
+}
+
+.scenery span {
+  background: #102132a8;
+  padding: .2em .65em;
+  border-radius: 2em;
+}

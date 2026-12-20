@@ -1,0 +1,51 @@
+:root {
+  --ink: #203f34;
+  --quiet: #465e56;
+  --accent: #9e263a;
+  --on-accent: #fffaf0;
+  --tint: #f8dfd6;
+  --paper: #fffbf1;
+  --surface: #fbf0df;
+  --scene: url('./day.webp');
+  --line: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+:root[data-mode='night'] {
+  --ink: #fff3da;
+  --quiet: #bdd1c4;
+  --accent: #ffab9c;
+  --on-accent: #41121c;
+  --tint: #523035;
+  --paper: #172c28;
+  --surface: #10231f;
+  --scene: url('./night.webp');
+}
+
+.scenery { background-image: var(--scene); }
+
+header {
+  background: linear-gradient(110deg, var(--surface) 30%, var(--paper), var(--tint));
+  box-shadow: inset 0 -3px #21644e;
+}
+
+nav {
+  box-shadow: inset 0 3px #b33240;
+  --badge: clamp(0px, 50% - 7.5rem, 4.5rem);
+  background-image: url('./tree.webp'), url('./santa-hat.webp'),
+    linear-gradient(90deg, transparent calc(50% - 10rem), var(--surface) calc(50% - 6.5rem),
+      var(--surface) calc(50% + 6.5rem), transparent calc(50% + 10rem)),
+    url('./trim.webp');
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat-x;
+  background-size: var(--badge) auto, var(--badge) auto, 100% 100%, 28rem auto;
+  background-position: left 2% center, right 2% center, center, center top;
+}
+
+@media (height < 36rem), (width < 30rem) {
+  nav { background-image: url('./tree.webp'), url('./santa-hat.webp'); }
+}
+
+.scenery span {
+  background: #102132a8;
+  padding: .2em .65em;
+  border-radius: 2em;
+}

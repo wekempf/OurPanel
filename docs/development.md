@@ -2,7 +2,7 @@
 
 ## Current foundation
 
-OurPanel serves Today (`/`) with a synthetic calendar and a [temporary drawing surface](plan.md#whiteboard) (`/whiteboard`) when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
+OurPanel serves Today (`/`) with a synthetic calendar, a [temporary drawing surface](plan.md#whiteboard) (`/whiteboard`) and [appearance settings](themes.md) (`/settings`) when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
 
 Today requires JavaScript for the interactive calendar. `GET /calendar/samples?start=2026-03-09&end=2026-03-10&zone=America%2FChicago` returns only synthetic events. Supply ISO civil dates (start inclusive, end exclusive) for up to 42 days and an IANA time zone. The server projects fixed Chicago appointments into the requested window, leaving all-day dates unchanged. Jiff bundles its zone database so the runtime image needs no host zone files. Invalid queries return 400. Refresh reloads sample data, not iCloud; there is no periodic provider job.
 
@@ -51,6 +51,8 @@ OURPANEL_LISTEN=127.0.0.1:8080 mise run run
 ```
 
 `OURPANEL_LISTEN` accepts a numeric socket address, including IPv6 such as `[::1]:3000`. An absent value defaults to `127.0.0.1:3000`; an empty, non-Unicode or malformed value fails startup rather than silently reverting to a default. Port `0` requests an OS-assigned port. Hostname resolution is intentionally not performed. Binding a non-loopback address is explicit and is not authorization or a production deployment configuration.
+
+`/themes` returns the in-memory catalog. `/settings/themes` also checks the five-minute discovery interval. `/themes/{id}/{*name}` serves supported package assets. These routes share the shell release gate; no additional service or persistent store is necessary.
 
 For [theme development](themes.md), keep `mise run run` on its default port. In another terminal run `mise run web:dev` and open `http://127.0.0.1:5173`. Vite serves source assets with hot updates and proxies the two pages and liveness route to Axum. Restart the Rust process for template or server changes. Use the direct server on port 3000 to check the embedded build. The Vite source server is for trusted local development only; it does not enforce release toggles on source files.
 
@@ -204,7 +206,7 @@ The initial Linux baseline has 4 pure unit tests and 13 adapter/process tests. I
 `.github/workflows/check.yml` defines build/lint/test, commit-policy/hook-test and coverage jobs on GitHub-hosted Ubuntu 24.04 runners. It runs on pull requests (including title edits), pushes to `main`/`feature/**`, and manual dispatch. The build job fetches locked dependencies and runs the shared offline check script with integration tests enabled. The separate **Acceptance tests** job runs [Gherkin scenarios](acceptance.md) against the fixture executable and retains Cucumber HTML even when scenarios fail.
 
 - The toolchain and coverage-tool versions are pinned; actions use commit SHAs.
-- Check jobs have read-only repository access, no persisted Git credentials, deployment access or homelab runners. The three existing required checks still determine whether builds and tests pass. Neither coverage nor timing has a threshold.
+- Check jobs have read-only repository access, no persisted Git credentials, deployment access or homelab runners. The four [required checks](#hosted-repository-protection-and-dependency-updates) include browser acceptance. Neither coverage nor timing has a threshold.
 - Open **Test timings and line coverage** on the run summary for suite totals, slowest tests, failure/skip reasons, per-file missed lines and expandable timings. Durations are sums of individual cases, not elapsed CI time. Only the uninstrumented Rust, full Python, reporting Node and acceptance runs contribute; hook checks, doctests and instrumented Rust reruns are not counted again. Missing reports are identified, not shown as zero tests passed.
 - Download `rust`, `coverage`, `python` and `web` artifacts within seven days for JUnit, LCOV and HTML. Extract each archive before opening its HTML index. The `tests` artifact combines the four JUnit reports for Codecov, wrapping Node's top-level cases in a suite and expanding empty skip elements for parser compatibility. The review job also writes a small `review.json` on PRs.
 - [Test comment publisher](../.github/workflows/test-comment.yml): the default branch's `workflow_run` job has actions/content read and PR write. It never checks out the PR, executes its scripts or extracts archives. It matches the triggering repository, branch and current open PR head, validates limited numeric fields and test labels, then updates its own marked comment. A fork supplies data, never a target PR number. This workflow only starts after it exists on the default branch.
@@ -289,6 +291,7 @@ GitHub `main` protection requires PRs and resolved review conversations. It also
 - **Build, lint and test**
 - **Commit policy and hook tests**
 - **Coverage report (no percentage gate)**
+- **Acceptance tests**
 
 Protection applies to administrators; force pushes and branch deletion are disabled. Linear history is required. Squash and rebase merges are available; merge commits are disabled. Squash summaries default to the validated PR title. Maintainer review remains contribution policy; a second-person approval is not enforced while the repository has only one collaborator. No Dependabot status-check or branch-protection bypass is configured.
 
