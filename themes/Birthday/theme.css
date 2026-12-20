@@ -1,0 +1,53 @@
+:root {
+  --ink: #42284f;
+  --quiet: #695171;
+  --accent: #a02157;
+  --on-accent: #fff9ed;
+  --tint: #ffded9;
+  --paper: #fffaf6;
+  --surface: #ffece0;
+  --scene: url('./day.webp');
+  --line: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+:root[data-mode='night'] {
+  --ink: #fff0e2;
+  --quiet: #dcc6e7;
+  --accent: #ffa3bc;
+  --on-accent: #451633;
+  --tint: #563051;
+  --paper: #30213f;
+  --surface: #221936;
+  --scene: url('./night.webp');
+}
+
+.scenery { background-image: var(--scene); }
+
+header {
+  background: linear-gradient(110deg, var(--surface) 30%, var(--paper), var(--tint));
+  box-shadow: inset 0 -3px #008681;
+}
+
+nav {
+  box-shadow: inset 0 3px #de4971;
+  --badge: clamp(0px, 50% - 7.5rem, 4.5rem);
+  background-image: url('./cake.webp'), url('./party-hat.webp'),
+    linear-gradient(90deg, transparent calc(50% - 10rem), var(--surface) calc(50% - 6.5rem),
+      var(--surface) calc(50% + 6.5rem), transparent calc(50% + 10rem)),
+    url('./trim.webp');
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat-x;
+  background-size: var(--badge) auto, var(--badge) auto, 100% 100%, 28rem auto;
+  background-position: left 2% center, right 2% center, center, center top;
+}
+
+@media (height < 36rem), (width < 30rem) {
+  nav { background-image: url('./cake.webp'), url('./party-hat.webp'); }
+}
+
+.scenery span {
+  background: #102132a8;
+  padding: .2em .65em;
+  border-radius: 2em;
+}
+
+.scenery span::before { content: 'Happy birthday! · '; }

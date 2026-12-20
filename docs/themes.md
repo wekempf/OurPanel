@@ -70,7 +70,16 @@ The [calendar styles](../web/assets/calendar.css) adapt FullCalendar’s Monarch
 
 ### Scheduled themes for Christmas
 
-[D05c](christmas-release.md#d05c--seasonal-packages-required) requires three external designs: Christmas for December, New Year’s for January and a personalized birthday theme for a configured month and day each year. The birthday overrides the monthly design for one day only. Each design supports day and night independently of the date. Use the preferred theme when no date matches. Keep private customizations outside the build inputs and Git.
+The [Christmas](../themes/Christmas), [New Year’s](../themes/New%20Year) and [Birthday](../themes/Birthday) packages include original OurPanel illustrations, day and night palettes, navigation decorations and Settings previews. They use only local WebP files and CSS, with no third-party artwork or additional fonts. Copy any complete package into the executable’s `themes/` directory for manual selection, or use a schedule like this one (January 15 is an example):
+
+```text
+themes/
+├── December/Christmas/
+├── January/New Year/
+└── January-15/Birthday/
+```
+
+Each final directory contains `theme.toml`, `theme.css` and the artwork. The birthday replaces New Year’s for one day. January 16 restores New Year’s and February returns to the preference. To personalize a private copy, change `name` in its manifest and the greeting in `.scenery span::before` in its stylesheet. Use a distinct `id` if installing both versions. Keep private dates, greetings and artwork outside the checkout. The greeting appears only during the page turn, not when reduced motion skips the transition.
 
 Packages are distributed separately from the embedded default. Operators choose which packages to install and schedule. Theme JavaScript is future work; external HTML templates are not planned. Sunset and ambient-light inputs remain future options for automatic day/night selection.
 

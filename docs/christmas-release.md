@@ -41,7 +41,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [x] | D05 | Local whiteboard interaction | D02, D03, A5 | Done | [PR #18](https://github.com/wekempf/OurPanel/pull/18), [Local verification](#d05--drawing-verification) |
 | [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | Not started | — |
 | [ ] | D05b | Theme system and appearance settings | D02, D03, A15 | In review | [Theme guide](themes.md), [verification](#d05b--theme-verification) |
-| [ ] | D05c | Christmas, New Year’s and birthday packages | D05b | Not started | — |
+| [ ] | D05c | Christmas, New Year’s and birthday packages | D05b | In review | [Installation](themes.md#scheduled-themes-for-christmas), [verification](#d05c--seasonal-verification) |
 | [ ] | D06 | Setup and access protection | D02, D03, A2 | Not started | — |
 | [ ] | D07 | Whiteboard storage adapter | D01, A3, A5 | Not started | — |
 | [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | Not started | — |
@@ -230,8 +230,8 @@ Developer-workflow follow-up to D01, separate from application functionality.
 
 ### D05c — Seasonal packages (required)
 
-- [ ] Provide distinct Christmas, New Year’s and personalizable birthday designs without rebuilding the executable. Document installation and retain asset licenses.
-- [ ] Apply Christmas throughout December and New Year’s throughout January. On the configured birthday, override the monthly theme for that day only. Use the base theme outside scheduled dates.
+- [x] Provide distinct Christmas, New Year’s and personalizable birthday designs without rebuilding the executable. Document installation and retain asset licenses.
+- [x] Apply Christmas throughout December and New Year’s throughout January. On the configured birthday, override the monthly theme for that day only. Use the base theme outside scheduled dates.
 - [ ] Use supplied dates and synthetic personalization to test the year boundary, birthday override, next-day restoration and fallback. Verify rollover on a running dashboard and after waking from sleep.
 - [ ] Check all three designs in day and night modes on Today and Whiteboard, including readability, navigation, reduced motion and preservation of unsaved work.
 
@@ -425,6 +425,10 @@ The [summary generator](../scripts/review.py) counted 80 Rust, 32 Python and eig
 The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237) passed all jobs, including four Codecov uploads. The [PR #15 run](https://github.com/wekempf/OurPanel/actions/runs/49900389288) reported five passing scenarios in the combined JUnit report and 26 passing steps in Cucumber HTML.
 
 `mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. The hosted run above verified successful reports; failure-only diagnostics remain to be verified.
+
+### D05c — seasonal verification
+
+An isolated executable discovered all three optional packages without warnings. With a synthetic schedule and reduced motion, Chromium advanced through New Year’s midnight, then simulated waking on a birthday, the next day and February 1. The active background followed Christmas → New Year’s → Birthday → New Year’s → embedded default. Each package loaded in both day and night on Today and Whiteboard. A stroke remained undoable after schedule changes, navigation and manual selection. Physical display checks remain part of D16.
 
 ### D05b — theme verification
 
