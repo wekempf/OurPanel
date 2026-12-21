@@ -165,9 +165,9 @@ Application settings have one async-safe, UI-writable source of truth. Resolve s
 
 Release toggles have a separate configuration/provider boundary and need not be stored with application settings. Each value has one authoritative owner, not competing file and UI definitions.
 
-First-run setup initializes settings through a browser while the server remains headless. Minimal startup defaults or inputs establish the data location, listener and bootstrap connectivity. Exact bootstrap details remain to be specified.
+First-run setup initializes settings through a browser while the server remains headless. Minimal startup defaults or inputs establish the data location, optional backup root, listener and bootstrap connectivity. Exact bootstrap details remain to be specified.
 
-The planned SQLite adapter uses `tokio-rusqlite` 0.11.0 with its `rusqlite` 0.44.0 re-export, bundled SQLite and native backup support. Keep the database and WAL on a local filesystem, including for persistent container volumes. Use one writer and two reader connections, each with a dedicated worker thread. Enable WAL journaling and full synchronous durability. Run each transaction on one worker without awaiting external operations.
+The [SQLite adapter](../src/adapters/sqlite.rs) uses `tokio-rusqlite` 0.11.0 with its `rusqlite` 0.44.0 re-export, bundled SQLite and native backup support. Keep the database and WAL on a local filesystem, including for persistent container volumes. Use one writer and two reader connections, each with a dedicated worker thread. Enable WAL journaling and full synchronous durability. Run each transaction on one worker without awaiting external operations.
 
 Bound admission before submitting work to the library’s unbounded queues. Hold capacity until the worker finishes, even if the caller disconnects. Track outstanding operations, stop admitting new work on shutdown and bound the drain. A canceled caller is not evidence that a write rolled back.
 
@@ -179,7 +179,7 @@ Embed ordered, numbered SQL files in the executable. Use SQLite’s `PRAGMA user
 
 Before serving requests, check that the schema version and history agree with the embedded sequence. Reject newer versions, missing or changed history and inconsistent state. Distinguish a new database from an existing database with missing metadata. Never reopen initial setup because validation, backup or migration failed.
 
-Before upgrading an existing database, create and verify a SQLite backup. Apply the entire pending batch, including history and version updates, in one transaction. On failure roll back the batch and stop startup. A current database needs neither a migration nor an upgrade backup.
+Before upgrading an existing database, create and verify a timestamped SQLite backup. Use a writable persistent `backups/` directory beside the database by default; allow a separate backup root through bootstrap configuration. Keep five automatic snapshots, never rotate manual backups and restore only to an unused path. Follow the [storage and deployment checklist](storage.md#filesystem-and-container-checklist). Apply the entire pending batch, including history and version updates, in one transaction. On failure roll back the batch and stop startup. A current database needs neither a migration nor an upgrade backup.
 
 Prefer additive changes and document the supported rollback window for each release. Never automatically downgrade a database or restore a backup over subsequent writes. A previous executable that rejects the new schema is not a safe automatic rollback target.
 

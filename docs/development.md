@@ -107,6 +107,14 @@ The [OpenFeature adapter](../src/adapters/release.rs) evaluates the immutable pr
 
 When telemetry is enabled, inspect the startup span for `ourpanel.release.resolved`: `release.provider`, `release.source`, `release.enabled_count`, `release.disabled_count` and each `release.<key>` boolean. Configuration failures emit `ourpanel.release.failed` with a safe reason instead. No per-request evaluation or telemetry lookup is needed.
 
+## SQLite adapter
+
+The [adapter](../src/adapters/sqlite.rs) is not yet wired into server startup. The bundled build needs a C compiler, not a system SQLite installation. Use `SCHEMA.create` only for explicit provisioning, `SCHEMA.open` for existing state and `SCHEMA.restore` for recovery to a fresh path. See the [storage checklist](storage.md) for mount permissions and backup policy. `mise exec -- cargo test --locked --offline --test sqlite` exercises isolated file-backed databases.
+
+Add migrations as numbered SQL files in `src/adapters/sqlite/migrations/` and append the corresponding `include_str!` entry to `SCHEMA`. Version 1 records history. Never edit, delete or reorder released scripts. Use transactional SQL only: the adapter owns transaction boundaries, `user_version` and history. Do not issue transaction control statements, change journaling or modify history inside scripts. Test upgrades from a previous version, preservation of existing data and rollback of the complete batch.
+
+Keep SQL and worker closures within storage adapters. Reads use either of two read-only workers. Writes use a single immediate transaction. Each worker admits one operation at a time and returns `AtCapacity` rather than building an unbounded backlog. A canceled request may still commit. Do not blindly retry a write; check the saved outcome or use an idempotent operation. On shutdown, stop admission and drain with a deadline. A timeout does not reopen admission or imply rollback.
+
 ## Local development stack
 
 Use this only on a trusted local workstation with synthetic data. The stack has no login, TLS or durable telemetry store. Do not forward its ports or expose it through a tunnel. The bare server, unit tests and loopback OTLP tests do not require containers.

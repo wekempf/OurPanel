@@ -45,8 +45,8 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [x] | D05b | Theme system and appearance settings | D02, D03, A15 | Done | [PR #23](https://github.com/wekempf/OurPanel/pull/23), [verification](#d05b--theme-verification) |
 | [x] | D05c | Christmas, New Year’s and birthday packages | D05b | Done | [PR #23](https://github.com/wekempf/OurPanel/pull/23), [verification](#d05c--seasonal-verification) |
 | [ ] | D06 | Setup and access protection | D06a–D06j | In progress | [Design](access.md), [acceptance](#d06--setup-and-access-protection) |
-| [ ] | D06a | Secure development and test environment | D02, D03 fixture, A2 | In progress | [Verification](#d06a--secure-fixture-verification) |
-| [ ] | D06b | SQLite infrastructure and migrations | D01, A3 | Not started | [Storage design](plan.md#sqlite-migrations) |
+| [x] | D06a | Secure development and test environment | D02, D03 fixture, A2 | Done | [PR #24](https://github.com/wekempf/OurPanel/pull/24), [verification](#d06a--secure-fixture-verification) |
+| [ ] | D06b | SQLite infrastructure and migrations | D01, A3 | In review | [Local verification](#d06b--sqlite-verification) |
 | [ ] | D06c | Bootstrap configuration, listeners and TLS | D06a, A2 | Not started | — |
 | [ ] | D06d | User identity, roles and lifecycle | D06b, A2 | Not started | — |
 | [ ] | D06e | Sessions, authorization and CSRF | D06c, D06d | Not started | — |
@@ -76,7 +76,7 @@ These are concrete implementation questions, not competing architecture proposal
 |---|---|---|
 | A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 resolved: Playwright Test, playwright-bdd, a standalone Rust fixture and a separate Chromium CI job. Acceptance tests are a required branch check. |
 | A2 | [Access design](access.md): separate LAN and remote listeners, HTTPS authentication, WebAuthn and Argon2id policy, persistent sessions, elevation, CSRF and authorized recovery | Resolve the implementation questions in each [D06 slice](#d06--setup-and-access-protection) before starting that work. |
-| A3 | [Bundled SQLite via tokio-rusqlite](plan.md#persistence-and-configuration), one writer and two readers, bounded admission, WAL and full synchronous durability. [Native transactional migrations](plan.md#sqlite-migrations) with embedded SQL and validated history. UI-owned settings, OpenBao adapter, alternate-store boundary. | Stroke layout before D07, manager authentication/policies, bootstrap and backup procedures |
+| A3 | [Bundled SQLite via tokio-rusqlite](plan.md#persistence-and-configuration), one writer and two readers, bounded admission, WAL and full synchronous durability. [Native transactional migrations](plan.md#sqlite-migrations) with embedded SQL and validated history. [Verified pre-upgrade backup and restore to a fresh path](storage.md). UI-owned settings, OpenBao adapter, alternate-store boundary. | Stroke layout before D07, manager authentication/policies, bootstrap schema and coordinated secret-store recovery |
 | A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence. D04: Jiff for server-side time calculations and FullCalendar 7.1.5 Standard for display. [Device timezone by default, optional per-browser pin](plan.md#display-timezone). [Unrestricted browsing with bounded queries](plan.md#calendar-browsing). Server-owned [five-minute and manual refresh](plan.md#calendar-connection-and-refresh) in D13. | CalDAV and event parsing libraries, cache and malformed-data policy |
 | A5 | D05 resolved: [ordered strokes on adaptive white paper](plan.md#whiteboard), eight colors, three widths, flip-to-erase pen, bounded ink, undo/redo, confirmed clear, expansion and in-memory navigation. D08 saves after two idle seconds, periodically while drawing and on navigation. | D07: versioned stroke encoding and validation. D08: continuous-save interval and conflict protocol. |
 | A6 | Adaptive Playwright CLI exploration through `/explore` | CLI/package/version, fixture launch commands and runtime verification |
@@ -258,13 +258,13 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 #### D06a — Secure development and test environment
 
 - [x] Provide a documented loopback-only interactive HTTPS task with explicit developer trust setup. Keep bare startup and fast tests independent of certificate tools and containers.
-- [ ] Exercise synthetic LAN, remote and proxy paths with disposable certificate trust and a Chromium virtual authenticator locally and in CI. Verify registration, assertion, untrusted CA and wrong-host rejection without bypassing TLS validation.
+- [x] Exercise synthetic LAN, remote and proxy paths with disposable certificate trust and a Chromium virtual authenticator locally and in CI. Verify registration, assertion, untrusted CA and wrong-host rejection without bypassing TLS validation.
 - [x] Verify cleanup on failure, no system trust changes and no keys or sensitive browser state in retained artifacts.
 
 #### D06b — SQLite infrastructure and migrations
 
-- [ ] Establish the SQLite adapter. Verify bounded admission, concurrent claims, cancellation during writes, shutdown and backup restoration.
-- [ ] Exercise [native migrations](plan.md#sqlite-migrations) on new, current and older databases. Verify pre-upgrade backup, full batch rollback including history and version, and safe startup refusal on failed backup, altered or missing history, and newer schemas.
+- [x] Establish the SQLite adapter. Verify bounded admission, concurrent claims, cancellation during writes, shutdown and backup restoration.
+- [x] Exercise [native migrations](plan.md#sqlite-migrations) on new, current and older databases. Verify pre-upgrade backup, full batch rollback including history and version, and safe startup refusal on failed backup, altered or missing history, and newer schemas.
 
 #### D06c — Bootstrap configuration, listeners and TLS
 
@@ -388,7 +388,7 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 - [ ] Deploy local persistent telemetry with explicit retention/resources and protected endpoints.
 - [ ] Configure automatic Chromium startup and ordinary Wi-Fi/server restart recovery.
 - [ ] Configure portrait display/touch mapping; document safe shutdown and power-on. Check landscape mapping too when targeting both orientations.
-- [ ] Document persistent paths, backup/restore and operational rollback.
+- [ ] Verify the [storage deployment checklist](storage.md#filesystem-and-container-checklist) as the runtime UID: writable persistent database and backup directories, WAL sidecars, rotation, capacity, mount availability and retention after container replacement. Rehearse restore and operational rollback.
 - [ ] Verify the initial deployment remains LAN-only and keeps infrastructure interfaces private.
 
 ### D16 — Release acceptance
@@ -504,9 +504,13 @@ The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237
 
 `mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. The hosted run above verified successful reports; failure-only diagnostics remain to be verified.
 
+### D06b — SQLite verification
+
+`mise run check` passed formatting, Clippy and 113 fast tests. All 20 [file-backed SQLite tests](../tests/sqlite.rs) passed with `mise exec -- cargo test --locked --offline --test sqlite`. They cover bounded readers and writer, concurrent claims, cancellation and shutdown, migration history and rollback, backup verification and rotation, and restoration without overwriting existing state. An unusable backup directory prevented upgrade and left the previous schema usable. The adapter is not yet wired into normal server startup. Verify [persistent mounts and permissions](storage.md#filesystem-and-container-checklist) under the deployed service identity in D15.
+
 ### D06a — secure fixture verification
 
-With a disposable mkcert CA, [interactive development](development.md#secure-development) served the synthetic dashboard and expected forwarding mode at all three URLs. Temporary leaf files were gone while serving and Ctrl+C closed the listeners. The four [secure browser scenarios](acceptance.md#secure-browser-fixture) passed locally with Chromium. An induced NSS initialization failure left no temporary browser home or certificate files. The failure trace contained no private keys or trust databases. No host trust installation was needed. Hosted acceptance is pending. Production TLS, authorization and application verification of passkeys belong to later D06 slices.
+With a disposable mkcert CA, [interactive development](development.md#secure-development) served the synthetic dashboard and expected forwarding mode at all three URLs. Temporary leaf files were gone while serving and Ctrl+C closed the listeners. The four [secure browser scenarios](acceptance.md#secure-browser-fixture) passed locally with Chromium. An induced NSS initialization failure left no temporary browser home or certificate files. The failure trace contained no private keys or trust databases. No host trust installation was needed. [Hosted acceptance](https://github.com/wekempf/OurPanel/actions/runs/50851024826/job/156947786385) passed on the rebased PR. Production TLS, authorization and application verification of passkeys belong to later D06 slices.
 
 ### D05c — seasonal verification
 
