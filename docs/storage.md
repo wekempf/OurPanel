@@ -30,6 +30,12 @@ Version 3 adds `sessions` for ordinary sign-ins. The indexed key is a SHA-256 ha
 
 The adapter prunes expired records on sign-in, allowing for the five-minute activity checkpoint interval. Access checks enforce expiry independently of pruning. Memory-only state, including anonymous sessions, is never restored from a snapshot. A restored database can contain previously revoked session hashes: keep the installation offline and invalidate restored sessions before returning to service. Version 2 binaries reject version 3. The synthetic server still does not open a database.
 
+## Password storage
+
+Schema 4 stores Argon2id PHC verifiers, credential revisions and failure counters. Active account IDs key the account counters. HMAC-SHA-256 protects source addresses and unknown usernames with separate prefixes. The installation's random 32-byte key must persist outside database backups. Configure `[storage].throttle_key` for a separate restricted file; provisioning and explicit key replacement are installation operations, not a response to startup errors. Replacing the key resets address and unknown-name histories, not stored credentials. Previous binaries reject schema 4.
+
+The offline blocklist derives from [SecLists 10k most common](https://github.com/danielmiessler/SecLists/blob/913b327317496d062bcc7cace524aaad8a693be2/Passwords/Common-Credentials/10k-most-common.txt) ([MIT notice](../src/adapters/passwords/LICENSE-SecLists)). Source SHA-256: `68782d6a4a19a4768d5f15dd66bd534e7a33055cc755411e33f16d18c50fdcce`. To reproduce `src/adapters/passwords/common.bin`, split UTF-8 lines, discard empty lines, normalize NFC, lowercase and SHA-256 each UTF-8 value. Concatenate the unique 32-byte digests in byte order. This public lookup data updates with releases; it is not an account verifier.
+
 ## Upgrade and backup behavior
 
 Provision an unused database path explicitly. Opening an existing installation never creates a missing file or initializes an empty one. The caller may supply a separate backup root; otherwise the adapter uses `backups/` alongside the database. The [bootstrap configuration](bootstrap.md) accepts `storage.backups`; the server does not yet open the database.
