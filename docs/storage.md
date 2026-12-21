@@ -24,6 +24,12 @@ Version 2 adds an initially empty `accounts` table. It uses binary UUID v4 keys 
 
 The migration does not create a default administrator or authorize setup. The first-administrator operation guards against competing account inserts; it is **not** a persistent setup-completion check. Enrollment must ultimately commit the first credential and setup completion with the account. No credentials, sessions or invitation tokens are stored by this migration. Account records and any backups containing them are private. Version 1 binaries reject version 2; use the [rollback procedure](#restore-and-rollback) rather than dropping the table.
 
+## Session schema
+
+Version 3 adds `sessions` for ordinary sign-ins. The indexed key is a SHA-256 hash of a random bearer token. A separate opaque device ID identifies the session for revocation; it is not a credential. Store the account reference, creation and last-activity times, and role revision. The session lookup checks current active membership. Role changes increment the revision even if an earlier role is later restored. Disablement and credential reset delete the account’s sessions in the account transaction; deletion cascades. Ordinary sign-in creates a new row. Rotation updates the existing hash conditionally on the previous hash and role revision.
+
+The adapter prunes expired records on sign-in, allowing for the five-minute activity checkpoint interval. Access checks enforce expiry independently of pruning. Memory-only state, including anonymous sessions, is never restored from a snapshot. A restored database can contain previously revoked session hashes: keep the installation offline and invalidate restored sessions before returning to service. Version 2 binaries reject version 3. The synthetic server still does not open a database.
+
 ## Upgrade and backup behavior
 
 Provision an unused database path explicitly. Opening an existing installation never creates a missing file or initializes an empty one. The caller may supply a separate backup root; otherwise the adapter uses `backups/` alongside the database. The [bootstrap configuration](bootstrap.md) accepts `storage.backups`; the server does not yet open the database.

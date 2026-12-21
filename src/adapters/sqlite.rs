@@ -2,6 +2,7 @@
 pub mod accounts;
 mod backup;
 mod migrations;
+mod sessions;
 
 use std::{
     io,
