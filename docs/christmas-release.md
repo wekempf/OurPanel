@@ -47,8 +47,8 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D06 | Setup and access protection | D06a–D06j | In progress | [Design](access.md), [acceptance](#d06--setup-and-access-protection) |
 | [x] | D06a | Secure development and test environment | D02, D03 fixture, A2 | Done | [PR #24](https://github.com/wekempf/OurPanel/pull/24), [verification](#d06a--secure-fixture-verification) |
 | [x] | D06b | SQLite infrastructure and migrations | D01, A3 | Done | [PR #25](https://github.com/wekempf/OurPanel/pull/25), [verification](#d06b--sqlite-verification), [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/50863084105) |
-| [ ] | D06c | Bootstrap configuration, listeners and TLS | D06a, A2 | In review | [Configuration](bootstrap.md), [local verification](#d06c--listener-verification) |
-| [ ] | D06d | User identity, roles and lifecycle | D06b, A2 | Not started | — |
+| [x] | D06c | Bootstrap configuration, listeners and TLS | D06a, A2 | Done | [PR #26](https://github.com/wekempf/OurPanel/pull/26), [configuration](bootstrap.md), [verification](#d06c--listener-verification) |
+| [ ] | D06d | User identity, roles and lifecycle | D06b, A2 | In review | [Access design](access.md#access-and-identity), [local verification](#d06d--account-verification) |
 | [ ] | D06e | Sessions, authorization and CSRF | D06c, D06d | Not started | — |
 | [ ] | D06f | Password authentication and throttling | D06e | Not started | — |
 | [ ] | D06g | Passkey enrollment and authentication | D06e | Not started | — |
@@ -273,7 +273,7 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 
 #### D06d — Identity, roles and lifecycle
 
-- [ ] Verify role permissions, invitation, activation, disablement, reactivation and deletion. Protect the last active administrator under concurrent changes. Keep shared content intact.
+- [x] Verify role permissions, invitation, activation, disablement, reactivation and deletion. Protect the last active administrator under concurrent changes. Keep shared content intact.
 
 #### D06e — Sessions, authorization and CSRF
 
@@ -504,6 +504,10 @@ The [summary generator](../scripts/review.py) counted 80 Rust, 32 Python and eig
 The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237) passed all jobs, including four Codecov uploads. The [PR #15 run](https://github.com/wekempf/OurPanel/actions/runs/49900389288) reported five passing scenarios in the combined JUnit report and 26 passing steps in Cucumber HTML.
 
 `mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. The hosted run above verified successful reports; failure-only diagnostics remain to be verified.
+
+### D06d — account verification
+
+`mise run check` passed formatting, Clippy and 143 fast tests including 14 [identity tests](../src/identity/tests.rs). `mise exec -- cargo test --offline --locked --test accounts` passed all ten [SQLite account tests](../tests/accounts.rs). Independent writers raced first-administrator creation and concurrent demotion/deletion. The tests also cover migration from version 1, username reuse, malformed identities and preservation of a synthetic shared record. No account routes are enabled. Session and credential invalidation, enrollment links and administration UI remain follow-up work in D06e–D06j.
 
 ### D06c — listener verification
 

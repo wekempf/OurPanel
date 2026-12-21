@@ -3,6 +3,7 @@
 pub mod adapters;
 pub mod application;
 mod calendar;
+pub mod identity;
 pub mod telemetry;
 
 #[cfg(test)]
