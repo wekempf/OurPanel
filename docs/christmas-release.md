@@ -44,8 +44,8 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | Not started | — |
 | [x] | D05b | Theme system and appearance settings | D02, D03, A15 | Done | [PR #23](https://github.com/wekempf/OurPanel/pull/23), [verification](#d05b--theme-verification) |
 | [x] | D05c | Christmas, New Year’s and birthday packages | D05b | Done | [PR #23](https://github.com/wekempf/OurPanel/pull/23), [verification](#d05c--seasonal-verification) |
-| [ ] | D06 | Setup and access protection | D06a–D06j | Not started | [Design](access.md), [acceptance](#d06--setup-and-access-protection) |
-| [ ] | D06a | Secure development and test environment | D02, D03 fixture, A2 | Not started | [Fixture design](access.md#secure-development-and-testing) |
+| [ ] | D06 | Setup and access protection | D06a–D06j | In progress | [Design](access.md), [acceptance](#d06--setup-and-access-protection) |
+| [ ] | D06a | Secure development and test environment | D02, D03 fixture, A2 | In progress | [Verification](#d06a--secure-fixture-verification) |
 | [ ] | D06b | SQLite infrastructure and migrations | D01, A3 | Not started | [Storage design](plan.md#sqlite-migrations) |
 | [ ] | D06c | Bootstrap configuration, listeners and TLS | D06a, A2 | Not started | — |
 | [ ] | D06d | User identity, roles and lifecycle | D06b, A2 | Not started | — |
@@ -257,9 +257,9 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 
 #### D06a — Secure development and test environment
 
-- [ ] Provide a documented loopback-only interactive HTTPS task with explicit developer trust setup. Keep bare startup and fast tests independent of certificate tools and containers.
+- [x] Provide a documented loopback-only interactive HTTPS task with explicit developer trust setup. Keep bare startup and fast tests independent of certificate tools and containers.
 - [ ] Exercise synthetic LAN, remote and proxy paths with disposable certificate trust and a Chromium virtual authenticator locally and in CI. Verify registration, assertion, untrusted CA and wrong-host rejection without bypassing TLS validation.
-- [ ] Verify cleanup on failure, no system trust changes and no keys or sensitive browser state in retained artifacts.
+- [x] Verify cleanup on failure, no system trust changes and no keys or sensitive browser state in retained artifacts.
 
 #### D06b — SQLite infrastructure and migrations
 
@@ -503,6 +503,10 @@ The [summary generator](../scripts/review.py) counted 80 Rust, 32 Python and eig
 The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237) passed all jobs, including four Codecov uploads. The [PR #15 run](https://github.com/wekempf/OurPanel/actions/runs/49900389288) reported five passing scenarios in the combined JUnit report and 26 passing steps in Cucumber HTML.
 
 `mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. The hosted run above verified successful reports; failure-only diagnostics remain to be verified.
+
+### D06a — secure fixture verification
+
+With a disposable mkcert CA, [interactive development](development.md#secure-development) served the synthetic dashboard and expected forwarding mode at all three URLs. Temporary leaf files were gone while serving and Ctrl+C closed the listeners. The four [secure browser scenarios](acceptance.md#secure-browser-fixture) passed locally with Chromium. An induced NSS initialization failure left no temporary browser home or certificate files. The failure trace contained no private keys or trust databases. No host trust installation was needed. Hosted acceptance is pending. Production TLS, authorization and application verification of passkeys belong to later D06 slices.
 
 ### D05c — seasonal verification
 

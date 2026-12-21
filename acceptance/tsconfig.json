@@ -1,5 +1,5 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["../playwright.config.ts", "steps/**/*.ts"]
+  "include": ["../playwright.config.ts", "*.ts", "steps/**/*.ts"]
 }

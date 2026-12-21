@@ -59,6 +59,19 @@ Linux may require additional browser system libraries. CI uses Playwright's `ins
 
 For adaptive exploration, run `mise run fixture`, use the exact loopback URL printed by that process with **Playwright CLI**, then stop the fixture with Ctrl+C. This is distinct from scripted Playwright Test runs. CLI provisioning and `/explore` runtime validation are tracked under D14.
 
+## Secure browser fixture
+
+Install NSS `certutil` on the Linux browser host (`libnss3-tools` on Ubuntu). It is not required for scenario generation or fast tests. After installing Chromium and fetching dependencies as above, target just the [secure scenarios](../acceptance/features/secure.feature) with:
+
+```sh
+mise run acceptance:generate
+mise exec -- npm exec --offline -- playwright test secure.feature
+```
+
+`Given an isolated browser trusts the fixture authority` launches Chromium with its own temporary home, XDG directories and NSS database. The negative variant `does not trust` omits the CA import. The fixture executable creates a short-lived CA and leaf with rcgen. The CA key stays in memory. Node loads the server key and removes its temporary file before browser launch. Teardown closes the browser and listeners and removes disposable state even on setup or assertion failure. No host trust changes, browser validation bypass or mkcert installation is involved.
+
+Chromium maps `*.panel.test` to IPv4 loopback just for this process. Three HTTPS listeners wrap the synthetic HTTP fixture. The LAN and remote simulations strip forwarding metadata; the proxy replaces it. `/fixture/transport` on the fixture executable reports the observed mode without reflecting header contents. The scenarios verify the dashboard and forwarding modes, rejection of a wrong hostname and an untrusted CA, and creation and username-free use of a virtual passkey. Browser registration and assertion here are not application-side WebAuthn verification or proof of production access policy. Do not export authenticator state or attach certificate directories to reports.
+
 ## Reports and diagnostics
 
 The **Acceptance tests** job runs independently of the fast checks, with touch input, reduced motion and no automatic retries. It checks navigation in both orientations and resizes one session without a reload. This is not a substitute for physical touch testing or full landscape layout acceptance.

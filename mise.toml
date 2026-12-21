@@ -36,6 +36,11 @@ exec cargo run --locked
 description = "Build and start OurPanel, the Collector and Aspire; verify telemetry"
 run = "python3 scripts/dev.py up"
 
+[tasks."dev:secure"]
+description = "Serve synthetic loopback HTTPS dashboards without installing trust"
+tools = { mkcert = "1.4.4" }
+run = "node acceptance/dev-secure.ts"
+
 [tasks."dev:logs"]
 description = "Follow the development stack logs"
 run = "python3 scripts/dev.py logs"
