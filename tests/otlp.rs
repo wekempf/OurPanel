@@ -436,7 +436,7 @@ async fn start_server(endpoint: &str) -> (tokio::process::Child, String) {
 async fn get(address: &str, path: &str) -> String {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut client = tokio::net::TcpStream::connect(address).await.unwrap();
-    let request = format!("GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    let request = format!("GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
     client.write_all(request.as_bytes()).await.unwrap();
     let mut response = String::new();
     client.read_to_string(&mut response).await.unwrap();
@@ -501,8 +501,11 @@ async fn fill_export_batch(address: &str) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut client = tokio::net::TcpStream::connect(address).await.unwrap();
     const BATCH_SIZE: usize = 128;
-    let mut requests = "HEAD /health HTTP/1.1\r\nHost: localhost\r\n\r\n".repeat(BATCH_SIZE - 1);
-    requests.push_str("HEAD /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+    let mut requests =
+        format!("HEAD /health HTTP/1.1\r\nHost: {address}\r\n\r\n").repeat(BATCH_SIZE - 1);
+    requests.push_str(&format!(
+        "HEAD /health HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
+    ));
     client.write_all(requests.as_bytes()).await.unwrap();
     let mut responses = String::new();
     client.read_to_string(&mut responses).await.unwrap();

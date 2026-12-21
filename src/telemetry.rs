@@ -6,8 +6,10 @@ use std::{
 
 use crate::{
     adapters::{
+        bootstrap::Role,
         outbound::{Error as OutboundError, Failure},
         release::{LoadError, PROVIDER, Source},
+        server::CertificateError,
     },
     application::release::ReleaseDecisions,
 };
@@ -92,7 +94,45 @@ enum Outcome {
     Cancelled,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum CertificateEvent {
+    Warning,
+    Urgent,
+    Critical,
+    Expired,
+    Rejected(CertificateError),
+    Renewed,
+    Recovered,
+}
+
 impl Telemetry {
+    pub(crate) fn certificate(&self, role: Role, event: CertificateEvent) {
+        let (name, severity) = match event {
+            CertificateEvent::Warning => ("ourpanel.tls.warning", Severity::Warn),
+            CertificateEvent::Urgent => ("ourpanel.tls.urgent", Severity::Warn),
+            CertificateEvent::Critical => ("ourpanel.tls.critical", Severity::Error),
+            CertificateEvent::Expired => ("ourpanel.tls.expired", Severity::Error),
+            CertificateEvent::Rejected(_) => ("ourpanel.tls.reload_failed", Severity::Error),
+            CertificateEvent::Renewed => ("ourpanel.tls.renewed", Severity::Info),
+            CertificateEvent::Recovered => ("ourpanel.tls.recovered", Severity::Info),
+        };
+        let listener = match role {
+            Role::Lan => "lan",
+            Role::Remote => "remote",
+        };
+        let message = format!("OurPanel {listener} TLS: {event:?}");
+        eprintln!("{message}");
+        if let Some(signals) = self.0.as_deref() {
+            let mut record = signals.logger.create_log_record();
+            record.set_timestamp(SystemTime::now());
+            record.set_event_name(name);
+            record.set_severity_number(severity);
+            record.add_attribute("listener", listener);
+            record.set_body(message.into());
+            signals.logger.emit(record);
+        }
+    }
+
     /// The caller owns provider lifetime and shutdown. Default telemetry is disabled.
     pub fn from_providers(
         traces: &SdkTracerProvider,

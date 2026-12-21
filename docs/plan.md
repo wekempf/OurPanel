@@ -165,7 +165,7 @@ Application settings have one async-safe, UI-writable source of truth. Resolve s
 
 Release toggles have a separate configuration/provider boundary and need not be stored with application settings. Each value has one authoritative owner, not competing file and UI definitions.
 
-First-run setup initializes settings through a browser while the server remains headless. Minimal startup defaults or inputs establish the data location, optional backup root, listener and bootstrap connectivity. Exact bootstrap details remain to be specified.
+First-run setup initializes settings through a browser while the server remains headless. Minimal startup defaults or inputs establish the data location, optional backup root, listener and bootstrap connectivity. The [listener configuration](bootstrap.md) defines file precedence, origin rules and TLS operations. Storage and setup paths are parsed but do not yet activate provisioning.
 
 The [SQLite adapter](../src/adapters/sqlite.rs) uses `tokio-rusqlite` 0.11.0 with its `rusqlite` 0.44.0 re-export, bundled SQLite and native backup support. Keep the database and WAL on a local filesystem, including for persistent container volumes. Use one writer and two reader connections, each with a dedicated worker thread. Enable WAL journaling and full synchronous durability. Run each transaction on one worker without awaiting external operations.
 
@@ -275,7 +275,7 @@ The typed operation API uses native OpenTelemetry Rust 0.33.x with no-op default
 
 GitHub hosts the repository; GitHub Actions builds and verifies changes. Keep untrusted PR jobs separate from deployment authority and homelab access.
 
-Provide an executable and OCI build, with a reference Podman/Quadlet deployment and community hosting recipes in [hardware.md](hardware.md). These examples do not restrict supported hosting to one platform. Persistent data and secrets remain outside replaceable images. Updates need health verification, revision tracking and rollback documentation.
+Plan both a standalone executable and a project-maintained OCI image using the same server and [bootstrap format](access.md#listeners-and-trust). Support a non-root container with a read-only root filesystem and [writable persistent mounts](storage.md#filesystem-and-container-checklist). Public image distribution requires separate release approval. Provide a reference Podman/Quadlet deployment and community hosting recipes in [hardware.md](hardware.md). These examples do not restrict supported hosting to one platform. Persistent data and secrets remain outside replaceable images. Updates need health verification, revision tracking and rollback documentation.
 
 Registry selection and deployment automation are open decisions. Routine app updates do not require access to the hosting platform's management interface.
 

@@ -19,7 +19,7 @@ export default defineConfig({
     host: '127.0.0.1',
     strictPort: true,
     fs: { allow: [resolve('web'), resolve('node_modules')] },
-    proxy: { '^/(whiteboard|health|calendar/samples|settings(?:/themes)?|themes(?:/.*)?)?(\\?.*)?$': 'http://127.0.0.1:3000' },
+    proxy: { '^/(whiteboard|health|calendar/samples|settings(?:/themes)?|themes(?:/.*)?)?(\\?.*)?$': { target: 'http://127.0.0.1:3000', changeOrigin: true } },
   },
   build: {
     outDir: resolve(process.env.OUT_DIR ?? 'target/web', 'shell'),

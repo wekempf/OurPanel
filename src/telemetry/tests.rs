@@ -51,6 +51,32 @@ impl Capture {
     }
 }
 
+#[test]
+fn failed_renewal_reports_the_listener_and_safe_category() {
+    let capture = Capture::default();
+    let telemetry = capture.telemetry();
+
+    telemetry.certificate(
+        Role::Remote,
+        CertificateEvent::Rejected(CertificateError::KeyMismatch),
+    );
+    let records = capture.records();
+
+    let [record] = records.as_slice() else {
+        panic!("expected one TLS event")
+    };
+    assert_eq!(
+        (record.event_name(), record.severity_number(), record.body()),
+        (
+            Some("ourpanel.tls.reload_failed"),
+            Some(Severity::Error),
+            Some(&AnyValue::from(
+                "OurPanel remote TLS: Rejected(KeyMismatch)"
+            ))
+        )
+    );
+}
+
 #[tokio::test(start_paused = true)]
 async fn failed_attempts_and_breaker_transition_belong_to_one_outbound_operation() {
     use crate::adapters::outbound::{Connection, Policy, Replay};

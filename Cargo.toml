@@ -15,6 +15,12 @@ todo = "deny"
 unimplemented = "deny"
 
 [dependencies]
+axum-server = { version = "0.9.2", features = ["tls-rustls"] }
+ipnet = "2.12.3"
+rustls = { version = "0.23.49", default-features = false, features = ["std", "tls12", "aws_lc_rs"] }
+rustls-native-certs = "0.8.5"
+url = "2.5.9"
+x509-parser = "0.18.1"
 tokio-rusqlite = { version = "0.11.0", features = ["bundled", "backup"] }
 httpdate = "1"
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
@@ -33,6 +39,7 @@ axum = { version = "0.8.9", default-features = false, features = ["http1", "matc
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 
 [dev-dependencies]
+tokio-rustls = { version = "0.26.6", default-features = false, features = ["tls12", "aws_lc_rs"] }
 rcgen = "0.14.12"
 test-that = { version = "0.6.0", default-features = false, features = ["std"] }
 tempfile = "3"

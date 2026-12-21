@@ -1,0 +1,12 @@
+# Copy beside the executable as bootstrap.toml. No remote listener.
+[lan]
+listen = "127.0.0.1:3000"
+transport = "http"
+
+# Paths for later provisioning and setup. No database or code is read yet.
+[storage]
+database = "/var/lib/ourpanel/ourpanel.sqlite3"
+backups = "/var/backups/ourpanel"
+
+[setup]
+code_file = "/run/secrets/ourpanel-setup"

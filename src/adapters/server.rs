@@ -1,3 +1,9 @@
+mod listeners;
+mod tls;
+
+pub use listeners::{BindError, Listeners, development_router};
+pub use tls::Error as CertificateError;
+
 use std::{error::Error, fmt, future::IntoFuture, io, time::Duration};
 
 use axum::Router;
@@ -40,11 +46,14 @@ pub async fn serve(
     grace_period: Duration,
 ) -> Result<(), ServeError> {
     let (stop, stopped) = oneshot::channel();
-    let server = axum::serve(listener, router)
-        .with_graceful_shutdown(async {
-            let _ = stopped.await;
-        })
-        .into_future();
+    let server = axum::serve(
+        listener,
+        router.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .with_graceful_shutdown(async {
+        let _ = stopped.await;
+    })
+    .into_future();
     tokio::pin!(server, shutdown);
 
     tokio::select! {
