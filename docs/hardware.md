@@ -23,12 +23,12 @@ Landscape and portrait are both intended layout options. The Christmas release p
 ### Application host
 
 - A supported executable build or OCI image for the host architecture, once published. Image architecture availability must be checked per release; the browser client's architecture does not determine server architecture.
-- Writable persistent storage for application state and the selected storage adapter; the default is SQLite.
+- Persistent **writable directories** for database state and upgrade backups. For SQLite, mount the directory, not just the database file. Check [service permissions, filesystem requirements, backup capacity and restore](storage.md#filesystem-and-container-checklist) before deployment.
 - Access to the configured secret manager and outbound HTTPS access for integrations such as iCloud.
 - A documented service lifecycle, network/TLS configuration and backups.
 - Additional resources for optional telemetry and secret-management services. Their footprint is separate from that of the application.
 
-Do not place SQLite on an arbitrary NAS/network share without verifying the library/filesystem locking and durability requirements. Prefer storage local to the application runtime with a deliberate backup strategy.
+Keep the live SQLite database and WAL local to the application runtime, including on NAS hosts. A separate persistent backup volume can protect against loss of the data volume.
 
 ## Reporting compatibility
 

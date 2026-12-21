@@ -4,7 +4,7 @@ This is the design for [D06](christmas-release.md#d06--setup-and-access-protecti
 
 ## Listeners and trust
 
-An optional executable-adjacent `bootstrap.toml` defines infrastructure, not household settings: listener bindings, transport, certificate and key paths, trusted proxy boundaries and an optional setup-code file. Without it, retain loopback-only startup. Never broaden exposure because configuration is invalid. The setup UI owns installation addresses, authentication policy and accounts.
+An optional executable-adjacent `bootstrap.toml` defines infrastructure, not household settings: database location, optional [backup root](storage.md), listener bindings, transport, certificate and key paths, trusted proxy boundaries and an optional setup-code file. Without it, retain loopback-only startup. Never broaden exposure because configuration is invalid. The setup UI owns installation addresses, authentication policy and accounts.
 
 Distinguish LAN and remote access by the listener accepting the connection, never by a client IP, hostname, forwarded header or viewport. Keep the LAN listener off public routes and tunnels. Only the remote listener may serve an external deployment. The initial release installation remains LAN-only.
 

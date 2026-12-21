@@ -1,0 +1,38 @@
+# SQLite storage and deployment
+
+The D06b adapter implements storage primitives. The ordinary server does **not** yet open an installation database. These are requirements for integrating it, not a production container recipe or a list of settings currently parsed by the server. The development fixture and bare server still need no database volume.
+
+## Filesystem and container checklist
+
+Use persistent local storage with SQLite locking, shared memory and durable sync. A container running on a NAS can use a suitable local volume; do not share a live database across hosts via SMB or NFS. Use one running server per installation. Stop it before moving, replacing or restoring its state.
+
+| Example path in the process namespace | Access for the service identity | Why |
+| --- | --- | --- |
+| `/var/lib/ourpanel/` | Persistent, read/write, directory traversal | Mount the **directory**, not just `ourpanel.sqlite3`. SQLite creates, locks, updates and removes adjacent `-wal`, `-shm` and journal files. |
+| `/var/lib/ourpanel/backups/` | Persistent, read/write, list, traverse, create and delete | Default beside the database. The service creates an `automatic/` subdirectory, writes and reopens a snapshot, publishes it and prunes older automatic copies. |
+| `/var/backups/ourpanel/` | Same backup permissions, if used instead | Example independent backup mount. Pass the path **inside** the container. A separate filesystem from the live database is fine. |
+| Application, static themes, bootstrap files and certificate/secret mounts | Read and traverse only; execute the binary | Database maintenance does not require writable application files, a privileged container or a writable root filesystem. Keep writable state outside the executable directory. |
+
+- Pre-create persistent mount points with ownership for the actual runtime UID/GID. With rootless containers, check the host's user namespace mapping. Verify mount flags, parent traversal, quotas and applicable security labels using the service identity, not root. Do not make the volume world-writable. Restrict directories to the service and authorized backup operators. New database and snapshot files use private permissions on Unix.
+- Check that the backup filesystem supports creating a hard link **within** the automatic directory. The service publishes a verified partial file without replacing any existing filename and syncs the directory on Unix. Reserve this directory for one database; never put manual copies or another installation's files there. Do not use a symlink to redirect a mount.
+- Provision space for the live database, growing WAL and migration work. Allow for **six** full upgrade snapshots at peak (five retained plus the new copy before rotation), incomplete files and any manual backups. Monitor free space and failed upgrades. If a separate backup volume is required, make its availability a service startup prerequisite so a missing mount cannot silently write into its underlying directory.
+- Before relying on a deployment, verify an upgrade and a restore under the real service identity. Replace the container, confirm state and backups persist, and check that a deliberately unavailable backup directory prevents an upgrade without changing saved data. Do this with synthetic copies, not live household data.
+
+## Upgrade and backup behavior
+
+Provision an unused database path explicitly. Opening an existing installation never creates a missing file or initializes an empty one. The caller may supply a separate backup root; otherwise the adapter uses `backups/` alongside the database. The bootstrap configuration for that override belongs to D06c.
+
+Startup validates `user_version` and each recorded SQL script. A current database needs no upgrade backup. Before applying pending migrations, the writer takes a SQLite `BEGIN IMMEDIATE` transaction. A separate reader copies the committed state, including WAL contents, through SQLite's backup API. This is not a raw copy of a live database file.
+
+The adapter reopens the standalone copy and checks integrity and foreign keys. It publishes successful copies in `automatic/` as `upgrade-<20-digit Unix timestamp in nanoseconds>.sqlite3`. This filename pattern is reserved; use other names for live files, restore destinations and manual snapshots. Keep the new snapshot and the four newest prior automatic snapshots. Manual snapshots are separate and have no automatic expiry. Failure to create, verify, publish or rotate a required backup blocks the upgrade. Investigate leftover `.partial` files with the service stopped; do not treat them as verified backups. If a migration fails, the entire pending batch rolls back, including version and history changes. A verified backup may remain after a failed upgrade.
+
+Upgrade snapshots are not scheduled disaster recovery. Keep independent protected backups outside the host's failure domain. Treat copies as private data, including credential records and session state. Back up the secret manager and its required configuration separately. Never put database files or backups in source control, images, telemetry or CI artifacts.
+
+## Restore and rollback
+
+1. Stop the service and preserve the current database directory intact, including sidecars. Confirm the snapshot belongs to this installation and that compatible application and secret-manager state are available.
+2. Restore through the adapter to an **unused path in a fresh private directory**. Existing destinations are refused. The adapter checks the saved schema history and verifies the copied database. Restore itself does not run upgrades or switch the running service.
+3. Test the restored copy in isolation using a compatible release. Check expected initialization, permissions and data, reconcile any secret references and address credentials or sessions revoked since the snapshot. Account for lost writes before authorizing a cutover.
+4. Select the restored directory explicitly, start one server and verify readiness and persistence. Preserve the prior state until recovery is confirmed. Do not mix sidecars from different copies.
+
+There is no automatic restore or schema downgrade. Reverting the executable alone is safe only when the prior release accepts the saved schema and configuration. An older binary that rejects the schema requires a compatible release or an explicit recovery decision.
