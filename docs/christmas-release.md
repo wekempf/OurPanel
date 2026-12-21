@@ -12,6 +12,8 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 - Persistent shared drawing, including failure feedback and protection against lost/stale saves.
 - First-run setup, protected calendar settings, passkey-capable administration and authorized reset.
 - Local deployment, startup/restart behavior, observability, resilience and verification.
+- Include the account icon and initials in D06. Schedule [D16a profile pictures](#d16a--profile-pictures) separately after required work, before weather; photo uploads do not block release.
+- Last priority, time permitting: [D17 weather and idle animation](#d17--weather-and-idle-animation-christmas-stretch). Attempt after required work is ready but before final sign-off. Defer without blocking Christmas if necessary.
 
 [PWA installability](plan.md#installable-web-app) is a separate planned deliverable, not a Christmas release requirement. It does not depend on remote access. Personal mobile access, additional organizer features and extension infrastructure follow in subsequent releases. Cached data still requires the application server and local network.
 
@@ -40,10 +42,20 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D04 | Today page with synthetic events | D02 | In progress | [PR #17 merged](https://github.com/wekempf/OurPanel/pull/17), [verification](#d04--calendar-verification); remaining acceptance checks below |
 | [x] | D05 | Local whiteboard interaction | D02, D03, A5 | Done | [PR #18](https://github.com/wekempf/OurPanel/pull/18), [Local verification](#d05--drawing-verification) |
 | [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | Not started | — |
-| [ ] | D05b | Theme system and appearance settings | D02, D03, A15 | In review | [Theme guide](themes.md), [verification](#d05b--theme-verification) |
-| [ ] | D05c | Christmas, New Year’s and birthday packages | D05b | In review | [Installation](themes.md#scheduled-themes-for-christmas), [verification](#d05c--seasonal-verification) |
-| [ ] | D06 | Setup and access protection | D02, D03, A2 | Not started | — |
-| [ ] | D07 | Whiteboard storage adapter | D01, A3, A5 | Not started | — |
+| [x] | D05b | Theme system and appearance settings | D02, D03, A15 | Done | [PR #23](https://github.com/wekempf/OurPanel/pull/23), [verification](#d05b--theme-verification) |
+| [x] | D05c | Christmas, New Year’s and birthday packages | D05b | Done | [PR #23](https://github.com/wekempf/OurPanel/pull/23), [verification](#d05c--seasonal-verification) |
+| [ ] | D06 | Setup and access protection | D06a–D06j | In progress | [Design](access.md), [acceptance](#d06--setup-and-access-protection) |
+| [ ] | D06a | Secure development and test environment | D02, D03 fixture, A2 | In progress | [Verification](#d06a--secure-fixture-verification) |
+| [ ] | D06b | SQLite infrastructure and migrations | D01, A3 | Not started | [Storage design](plan.md#sqlite-migrations) |
+| [ ] | D06c | Bootstrap configuration, listeners and TLS | D06a, A2 | Not started | — |
+| [ ] | D06d | User identity, roles and lifecycle | D06b, A2 | Not started | — |
+| [ ] | D06e | Sessions, authorization and CSRF | D06c, D06d | Not started | — |
+| [ ] | D06f | Password authentication and throttling | D06e | Not started | — |
+| [ ] | D06g | Passkey enrollment and authentication | D06e | Not started | — |
+| [ ] | D06h | First-run setup and initial administrator | D06f, D06g | Not started | — |
+| [ ] | D06i | Invitations, accounts and administration | D06h | Not started | — |
+| [ ] | D06j | Recovery and operational verification | D06i | Not started | — |
+| [ ] | D07 | Whiteboard storage adapter | D06b, A3, A5 | Not started | — |
 | [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | Not started | — |
 | [ ] | D09 | Calendar normalization and recurrence | D04, A4 | Not started | — |
 | [ ] | D10 | Private CalDAV discovery/read adapter | D09, D01e, A4 | Not started | — |
@@ -53,6 +65,8 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | Instructions and command wrapper authored; runtime validation pending |
 | [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | Not started | — |
 | [ ] | D16 | Physical acceptance and release | D01a–D01e, D05c, D08, D13–D15 | Not started | — |
+| [ ] | D16a | Profile pictures with live crop preview (lower priority) | D06, A17 | Not started | [Design](plan.md#account-identity-and-profile-pictures) |
+| [ ] | D17 | Weather indicator, detail panel and idle animation (final stretch) | D05c, D08, D13, A16 | Not started | [Design](plan.md#weather-and-idle-display) |
 
 ## Implementation decisions to resolve
 
@@ -61,8 +75,8 @@ These are concrete implementation questions, not competing architecture proposal
 | ID | Established direction | Remaining decisions |
 |---|---|---|
 | A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 resolved: Playwright Test, playwright-bdd, a standalone Rust fixture and a separate Chromium CI job. Acceptance tests are a required branch check. |
-| A2 | LAN-first dashboard, passkeys, multiple credentials, limited kiosk session, protected settings, reset | Session/enrollment policy, password fallback if any, WebAuthn library, RP ID/origin setup, CSRF policy, reset authorization |
-| A3 | SQLite default, UI-owned application settings, OpenBao adapter, alternate-store boundary | SQLite crate, migrations, stroke storage layout, concurrency, manager authentication/policies, bootstrap and backup procedures |
+| A2 | [Access design](access.md): separate LAN and remote listeners, HTTPS authentication, WebAuthn and Argon2id policy, persistent sessions, elevation, CSRF and authorized recovery | Resolve the implementation questions in each [D06 slice](#d06--setup-and-access-protection) before starting that work. |
+| A3 | [Bundled SQLite via tokio-rusqlite](plan.md#persistence-and-configuration), one writer and two readers, bounded admission, WAL and full synchronous durability. [Native transactional migrations](plan.md#sqlite-migrations) with embedded SQL and validated history. UI-owned settings, OpenBao adapter, alternate-store boundary. | Stroke layout before D07, manager authentication/policies, bootstrap and backup procedures |
 | A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence. D04: Jiff for server-side time calculations and FullCalendar 7.1.5 Standard for display. [Device timezone by default, optional per-browser pin](plan.md#display-timezone). [Unrestricted browsing with bounded queries](plan.md#calendar-browsing). Server-owned [five-minute and manual refresh](plan.md#calendar-connection-and-refresh) in D13. | CalDAV and event parsing libraries, cache and malformed-data policy |
 | A5 | D05 resolved: [ordered strokes on adaptive white paper](plan.md#whiteboard), eight colors, three widths, flip-to-erase pen, bounded ink, undo/redo, confirmed clear, expansion and in-memory navigation. D08 saves after two idle seconds, periodically while drawing and on navigation. | D07: versioned stroke encoding and validation. D08: continuous-save interval and conflict protocol. |
 | A6 | Adaptive Playwright CLI exploration through `/explore` | CLI/package/version, fixture launch commands and runtime verification |
@@ -75,6 +89,8 @@ These are concrete implementation questions, not competing architecture proposal
 | A13 | Rust 1.97.1 pinned for D01; locked dependencies and reproducible application builds; MIT project license recorded in `LICENSE` and Cargo metadata | Broader support policy, dependency/asset checks and release artifact policy |
 | A14 | [Outbound policy](plan.md#resilience): Tower Resilience, Tokio deadlines and capacity, one breaker per connection counting logical operations | Resolved for D01e. Paused Tokio time and zero-duration recovery tests; separate loopback HTTP verification. |
 | A15 | Resolved: [trusted CSS packages](themes.md), metadata-only TOML, local assets, stable IDs, month and annual day containers, event-driven discovery. Browser-local preference overrides the day and month schedule on the selection date. Use the effective display zone independently of day/night. | D05c supplies three optional packages. Future executable themes and multi-package scheduling need separate decisions. |
+| A16 | Compact header weather beside the clock, no navigation item; weather-responsive CSS only during inactivity | Approve source, location privacy, units, refresh and stale policy, panel contents, versioned theme state and idle timing before implementation. Apply A14 to external calls. |
+| A17 | Browser-local crop, live header-size preview, transparent 128 × 128 PNG, private SQLite storage | Choose server image library, supported input formats, source and upload limits, bounded decoding and cache invalidation before D16a. |
 
 ## Definition of done for every PR
 
@@ -232,20 +248,64 @@ Developer-workflow follow-up to D01, separate from application functionality.
 
 - [x] Provide distinct Christmas, New Year’s and personalizable birthday designs without rebuilding the executable. Document installation and retain asset licenses.
 - [x] Apply Christmas throughout December and New Year’s throughout January. On the configured birthday, override the monthly theme for that day only. Use the base theme outside scheduled dates.
-- [ ] Use supplied dates and synthetic personalization to test the year boundary, birthday override, next-day restoration and fallback. Verify rollover on a running dashboard and after waking from sleep.
-- [ ] Check all three designs in day and night modes on Today and Whiteboard, including readability, navigation, reduced motion and preservation of unsaved work.
+- [x] Use supplied dates and synthetic personalization to test the year boundary, birthday override, next-day restoration and fallback. Verify rollover on a running dashboard and after waking from sleep.
+- [x] Check all three designs in day and night modes on Today and Whiteboard, including readability, navigation, reduced motion and preservation of unsaved work.
 
 ### D06 — Setup and access protection
 
-- [ ] Define kiosk/admin capabilities and implement passkey setup with a maintained library.
-- [ ] Configure installation-specific HTTPS origins/RP ID and document hostname-change implications.
-- [ ] Serve bootstrap-only UI while uninitialized; document first-claim risk and recommend setup before external publication.
-- [ ] Claim atomically, persist initialization, and never reopen setup on dependency errors.
-- [ ] Support multiple labeled passkeys and authorized individual revocation; define last-key behavior.
-- [ ] Provide host-authorized reset/re-enrollment with explicit old credential/session invalidation.
-- [ ] Enforce authorization and CSRF/origin/session policy on server endpoints.
-- [ ] Make protected settings touch-usable; test direct requests, expiration and rejected mutations.
-- [ ] Document trusted HTTPS/enrollment prerequisites for the deployed kiosk.
+Use the [access design](access.md). Keep each slice independently reviewable. Gate incomplete behavior, including routes and background work. Never expose private data through a disabled protection path. Verify the combined policy before marking D06 complete.
+
+#### D06a — Secure development and test environment
+
+- [x] Provide a documented loopback-only interactive HTTPS task with explicit developer trust setup. Keep bare startup and fast tests independent of certificate tools and containers.
+- [ ] Exercise synthetic LAN, remote and proxy paths with disposable certificate trust and a Chromium virtual authenticator locally and in CI. Verify registration, assertion, untrusted CA and wrong-host rejection without bypassing TLS validation.
+- [x] Verify cleanup on failure, no system trust changes and no keys or sensitive browser state in retained artifacts.
+
+#### D06b — SQLite infrastructure and migrations
+
+- [ ] Establish the SQLite adapter. Verify bounded admission, concurrent claims, cancellation during writes, shutdown and backup restoration.
+- [ ] Exercise [native migrations](plan.md#sqlite-migrations) on new, current and older databases. Verify pre-upgrade backup, full batch rollback including history and version, and safe startup refusal on failed backup, altered or missing history, and newer schemas.
+
+#### D06c — Bootstrap configuration, listeners and TLS
+
+- [ ] Settle bootstrap schema, pre-setup host validation, proxy headers, TLS trust roots and reload intervals. Verify safe defaults, invalid input, listener isolation and direct-origin rejection.
+- [ ] Test native TLS renewal, invalid replacement, handshake limits, expiry reporting and bounded shutdown with both listeners running.
+
+#### D06d — Identity, roles and lifecycle
+
+- [ ] Verify role permissions, invitation, activation, disablement, reactivation and deletion. Protect the last active administrator under concurrent changes. Keep shared content intact.
+
+#### D06e — Sessions, authorization and CSRF
+
+- [ ] Confirm elevation bounds and safe Whiteboard behavior before enabling full-document navigation. Isolate built-in security and Settings documents from custom styles.
+- [ ] Verify server-side access, origin and CSRF checks on direct requests, forms, HTMX and scripted actions, including anonymous mutations. Reject untrusted forwarding and insecure credential operations.
+- [ ] Verify cookie policy, rotation, revocation, restart, personal reauthentication and expiry. Distinguish activity from background work. Preserve LAN drafts and protect remote content on expiry.
+
+#### D06f — Password authentication and throttling
+
+- [ ] Resolve blocklist, character counting and throttle accounting. Test policy changes, generic failures, backoff and recovery without disabling passkeys.
+- [ ] Verify production-cost Argon2id parameters, salt independence, verifier bounds, rehash and shared concurrency limits in focused adapter tests.
+
+#### D06g — Passkeys
+
+- [ ] Confirm discoverable credential support. Test server-verified enrollment and sign-in, user verification, RP ID and origin restrictions, replay rejection and username-first fallback.
+- [ ] Verify multiple labeled credentials, individual revocation and last-permitted-method protection under each policy.
+
+#### D06h — First-run setup
+
+- [ ] Resolve HTTP handoff and independent host confirmation. Verify bootstrap-only access, optional setup code, HTTPS completion, attempt expiry and rejection of unauthorized remote claims.
+- [ ] Verify atomic single completion including policy, addresses and first administrator, and no reopening after restart or dependency failure. Document first-claim risks and hostname changes.
+
+#### D06i — Invitations, accounts and administration
+
+- [ ] Place [My Account](plan.md#account-identity-and-profile-pictures) beside Settings. Verify anonymous icon, signed-in initials, elevation badge and role-gated Administration navigation without requiring photo support.
+- [ ] Verify touch-friendly profile, credential and device management, session revocation, administrator elevation and exit. Exercise policy transitions, role changes and permanent deletion.
+- [ ] Test invitation confirmation, QR/link enrollment, expiration, revocation and concurrent redemption.
+
+#### D06j — Recovery and operational verification
+
+- [ ] Settle host authorization and invalidation scope. Exercise administrator reset and loss of all administrator access. Verify single-use recovery, old credential and session invalidation, data preservation and redacted audit events.
+- [ ] Document trusted HTTPS, kiosk sign-in, recovery and remaining physical-device checks for D15–D16. Verify the combined LAN/remote access matrix with synthetic data.
 
 ### D07 — Whiteboard storage
 
@@ -324,6 +384,7 @@ Developer-workflow follow-up to D01, separate from application functionality.
 - [ ] Document portable executable/OCI requirements and the reference Podman/Quadlet deployment. Put host-specific permissions, persistence, LAN/TLS and startup instructions in the hardware/hosting guide or linked recipes.
 - [ ] Maintain PR-friendly compatibility-report guidance for display clients and Proxmox/NAS/other container hosting. Label untested paths honestly; no requirement to certify all listed platforms for Christmas.
 - [ ] Resolve A10 and verify approved image/update/health/rollback flow. Split publication/deployment work into focused PRs as needed.
+- [ ] Document the executable/data layout, bounded shutdown, readiness and migration rollback window needed for [future administrator-initiated updates](plan.md#administrator-initiated-updates-post-christmas). Self-update is not required for Christmas.
 - [ ] Deploy local persistent telemetry with explicit retention/resources and protected endpoints.
 - [ ] Configure automatic Chromium startup and ordinary Wi-Fi/server restart recovery.
 - [ ] Configure portrait display/touch mapping; document safe shutdown and power-on. Check landscape mapping too when targeting both orientations.
@@ -346,6 +407,23 @@ Developer-workflow follow-up to D01, separate from application functionality.
 - [ ] Resolve A13 before public distribution.
 - [ ] Obtain release acceptance for the actual Today/whiteboard experience.
 - [ ] Record release revision/deployment evidence; repository publication actions require explicit authorization.
+
+### D16a — Profile pictures
+
+- [ ] Add optional photo selection, replacement and removal in My Account. Verify initials fallback, including when a picture fails to load.
+- [ ] Use synthetic portrait and landscape images to check orientation, circular selection, drag, pinch, keyboard controls and zoom limits. Keep live light and dark previews visible at header size during adjustments, including on narrow screens.
+- [ ] Compare the preview with the saved header avatar for framing, downsampling, transparency and badge overlap. Confirm no original photo or filename is uploaded, no upload occurs before Save, and Cancel or failed Save preserves the current picture.
+- [ ] Enforce account ownership, HTTPS and CSRF protections. Reject invalid or oversized payloads before costly processing. Verify normalized 128 × 128 PNG storage, cleared corners, smooth edges, metadata removal and persistence across restart.
+- [ ] Check replacement, removal and sign-out on a shared display. Ensure no previous user's image appears. Repeat affected D16 checks if included; otherwise keep photo support disabled.
+
+### D17 — Weather and idle animation (Christmas stretch)
+
+- [ ] Keep unfinished behavior behind a release toggle, including background work. Confirm the dashboard remains usable without a weather source.
+- [ ] Fit current conditions beside the existing clock without shrinking the calendar or crowding controls. Verify portrait and narrow layouts, touch and keyboard access, and an accessible compact label.
+- [ ] Open weather details only from the indicator. Show freshness and unavailable states honestly. Dismiss without losing focus, calendar position or unsaved ink.
+- [ ] Demonstrate distinct CSS effects for changing weather, such as drifting snow and rain along the edges, without reloading the dashboard or running theme scripts. Verify at least one seasonal package; distinguish synthetic demonstrations from live observations.
+- [ ] With controlled time, verify the proposed 3–4 minute delay, no interruption of active work, immediate cancellation without swallowing the first input, reduced motion and no animation while hidden. Reserve later idle time for photos; photo display is not required here.
+- [ ] Check readability, frame responsiveness and thermal impact on the dashboard. If included, repeat affected D16 checks on the release build; otherwise leave the feature disabled and record remaining work.
 
 ## Milestones
 
@@ -425,6 +503,10 @@ The [summary generator](../scripts/review.py) counted 80 Rust, 32 Python and eig
 The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237) passed all jobs, including four Codecov uploads. The [PR #15 run](https://github.com/wekempf/OurPanel/actions/runs/49900389288) reported five passing scenarios in the combined JUnit report and 26 passing steps in Cucumber HTML.
 
 `mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. The hosted run above verified successful reports; failure-only diagnostics remain to be verified.
+
+### D06a — secure fixture verification
+
+With a disposable mkcert CA, [interactive development](development.md#secure-development) served the synthetic dashboard and expected forwarding mode at all three URLs. Temporary leaf files were gone while serving and Ctrl+C closed the listeners. The four [secure browser scenarios](acceptance.md#secure-browser-fixture) passed locally with Chromium. An induced NSS initialization failure left no temporary browser home or certificate files. The failure trace contained no private keys or trust databases. No host trust installation was needed. Hosted acceptance is pending. Production TLS, authorization and application verification of passkeys belong to later D06 slices.
 
 ### D05c — seasonal verification
 

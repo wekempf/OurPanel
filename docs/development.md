@@ -58,6 +58,21 @@ For [theme development](themes.md), keep `mise run run` on its default port. In 
 
 The release binary is built with `mise exec -- cargo build --locked --release` and runs directly as `target/release/ourpanel`. No Node runtime, database, secret manager or container stack is needed for this foundation. Linux is the current automated validation target; other platforms are not yet verified.
 
+### Secure development
+
+For a synthetic dashboard over HTTPS, install the locked frontend packages, then run:
+
+```sh
+mise exec -- cargo fetch --locked
+mise run dev:secure
+```
+
+Open one of the printed `https://lan.localhost:<port>`, `https://remote.localhost:<port>` or `https://proxy.localhost:<port>` URLs in a browser that resolves `.localhost` to loopback, such as Chromium. Stop with Ctrl+C. The task uses the Rust acceptance fixture, not your running server. The three HTTPS listeners forward to the same ephemeral loopback HTTP fixture. Only the proxy simulation sets original HTTPS and host headers. **All three are anonymous**, not production TLS, proxy trust or authentication. Never publish their ports or use real credentials.
+
+The task uses mkcert's local development CA, creating it if needed. It removes temporary leaf files after loading them and does **not** install trust. If the browser reports an unknown issuer, stop rather than bypassing validation. Use the [isolated automated scenarios](acceptance.md#secure-browser-fixture) for a check without host trust changes.
+
+Only if you decide to trust mkcert on this workstation, run `mise exec mkcert@1.4.4 -- mkcert -install` yourself in the same environment as the browser, then restart the browser. This may require elevated permissions and affects other applications. Keep the CA private key outside the checkout and never share it. To remove that trust, use `mise exec mkcert@1.4.4 -- mkcert -uninstall`; check for other projects using the same CA first. A browser on a different host or outside a development VM may use a different trust store.
+
 ### Shutdown and failures
 
 On Unix, register SIGINT and SIGTERM handlers before announcing startup. On other platforms, use Tokio's Ctrl-C handling. Shutdown stops accepting new work and gives existing requests **10 seconds** to drain. Exceeding that deadline exits unsuccessfully; process/runtime termination ends remaining connection work. Signal and startup errors also produce a nonzero exit status.

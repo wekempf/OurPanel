@@ -19,9 +19,11 @@ Include first-run setup, protected calendar connection settings, passkey-capable
 
 Portrait is the Christmas acceptance baseline. Start responsive checks with the browser harness and develop both layouts as Today and Whiteboard gain real content. Full landscape support across the in-home application is a Christmas stretch goal, not a release blocker. Carry any incomplete landscape work into the next milestone.
 
+Ship the account icon and initials with access protection. [Profile pictures](#account-identity-and-profile-pictures) are a separate, lower-priority Christmas deliverable, ahead of weather. The final Christmas stretch goal is a [weather indicator, detail panel and idle animation](#weather-and-idle-display). Try it before release only if the required household experience is ready. It must not delay sign-off.
+
 ### Subsequent releases
 
-Extend the same application with personal mobile access, additional calendar sources and editing, tasks/chores, lists, richer shopping lists, meal planning, weather, photos and idle display. Small-screen layout work does not enable remote access or change the trust model. Detailed behavior will be specified before those features are implemented.
+Extend the same application with personal mobile access, additional calendar sources and editing, tasks/chores, lists, richer shopping lists, meal planning, expanded weather features and an idle photo display. Small-screen layout work does not enable remote access or change the trust model. Detailed behavior will be specified before those features are implemented.
 
 These first-party features run in process. Optional specialized integrations, including a Protect camera view, can use out-of-process HTML-island extensions. The core owns layout, navigation, access policy and routing; an extension owns its domain behavior, persistence and external access. The extension protocol is a later deliverable.
 
@@ -64,7 +66,7 @@ Follow ports and adapters without adding abstractions that have no immediate pur
 
 ### Application shell and themes
 
-Today (`/`) is a dashboard, not just a calendar. Leave room for a larger page-specific clock and weather panel later without duplicating information in the compact shared header. Whiteboard (`/whiteboard`) hosts the local drawing surface. The header and navigation persist across enhanced navigation. Keep document links usable without JavaScript. The default shell currently uses bottom navigation. Its adaptive layout will keep navigation at the bottom in portrait and move it to a left rail in landscape to preserve vertical space.
+Today (`/`) is a dashboard, not just a calendar. Keep the clock in the shared header, leaving the calendar its full working area. Aim to show current weather alongside the clock rather than duplicating either in the grid. Whiteboard (`/whiteboard`) hosts the local drawing surface. The header and navigation persist across enhanced navigation. Keep document links usable without JavaScript. The default shell currently uses bottom navigation. Its adaptive layout will keep navigation at the bottom in portrait and move it to a left rail in landscape to preserve vertical space.
 
 Treat theme identity, day/night choice and orientation as independent. Let themes override layout, typography and background imagery for any combination without requiring four complete designs. Use viewport media queries for the shell and container queries where individual components need to adapt. A short landscape phone and a large landscape dashboard need not use the same content density. Changes in layout must preserve the active page, focus, form values and unsaved drawings.
 
@@ -75,6 +77,16 @@ Non-sensitive display preferences belong to each browser, not shared application
 The header gear opens Settings (`/settings`) for local display mode and preferred theme. [Theme packages](themes.md) use metadata-only TOML, CSS and local assets. Discover them beside the executable on startup, on entering Settings after five minutes and on a missing theme request. Deduplicate by stable ID; allow a single distinct package in each month or annual date directory. Scheduled packages are also manual choices. Keep personal dates, names and artwork out of shared defaults.
 
 A manual choice takes precedence for the rest of that displayed date and becomes the lasting preference. Otherwise choose the annual day, month or preferred theme in order, with a built-in fallback. Use the effective display timezone and existing clock/wake handling. Preserve the selected display mode and active work across changes. D05c supplies optional packages; installation and scheduling are operator decisions. Custom JavaScript and other executable extensions require a separate trust and lifecycle decision. No external HTML templates.
+
+### Weather and idle display
+
+The planned Christmas proof of concept pairs the existing clock with a compact weather button, for example **☂ 12° · Light rain**. Keep the touch target generous even when space requires a shorter label. Give it an accessible name including the condition, temperature and unit. This is the sole entry to weather details; do not add a navigation item. Closing the panel restores focus and leaves the calendar position or drawing intact. Distinguish stale or unavailable observations from current conditions.
+
+Prove that a theme can respond to changing conditions without executable theme code. Give CSS only the display state it needs, not coordinates, credentials or provider responses. Examples include wind-blown snow drifting in from an edge, raindrops tracing the margins or a leaf crossing the display in a gust. Keep text legible and the clock, calendar and drawing usable without effects.
+
+After roughly three to four minutes without direct interaction, allow a short, non-interactive effect. Never start during a held gesture, drawing or an open dialog. Stop on the first input without consuming it, respect reduced motion and skip hidden or sleeping displays. A background refresh is not user input. Treat presence separately from interaction: someone standing nearby may be watching without touching the panel. A future idle photo display takes precedence over weather effects and does not reset the inactivity clock.
+
+Weather sourcing, the versioned CSS interface and exact idle timing are open decisions (A16). The proof can exercise simulated conditions independently of live provider access; report live and simulated verification separately.
 
 ### Functional design and dependency rejection
 
@@ -155,7 +167,21 @@ Release toggles have a separate configuration/provider boundary and need not be 
 
 First-run setup initializes settings through a browser while the server remains headless. Minimal startup defaults or inputs establish the data location, listener and bootstrap connectivity. Exact bootstrap details remain to be specified.
 
-Choose the SQLite library, migration tooling and whiteboard storage layout before their deliverables. Backups must cover persistent state and the required secret-manager configuration. Schema changes must preserve the documented deployment rollback window.
+The planned SQLite adapter uses `tokio-rusqlite` 0.11.0 with its `rusqlite` 0.44.0 re-export, bundled SQLite and native backup support. Keep the database and WAL on a local filesystem, including for persistent container volumes. Use one writer and two reader connections, each with a dedicated worker thread. Enable WAL journaling and full synchronous durability. Run each transaction on one worker without awaiting external operations.
+
+Bound admission before submitting work to the library’s unbounded queues. Hold capacity until the worker finishes, even if the caller disconnects. Track outstanding operations, stop admitting new work on shutdown and bound the drain. A canceled caller is not evidence that a write rolled back.
+
+Choose the whiteboard storage layout before D07. Test native SQLite backup and restore alongside recovery of required secret-manager configuration.
+
+### SQLite migrations
+
+Embed ordered, numbered SQL files in the executable. Use SQLite’s `PRAGMA user_version` and a migration history table recording each applied version and its SQL source, normalized to LF line endings. Released migrations are immutable; make corrections in a new migration. History comparison detects changes to applied scripts, not arbitrary changes to database contents.
+
+Before serving requests, check that the schema version and history agree with the embedded sequence. Reject newer versions, missing or changed history and inconsistent state. Distinguish a new database from an existing database with missing metadata. Never reopen initial setup because validation, backup or migration failed.
+
+Before upgrading an existing database, create and verify a SQLite backup. Apply the entire pending batch, including history and version updates, in one transaction. On failure roll back the batch and stop startup. A current database needs neither a migration nor an upgrade backup.
+
+Prefer additive changes and document the supported rollback window for each release. Never automatically downgrade a database or restore a backup over subsequent writes. A previous executable that rejects the new schema is not a safe automatic rollback target.
 
 ## Secrets, authentication and setup
 
@@ -171,31 +197,36 @@ Run OpenBao separately from the application. Support both connecting to an exist
 - Document initialization, seal/unseal, persistent storage, restart behavior, identity rotation and backup responsibilities.
 - Keep integration credentials out of logs, traces, images, browser storage and example configuration.
 
-Authentication method, policies, seal strategy and setup tooling remain design gates. Secret-manager availability must not be mistaken for application initialization state.
+OpenBao authentication, policies, seal strategy and setup tooling remain design gates. Secret-manager availability must not be mistaken for application initialization state.
 
 ### Passkeys and installed dashboards
 
-Use an established WebAuthn implementation for passkeys. Support multiple labeled passkeys with individual revocation and explicit behavior when removing the last credential.
+The [access design](access.md) defines the planned D06 security boundary. Allow anonymous ordinary household use on the LAN listener; require authentication for remote household access. Enforce permissions on the server. Use separate built-in-style documents for account, setup, settings and administration flows, without losing pending Whiteboard work.
 
-Each installation configures its own relying-party ID and allowed HTTPS origins. Establish these before enrollment; do not hardcode a deployment domain or derive authorization from arbitrary request headers. LAN and external hostname differences require an explicit origin and kiosk-session design.
+Support [passkeys, passwords or either](access.md#authentication-methods). Configure the canonical HTTPS origin, RP ID and compatible origins before enrollment. Keep [ordinary sessions, personal reauthentication and administrative elevation](access.md#sessions-and-activity) distinct. External device presence is a later extension, not an authentication method.
 
-Use an explicit limited dashboard session/device identity and separate authorization for credential administration. Enforce policy on server routes and actions, not just visible controls. Final session, enrollment and any password-fallback design remain open.
+### Account identity and profile pictures
+
+**D06 — account control.** Place My Account beside the Settings gear in the dashboard header. Use a local person font icon labeled “Sign in” when anonymous. For a signed-in user, show their initials as text in a circular background, falling back to the person icon if initials are unavailable. Use CSS for contrast in day and night themes; do not generate or store initials images. Keep the control's accessible name (“My Account”), focus indicator and touch target independent of its contents. A small shield badge and accessible status indicate active administrative elevation, not simply the administrator role. Administration remains a separate navigation item visible only to administrators.
+
+**D16a — optional profile picture.** My Account uses built-in styling and offers Change picture and, when applicable, Remove picture. A saved photo replaces the initials in the same header control. Missing, unavailable or removed pictures fall back to initials without shifting the header. Removal restores initials across sessions. No external avatar or image-processing service is involved.
+
+**Choosing the crop**
+
+1. Choose a local image or take a picture where supported. Respect image orientation. Show a large circular selection with the surrounding area dimmed. Drag to reposition the image and pinch or use a labeled zoom slider to scale it. Provide keyboard-operable positioning and zoom controls. Keep the circle inside the image bounds.
+2. Show a separate, continuously updated **header-size preview** beside or below the editor. Render at the actual account control's CSS size (target about 48 CSS pixels), not at the editor or stored image size. Show it against light and dark backgrounds, including any normal badge placement. Keep the preview visible while adjusting on narrow screens. The editor and preview use the same crop; the preview must show the final downsampling and edge treatment, not just a scaled copy of the original photo.
+3. Locally extract the selected square using Canvas, resize to 128 × 128 pixels, then apply an anti-aliased circular mask. Clear all pixels outside the circle, including hidden color data. Use that result for both the live preview and the PNG submitted on Save. Do not bake in a theme background. No image data leaves the device while choosing or adjusting a crop.
+4. Save replaces the current picture only after server confirmation. Cancel discards the draft without uploading. On failure, keep the previous picture and allow retry or cancellation without reselecting the image. Release local image resources on replacement or exit. Only the cropped result is retained; a new crop from the original requires selecting it again.
+
+**Storage and privacy.** Accept changes only for the authenticated account over HTTPS with CSRF protection. Bound the request before decoding, verify PNG format and dimensions, limit decoder memory and work, enforce the circular boundary and re-encode without metadata. Preserve partially transparent edge pixels without applying the mask twice. Store only the normalized PNG as a SQLite BLOB with the account. Protect reads, avoid stale or cross-account pictures after replacement or sign-out, and exclude image data and filenames from telemetry. Set source and upload limits and choose an image library before implementation (A17).
 
 ### Initial setup and reset
 
-Provide a low-friction bootstrap-only web UI. Recommend completing initial setup before publishing external access; an exposed first-claim endpoint can be claimed by another visitor.
-
-- Claim initial administration atomically.
-- Persist completion and close initial setup afterward.
-- Do not reopen setup on database or secret-manager failure.
-- Require an explicit host-authorized reset to enable re-enrollment.
-- Reset replaces access and invalidates the specified old credentials/sessions; it does not reveal or recover old secrets.
-
-The exact reset/enrollment authorization mechanism remains to be designed.
+Complete [first claim](access.md#first-claim) before external exposure. Require HTTPS for enrollment and commit initial administration atomically. Never reopen setup on dependency failure. Subsequent [invitations and recovery](access.md#users-and-recovery) require administrator authorization or explicit host recovery when all administrators lose access.
 
 ### External access
 
-Subsequent mobile access supports optional remote deployment with application-owned authentication and authorization. No particular tunnel or proxy provider is required. Keep private data protected on both proxied and direct-origin paths, with HTTPS and explicitly configured allowed origins. Trust forwarded headers only through a controlled proxy boundary. Telemetry and secret-manager administrative interfaces remain private. Installation-specific network choices belong in private local notes; optional community deployment recipes belong in the [hardware and hosting guide](hardware.md).
+Optional remote deployment uses the [remote listener](access.md#listeners-and-trust) with HTTPS and application-owned authentication, independent of tunnel or proxy provider. Never publish the anonymous LAN listener. Telemetry and secret-manager administrative interfaces remain private. Installation-specific network choices belong in private local notes; optional community deployment recipes belong in the [hardware and hosting guide](hardware.md).
 
 ## Release toggles and trunk-based development
 
@@ -249,6 +280,14 @@ Provide an executable and OCI build, with a reference Podman/Quadlet deployment 
 Registry selection and deployment automation are open decisions. Routine app updates do not require access to the hosting platform's management interface.
 
 Development tasks start/stop the local stack, report readiness and show logs. Normal teardown preserves data; destructive reset is explicit. Keep development bindings local by default and use synthetic data.
+
+### Administrator-initiated updates (post-Christmas)
+
+Plan for an operator-enabled update path for the main server executable only. Support standalone installations and containers that start the executable from a persistent, writable **directory**. A single-file bind mount does not support replacing that directory entry. Do not infer permission from writability. Immutable deployments can report an available version but leave installation to their deployment manager. Never require a container runtime socket.
+
+Require elevated administration to install. Show installed and available versions and release notes. Select a compatible GitHub Release artifact and verify its signature against a trusted release key before use. Check schema and configuration compatibility, drain work with a bounded deadline, retain the previous version and replace the executable atomically on the same filesystem. Keep themes, settings, credentials and data outside the replacement boundary.
+
+A stable launcher or external supervisor must be able to detect a failed start independently of the new executable. Check readiness and revision before declaring success. Roll back automatically only when the previous version can safely read the resulting state; otherwise stop and provide recovery instructions. Define the release signing and key rotation process, supervisor contract, target platforms and rollback window before implementation. This does not authorize artifact publication or deployment.
 
 ## Testing and acceptance
 

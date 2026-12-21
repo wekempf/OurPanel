@@ -120,6 +120,7 @@ jobs:
           cargo fetch --locked
           mise run web:install
           mise exec -- npm exec --offline -- playwright install --with-deps --only-shell chromium
+          sudo apt-get install -y --no-install-recommends libnss3-tools
       - name: Run Gherkin acceptance scenarios
         run: mise run acceptance
       - name: Retain scenario outcomes for review
