@@ -1,6 +1,6 @@
 # SQLite storage and deployment
 
-The D06b adapter implements storage primitives. The ordinary server does **not** yet open an installation database. These are requirements for integrating it, not a production container recipe or a list of settings currently parsed by the server. The development fixture and bare server still need no database volume.
+The SQLite adapter implements migrations, backups and [account persistence](access.md#users-and-recovery). The ordinary server parses storage paths but does **not** yet open an installation database. These are integration requirements, not a production container recipe. The development fixture and bare server still need no database volume.
 
 ## Filesystem and container checklist
 
@@ -17,6 +17,12 @@ Use persistent local storage with SQLite locking, shared memory and durable sync
 - Check that the backup filesystem supports creating a hard link **within** the automatic directory. The service publishes a verified partial file without replacing any existing filename and syncs the directory on Unix. Reserve this directory for one database; never put manual copies or another installation's files there. Do not use a symlink to redirect a mount.
 - Provision space for the live database, growing WAL and migration work. Allow for **six** full upgrade snapshots at peak (five retained plus the new copy before rotation), incomplete files and any manual backups. Monitor free space and failed upgrades. If a separate backup volume is required, make its availability a service startup prerequisite so a missing mount cannot silently write into its underlying directory.
 - Before relying on a deployment, verify an upgrade and a restore under the real service identity. Replace the container, confirm state and backups persist, and check that a deliberately unavailable backup directory prevents an upgrade without changing saved data. Do this with synthetic copies, not live household data.
+
+## Account schema
+
+Version 2 adds an initially empty `accounts` table. It uses binary UUID v4 keys and a unique `NOCASE` index on ASCII usernames. Preserve the entered spelling for display. The account adapter validates names, IDs, roles and states on read. It serializes lifecycle changes with `BEGIN IMMEDIATE` so the check for another active administrator and the requested change see the same state.
+
+The migration does not create a default administrator or authorize setup. The first-administrator operation guards against competing account inserts; it is **not** a persistent setup-completion check. Enrollment must ultimately commit the first credential and setup completion with the account. No credentials, sessions or invitation tokens are stored by this migration. Account records and any backups containing them are private. Version 1 binaries reject version 2; use the [rollback procedure](#restore-and-rollback) rather than dropping the table.
 
 ## Upgrade and backup behavior
 

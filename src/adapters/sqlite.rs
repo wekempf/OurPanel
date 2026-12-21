@@ -1,4 +1,5 @@
 //! Local SQLite infrastructure. SQL closures belong in adapters, not domain APIs.
+pub mod accounts;
 mod backup;
 mod migrations;
 

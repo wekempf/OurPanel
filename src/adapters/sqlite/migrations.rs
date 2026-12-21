@@ -10,7 +10,7 @@ use super::{Database, Error, backup, configure, read_flags, reserve, write_flags
 const HISTORY: &str = include_str!("migrations/0001_history.sql");
 
 /// Append numbered include_str! entries here. The history table is always version 1.
-pub const SCHEMA: Schema = Schema::new(&[]);
+pub const SCHEMA: Schema = Schema::new(&[include_str!("migrations/0002_accounts.sql")]);
 
 #[derive(Clone, Copy)]
 pub struct Schema {
