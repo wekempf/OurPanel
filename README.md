@@ -39,7 +39,7 @@ sudo apt install git build-essential curl ca-certificates dash procps
 | mise — verification | cargo-nextest 0.9.154, cargo-llvm-cov 0.9.4, c8 12.0.0, actionlint 1.7.7 and Gitleaks 8.24.3. |
 | [Python reports](scripts/report-requirements.txt) — uv | coverage 7.18.0, unittest-xml-reporting 4.0.0 and lxml 6.2.1. Only needed for reporting. |
 | [rust-toolchain.toml](rust-toolchain.toml) | Rust 1.97.1, rustfmt, Clippy and LLVM tools, installed on demand by rustup. |
-| [Cargo.toml](Cargo.toml) and [Cargo.lock](Cargo.lock) | Tokio, Axum, Askama, tokio-rusqlite 0.11.0 (rusqlite 0.44.0 with bundled SQLite and native backup), Jiff (bundled time zones), Serde, OpenFeature, toml, OpenTelemetry API/SDK/OTLP, reqwest, httpdate, Tower and Tower Resilience (retry and circuit breaker). Tests also use rcgen, fake, test-that, tempfile, http-body-util, opentelemetry-proto and prost. The lockfile records exact versions and transitive dependencies. |
+| [Cargo.toml](Cargo.toml) and [Cargo.lock](Cargo.lock) | Tokio, Axum, axum-server, Rustls, rustls-native-certs, ipnet, url, x509-parser, Askama, tokio-rusqlite 0.11.0 (rusqlite 0.44.0 with bundled SQLite and native backup), Jiff (bundled time zones), Serde, OpenFeature, toml, OpenTelemetry API/SDK/OTLP, reqwest, httpdate, Tower and Tower Resilience (retry and circuit breaker). Tests also use tokio-rustls, rcgen, fake, test-that, tempfile, http-body-util, opentelemetry-proto and prost. The lockfile records exact versions and transitive dependencies. |
 | [Development stack](deploy/dev/compose.yaml) and [Containerfile](deploy/dev/Containerfile) | Podman pulls digest-pinned Node.js 24.22.2, Rust 1.97.1 and distroless CC Debian 13 images, OpenTelemetry Collector Contrib 0.167.0 and Aspire Dashboard 13.6.5. |
 
 No system Python, global Compose provider, system Node.js installation, database service or secret manager is needed. The built executable needs no Node.js runtime. Initial downloads require network access.
@@ -64,7 +64,7 @@ Choose **one** way to run the server. Both use **http://127.0.0.1:3000**. Open `
 mise run run
 ```
 
-Stop with **Ctrl-C**. Without `toggles.toml` beside the executable, all [release toggles](docs/development.md#release-toggles) are enabled. This path needs no Podman or collector. [OTLP export](docs/development.md#otlp-export) is off by default.
+Stop with **Ctrl-C**. For native HTTPS or a trusted proxy, see [listener configuration](docs/bootstrap.md). Without `toggles.toml` beside the executable, all [release toggles](docs/development.md#release-toggles) are enabled. This path needs no Podman or collector. [OTLP export](docs/development.md#otlp-export) is off by default.
 
 ### Run with Aspire Dashboard
 

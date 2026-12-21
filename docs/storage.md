@@ -20,7 +20,7 @@ Use persistent local storage with SQLite locking, shared memory and durable sync
 
 ## Upgrade and backup behavior
 
-Provision an unused database path explicitly. Opening an existing installation never creates a missing file or initializes an empty one. The caller may supply a separate backup root; otherwise the adapter uses `backups/` alongside the database. The bootstrap configuration for that override belongs to D06c.
+Provision an unused database path explicitly. Opening an existing installation never creates a missing file or initializes an empty one. The caller may supply a separate backup root; otherwise the adapter uses `backups/` alongside the database. The [bootstrap configuration](bootstrap.md) accepts `storage.backups`; the server does not yet open the database.
 
 Startup validates `user_version` and each recorded SQL script. A current database needs no upgrade backup. Before applying pending migrations, the writer takes a SQLite `BEGIN IMMEDIATE` transaction. A separate reader copies the committed state, including WAL contents, through SQLite's backup API. This is not a raw copy of a live database file.
 

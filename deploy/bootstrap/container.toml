@@ -1,0 +1,28 @@
+# Example only: isolate the container network and replace addresses and trust roots.
+# The LAN dashboard has no authentication. Do not publish it externally.
+[lan]
+listen = "0.0.0.0:3443"
+transport = "https"
+bootstrap_origins = ["https://panel.example.test"]
+certificate = "/certs/chain.pem"
+private_key = "/certs/key.pem"
+trusted_ca = "/certs/ca.pem"
+
+# Optional. Keep the backend private to the proxy. Only /health is available.
+[remote]
+listen = "0.0.0.0:3001"
+transport = "trusted_proxy"
+trusted_proxies = ["192.0.2.10"]
+bootstrap_origins = ["https://remote.example.test"]
+
+[tls]
+reload_interval = "5m"
+expiration_warning = "30d"
+
+# Reserved for later provisioning and setup.
+[storage]
+database = "/data/ourpanel.sqlite3"
+backups = "/backups"
+
+[setup]
+code_file = "/run/secrets/setup-code"

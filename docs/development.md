@@ -17,7 +17,7 @@ OurPanel uses one Rust package. `Cargo.toml`, `Cargo.lock` and `rust-toolchain.t
 | `src/main.rs` | Compose the executable and manage startup and shutdown. |
 | `src/lib.rs` | Expose application modules to the executable and integration tests. |
 | `src/application/` | Resolve configuration and orchestrate use cases. |
-| `src/adapters/` | Handle HTTP requests, the server lifecycle and release configuration. |
+| `src/adapters/` | Handle HTTP, bootstrap and TLS, the server lifecycle, SQLite and release configuration. |
 | `deploy/toggles/` | Maintain versioned safe and upcoming release profiles. |
 | `src/telemetry.rs`, `src/telemetry/export.rs` | Define typed operation scopes and manage optional OTLP export. |
 | `templates/` | Render HTML with Askama. |
@@ -50,7 +50,9 @@ Open `http://127.0.0.1:3000`. The executable prints its actual listening address
 OURPANEL_LISTEN=127.0.0.1:8080 mise run run
 ```
 
-`OURPANEL_LISTEN` accepts a numeric socket address, including IPv6 such as `[::1]:3000`. An absent value defaults to `127.0.0.1:3000`; an empty, non-Unicode or malformed value fails startup rather than silently reverting to a default. Port `0` requests an OS-assigned port. Hostname resolution is intentionally not performed. Binding a non-loopback address is explicit and is not authorization or a production deployment configuration.
+For named origins, dual listeners, native TLS or trusted proxies, use [executable-adjacent `bootstrap.toml`](bootstrap.md) instead. Do not set `OURPANEL_LISTEN` with that file. The remote listener is restricted to health checks pending authentication. `mise run dev:secure` remains a separate test fixture.
+
+Without that file, `OURPANEL_LISTEN` accepts a numeric socket address, including IPv6 such as `[::1]:3000`. An absent value defaults to `127.0.0.1:3000`; an empty, non-Unicode or malformed value fails startup rather than silently reverting to a default. Port `0` requests an OS-assigned port. Hostname resolution is intentionally not performed. Binding a non-loopback address is explicit and is not authorization or a production deployment configuration.
 
 `/themes` returns the in-memory catalog. `/settings/themes` also checks the five-minute discovery interval. `/themes/{id}/{*name}` serves supported package assets. These routes share the shell release gate; no additional service or persistent store is necessary.
 

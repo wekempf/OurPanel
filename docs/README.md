@@ -9,6 +9,7 @@ Start with the [project overview and local setup](../README.md) to run the devel
 - [Repository layout](development.md#repository-layout): find the application code, templates and tests.
 - [Default theme](themes.md): preview day/night modes, check asset licenses and create alternative backgrounds.
 - [Product plan](plan.md): understand the dashboard, architecture and planned features.
+- [Listener configuration](bootstrap.md): configure LAN and remote endpoints, TLS renewal and trusted proxies.
 - [Setup and access protection](access.md): review planned listener, identity, session and recovery policies.
 - [Release tracker](christmas-release.md): check dependencies, open decisions and verification evidence.
 - [SQLite storage and deployment](storage.md): plan writable mounts, permissions, backup rotation and restoration.

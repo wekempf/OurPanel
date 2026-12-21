@@ -46,8 +46,8 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [x] | D05c | Christmas, New Year’s and birthday packages | D05b | Done | [PR #23](https://github.com/wekempf/OurPanel/pull/23), [verification](#d05c--seasonal-verification) |
 | [ ] | D06 | Setup and access protection | D06a–D06j | In progress | [Design](access.md), [acceptance](#d06--setup-and-access-protection) |
 | [x] | D06a | Secure development and test environment | D02, D03 fixture, A2 | Done | [PR #24](https://github.com/wekempf/OurPanel/pull/24), [verification](#d06a--secure-fixture-verification) |
-| [ ] | D06b | SQLite infrastructure and migrations | D01, A3 | In review | [Local verification](#d06b--sqlite-verification) |
-| [ ] | D06c | Bootstrap configuration, listeners and TLS | D06a, A2 | Not started | — |
+| [x] | D06b | SQLite infrastructure and migrations | D01, A3 | Done | [PR #25](https://github.com/wekempf/OurPanel/pull/25), [verification](#d06b--sqlite-verification), [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/50863084105) |
+| [ ] | D06c | Bootstrap configuration, listeners and TLS | D06a, A2 | In review | [Configuration](bootstrap.md), [local verification](#d06c--listener-verification) |
 | [ ] | D06d | User identity, roles and lifecycle | D06b, A2 | Not started | — |
 | [ ] | D06e | Sessions, authorization and CSRF | D06c, D06d | Not started | — |
 | [ ] | D06f | Password authentication and throttling | D06e | Not started | — |
@@ -268,8 +268,8 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 
 #### D06c — Bootstrap configuration, listeners and TLS
 
-- [ ] Settle bootstrap schema, pre-setup host validation, proxy headers, TLS trust roots and reload intervals. Verify safe defaults, invalid input, listener isolation and direct-origin rejection.
-- [ ] Test native TLS renewal, invalid replacement, handshake limits, expiry reporting and bounded shutdown with both listeners running.
+- [x] Settle bootstrap schema, pre-setup host validation, proxy headers, TLS trust roots and reload intervals. Verify safe defaults, invalid input, listener isolation and direct-origin rejection.
+- [x] Test native TLS renewal, invalid replacement, handshake limits, expiry reporting and bounded shutdown with both listeners running.
 
 #### D06d — Identity, roles and lifecycle
 
@@ -381,6 +381,7 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 
 ### D15 — Deployment and kiosk runbook
 
+- [ ] Verify standalone and container bootstrap examples with the same executable. Test non-root operation with a read-only container root, mounted configuration, certificate directory renewal, and isolation of LAN and remote listeners from unintended container peers and host interfaces.
 - [ ] Document portable executable/OCI requirements and the reference Podman/Quadlet deployment. Put host-specific permissions, persistence, LAN/TLS and startup instructions in the hardware/hosting guide or linked recipes.
 - [ ] Maintain PR-friendly compatibility-report guidance for display clients and Proxmox/NAS/other container hosting. Label untested paths honestly; no requirement to certify all listed platforms for Christmas.
 - [ ] Resolve A10 and verify approved image/update/health/rollback flow. Split publication/deployment work into focused PRs as needed.
@@ -503,6 +504,10 @@ The [summary generator](../scripts/review.py) counted 80 Rust, 32 Python and eig
 The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237) passed all jobs, including four Codecov uploads. The [PR #15 run](https://github.com/wekempf/OurPanel/actions/runs/49900389288) reported five passing scenarios in the combined JUnit report and 26 passing steps in Cucumber HTML.
 
 `mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. The hosted run above verified successful reports; failure-only diagnostics remain to be verified.
+
+### D06c — listener verification
+
+`mise run check` passed formatting, Clippy and 129 fast tests, including parsing both [bootstrap examples](bootstrap.md) and rejecting ambiguous origins and proxy metadata. All nine [listener integration tests](../tests/listeners.rs) passed with ephemeral loopback sockets and synthetic certificates. These cover redacted startup failures, LAN/remote isolation, proxy enforcement, certificate validation, failed and successful renewal, expiry and recovery, idle handshake cutoff and dual-listener shutdown. Both affected OTLP request tests also passed. The remote listener remains liveness-only. Actual container network isolation, deployed trust roots and mounted certificate renewal remain D15 checks.
 
 ### D06b — SQLite verification
 
