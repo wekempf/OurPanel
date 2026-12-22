@@ -30,6 +30,11 @@ main:has(.board) { min-height: 0; grid-template-rows: minmax(0, 1fr); padding: .
 .board-bar, .board-actions { display: flex; align-items: center; gap: .3rem; }
 .board-bar { grid-column: 1 / -1; justify-content: space-between; }
 .temporary { color: var(--quiet); font-size: .9em; }
+.board-status { font-size: .9em; overflow-wrap: anywhere; }
+.board-status button { min-height: 44px; padding-inline: .9em; }
+.board-bar:has(.board-status:not(:empty)) { flex-wrap: wrap; }
+.board-tools[inert] { opacity: .5; }
+.board[data-panel-board] .board-actions { margin-inline-start: auto; }
 .board-actions button, .board [data-confirm-clear] {
   display: grid;
   place-items: center;

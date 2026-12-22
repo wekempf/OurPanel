@@ -56,7 +56,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D06i | Invitations, accounts and administration | D06h | In progress | [Personal account boundary](access.md#session-integration-boundary), [HTTP checks](../tests/account_http.rs), [enrollment checks](../tests/administration.rs) |
 | [ ] | D06j | Recovery and operational verification | D06i | In progress | [Recovery procedure](bootstrap.md#recover-administrator-access), [transaction checks](../tests/administration.rs) |
 | [x] | D07 | Whiteboard storage adapter | D05, A5 | Done | [IndexedDB adapter](../web/assets/board-storage.ts), [format tests](../web/tests/board-storage.test.ts) |
-| [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | Not started | — |
+| [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | In progress | [Save coordinator](../web/assets/board-save.ts), [tests](../web/tests/board-save.test.ts) |
 | [ ] | D09 | Calendar normalization and recurrence | D04, A4 | Not started | — |
 | [ ] | D10 | Private CalDAV discovery/read adapter | D09, D01e, A4 | Not started | — |
 | [ ] | D11 | Protected calendar configuration storage | D06, A3 | Not started | — |
@@ -335,8 +335,9 @@ Local evidence: 128 Rust, 43 Node and five Python fast checks, four focused pass
 - [ ] Before enabling same-window dashboard links to security documents and full-page Settings, verify pending drawings save before leaving, restore on return and remain available for retry on save failure. Do not depend on new tabs or unload delivery.
 
 - [ ] Load saved state, request persistent storage and show failures with manual retry. Restrict drawing to one editor via Web Locks.
-- [ ] Prevent older in-flight saves from overwriting newer work.
-- [ ] Save immediately on completed strokes, undo, redo and clear. Checkpoint active strokes every five seconds. Coalesce while saving and respect retry backoff.
+- [x] Prevent older in-flight saves from overwriting newer work. Isolated Chromium verified one editor, read-only second tab, handoff, reload and quota failure blocking navigation until retry.
+- [x] Save immediately on completed strokes, undo, redo and clear. Checkpoint active strokes every five seconds. Coalesce while saving and respect retry backoff. Tested with controlled timers and an isolated editor fixture.
+- [ ] Activate only for server-designated LAN panel profiles. Verify enrollment, revocation, persistence across sign-out and storage availability on the installed dashboard.
 - [ ] Restore ordered strokes for undo across reloads. Keep redo session-only. Persist clear so reload cannot restore an older drawing.
 - [ ] Browser-test reopen/reload, service restart, failed save and retry.
 - [ ] Preserve current unsaved work and report failures honestly.
