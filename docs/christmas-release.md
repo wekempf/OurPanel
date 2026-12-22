@@ -50,8 +50,8 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [x] | D06c | Bootstrap configuration, listeners and TLS | D06a, A2 | Done | [PR #26](https://github.com/wekempf/OurPanel/pull/26), [configuration](bootstrap.md), [verification](#d06c--listener-verification) |
 | [x] | D06d | User identity, roles and lifecycle | D06b, A2 | Done | [PR #27](https://github.com/wekempf/OurPanel/pull/27), [verification](#d06d--account-verification) |
 | [ ] | D06e | Sessions, authorization and CSRF | D06c, D06d | In review | [Access design](access.md#sessions-and-activity), [local verification](#d06e--session-verification) |
-| [ ] | D06f | Password authentication and throttling | D06e | Not started | — |
-| [ ] | D06g | Passkey enrollment and authentication | D06e | Not started | — |
+| [ ] | D06f | Password authentication and throttling | D06e | In review | [Policy](access.md#passwords), [adapter verification](../tests/passwords.rs) |
+| [ ] | D06g | Passkey enrollment and authentication | D06e, D06f | In review | [Passkeys](access.md#passkeys), [adapter checks](../tests/passkeys.rs) |
 | [ ] | D06h | First-run setup and initial administrator | D06f, D06g | Not started | — |
 | [ ] | D06i | Invitations, accounts and administration | D06h | Not started | — |
 | [ ] | D06j | Recovery and operational verification | D06i | Not started | — |
@@ -284,13 +284,17 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 
 #### D06f — Password authentication and throttling
 
-- [ ] Resolve blocklist, character counting and throttle accounting. Test policy changes, generic failures, backoff and recovery without disabling passkeys.
-- [ ] Verify production-cost Argon2id parameters, salt independence, verifier bounds, rehash and shared concurrency limits in focused adapter tests.
+- [x] Resolve blocklist, character counting and throttle accounting. Test policy changes, generic failures, backoff and recovery without disabling passkeys.
+- [x] Verify production-cost Argon2id parameters, salt independence, verifier bounds, rehash and shared concurrency limits in focused adapter tests.
+
+Local evidence: `mise run check` (121 Rust, 43 Node, five Python) and `cargo test --test passwords` (three focused integrations). Password checks are independent of sessions and passkeys. Browser sign-in and mixed-policy verification follow when the installed routes are available.
 
 #### D06g — Passkeys
 
-- [ ] Confirm discoverable credential support. Test server-verified enrollment and sign-in, user verification, RP ID and origin restrictions, replay rejection and username-first fallback.
-- [ ] Verify multiple labeled credentials, individual revocation and last-permitted-method protection under each policy.
+- [x] Confirm discoverable credential support. Test server-verified enrollment and sign-in, user verification, RP ID and origin restrictions, replay rejection and username-first fallback.
+- [x] Verify multiple labeled credentials, individual revocation and last-permitted-method protection under each policy.
+
+Local evidence: 128 Rust, 43 Node and five Python fast checks, four focused passkey integrations. An isolated Chromium 160 virtual CTAP2 probe against the server adapter verified two enrollments, required resident keys and user verification, discoverable and account-bound assertions, an allowed alternate origin, rejected replay and unlisted origin, simulated backup flags and rejection after revocation. Installed UI, real devices and password managers remain separate checks.
 
 #### D06h — First-run setup
 

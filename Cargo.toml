@@ -15,6 +15,9 @@ todo = "deny"
 unimplemented = "deny"
 
 [dependencies]
+argon2 = { version = "0.6.0", features = ["zeroize"] }
+icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
+icu_properties = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 axum-extra = { version = "0.12.6", default-features = false, features = ["cookie"] }
 aws-lc-rs = { version = "1.20.0", default-features = false, features = ["aws-lc-sys"] }
 time = "0.3.55"
@@ -30,6 +33,8 @@ tokio-rusqlite = { version = "0.11.0", features = ["bundled", "backup"] }
 httpdate = "1"
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+webauthn-rs = { version = "0.6.3", default-features = false, features = ["conditional-ui"] }
 tower = { version = "0.5", features = ["util"] }
 tower-resilience-circuitbreaker = "0.14.0"
 tower-resilience-retry = "0.14.0"
