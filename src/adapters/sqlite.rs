@@ -2,6 +2,7 @@
 pub mod accounts;
 mod backup;
 mod migrations;
+mod passkeys;
 mod passwords;
 mod sessions;
 
