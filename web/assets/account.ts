@@ -159,7 +159,12 @@ async function enterAdmin() {
   elevating = false
   el('title').textContent = 'Administration'
   el('cancel-admin').hidden = el('profile').hidden = el('security').hidden = el('verify').hidden = true
-  el('exit').focus()
+  if (location.hash === '#panels') {
+    const panels = el('panels') as HTMLDetailsElement
+    panels.open = true
+    panels.querySelector('summary')!.focus()
+    panels.scrollIntoView({ block: 'start' })
+  } else el('exit').focus()
 }
 el('admin').onclick = promptAdmin
 el('cancel-admin').onclick = () => location.replace('/account')
@@ -206,6 +211,11 @@ window.addEventListener('pageshow', event => { if (event.persisted) location.rel
 void run(async () => {
   session = await browserSession(abort.signal)
   await load()
+  if (['#panels', '#administration'].includes(location.hash) && !el('admin').hidden) {
+    const identity = await send('identity')
+    if (identity?.elevated) await enterAdmin()
+    else promptAdmin()
+  }
   for (const event of ['pointerdown', 'keydown']) document.addEventListener(event, () => {
     if (!signedIn || busy) return
     const administrative = !el('administration').hidden

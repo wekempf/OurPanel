@@ -6,7 +6,7 @@ OurPanel serves Today (`/`) with a synthetic calendar, a [temporary drawing surf
 
 Today requires JavaScript for the interactive calendar. `GET /calendar/samples?start=2026-03-09&end=2026-03-10&zone=America%2FChicago` returns only synthetic events. Supply ISO civil dates (start inclusive, end exclusive) for up to 42 days and an IANA time zone. The server projects fixed Chicago appointments into the requested window, leaving all-day dates unchanged. Jiff bundles its zone database so the runtime image needs no host zone files. Invalid queries return 400. Refresh reloads sample data, not iCloud; there is no periodic provider job.
 
-This is a development foundation, not a usable household dashboard. Live calendar data, shared persistence, authentication and setup are not implemented. The Whiteboard keeps strokes in memory during HTMX page swaps. Reloading, closing the tab or opening another tab does not restore a drawing. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
+The default preview is independent of [installed LAN setup and accounts](bootstrap.md#complete-setup). It uses synthetic calendar data, not a live provider. The preview Whiteboard keeps strokes in memory during HTMX page swaps. Reloading, closing the tab or opening another tab does not restore a drawing. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
 ## Repository layout
 
