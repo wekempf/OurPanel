@@ -52,7 +52,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D06e | Sessions, authorization and CSRF | D06c, D06d | In review | [Access design](access.md#sessions-and-activity), [local verification](#d06e--session-verification) |
 | [ ] | D06f | Password authentication and throttling | D06e | In review | [Policy](access.md#passwords), [adapter verification](../tests/passwords.rs) |
 | [ ] | D06g | Passkey enrollment and authentication | D06e, D06f | In review | [Passkeys](access.md#passkeys), [adapter checks](../tests/passkeys.rs) |
-| [ ] | D06h | First-run setup and initial administrator | D06f, D06g | In progress | [Provisioning](bootstrap.md#provision-an-installation), [CLI checks](../tests/installation.rs) |
+| [ ] | D06h | First-run setup and initial administrator | D06f, D06g | In review | [Provisioning](bootstrap.md#provision-an-installation), [CLI checks](../tests/installation.rs) |
 | [ ] | D06i | Invitations, accounts and administration | D06h | Not started | — |
 | [ ] | D06j | Recovery and operational verification | D06i | Not started | — |
 | [ ] | D07 | Whiteboard storage adapter | D06b, A3, A5 | Not started | — |
@@ -298,9 +298,11 @@ Local evidence: 128 Rust, 43 Node and five Python fast checks, four focused pass
 
 #### D06h — First-run setup
 
-- [x] Explicitly provision the database, throttle key and awaiting-setup marker. Verify refusal to overwrite, missing-key recovery and optional local CA issuance and renewal. Six executable/storage checks passed locally. Installed listeners remain liveness-only until the wizard is mounted.
-- [ ] Verify bootstrap-only access, optional setup code, HTTPS completion, attempt expiry and rejection of unauthorized remote claims. No HTTP claim or handoff.
-- [ ] Verify atomic single completion including policy, addresses and first administrator, and no reopening after restart or dependency failure. Document first-claim risks and hostname changes.
+- [x] Explicitly provision the database, throttle key and awaiting-setup marker. Verify refusal to overwrite, missing-key recovery and optional local CA issuance and renewal. Six executable/storage checks passed locally.
+- [x] Verify bootstrap-only access, optional setup code, HTTPS completion, attempt expiry and rejection of unauthorized remote claims. No HTTP claim or handoff.
+- [x] Verify atomic single completion including policy, addresses and first administrator, and no reopening after restart or dependency failure. Document first-claim risks and hostname changes.
+
+[Wizard checks](../tests/setup.rs) exercise simultaneous browser claims, missing code, CSRF and missing configuration. A local Chromium pass with disposable HTTPS trust verified password and virtual passkey setup, common-password rejection, resizing, ordinary sign-in and restart. [Remote listener](../tests/listeners.rs) remains liveness-only. Real authenticators and device trust are still physical acceptance tasks.
 
 #### D06i — Invitations, accounts and administration
 

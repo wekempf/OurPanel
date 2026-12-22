@@ -26,13 +26,13 @@ Keep the five-second handshake timeout and urgent (seven days) and critical (24 
 
 ### Interim listener protection (D06c)
 
-Until server-side authentication and authorization are implemented and enabled, serve the synthetic dashboard only on the LAN listener, subject to the application shell release decision. On the optional remote listener permit only liveness at `/health`; return `503 Service Unavailable` for otherwise valid application requests, including assets and data routes. Enforce listener transport, authority and proxy checks before routing on both listeners. Neither listener may serve private application data during this phase. Remove the temporary remote restriction only when the protected routes enforce the full access policy.
+Without storage serve the synthetic dashboard only on the LAN listener, subject to the application shell release decision. Installed LAN mode permits setup before the claim and Today without provider data after completion. No installed Whiteboard or account management routes are available yet. On the optional remote listener permit only liveness at `/health`; return `503 Service Unavailable` for otherwise valid application requests, including assets and data routes. Enforce listener transport, authority and proxy checks before routing on both listeners. Neither listener may serve private application data during this phase. Remove the temporary remote restriction only when the protected routes enforce the full access policy.
 
 ## First claim
 
 1. While uninitialized, serve only bootstrap functions and operational liveness. Start setup on the LAN listener. Recommend completing setup before external exposure: without a setup code, the first eligible LAN visitor can claim the installation. Operators may require a setup code from a mounted secret file. Never accept that code over HTTP.
-2. Configure local and external addresses as applicable, a canonical authentication origin, policy and first administrator. Require a trusted HTTPS endpoint to finish. Any HTTP guidance may only point to the configured HTTPS address. A link or QR code does not authorize enrollment. The remote listener cannot start a claim.
-3. Expire incomplete attempts. Commit the winning administrator, usable credentials, policy and initialization state atomically. Reject concurrent losers. Close initial setup permanently on success. Database, migration and secret-manager failures never reopen it. Recovery is separate from setup.
+2. Confirm the current configured LAN origin as the canonical address, choose a compatible passkey domain and policy, then create the first administrator with one permitted credential. External access remains disabled until protected sign-in is available. Require a trusted HTTPS endpoint to finish. Any HTTP guidance may only point to the configured HTTPS address. A link or QR code does not authorize enrollment. The remote listener cannot start a claim.
+3. Bind incomplete attempts to the initiating browser session and origin for 15 minutes. Expire passkey challenges after five minutes. Commit the winning administrator, usable credentials, policy and initialization state atomically. Reject concurrent losers. Close initial setup permanently on success. Database, migration and secret-manager failures never reopen it. Recovery is separate from setup.
 
 ## Access and identity
 

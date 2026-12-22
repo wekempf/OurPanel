@@ -1,8 +1,8 @@
-<section class="calendar" aria-label="Sample calendar">
+<section class="calendar" {% if installed %}data-unconnected aria-label="Calendar"{% else %}aria-label="Sample calendar"{% endif %}>
   <div class="calendar-title">
     <h2 data-period aria-live="polite"></h2>
-    <span class="sample-label">Sample events</span>
-    <button data-refresh aria-label="Refresh sample events" aria-describedby="sample-status">
+    <span class="sample-label">{% if installed %}No calendar connected{% else %}Sample events{% endif %}</span>
+    <button {% if installed %}hidden{% endif %} data-refresh aria-label="Refresh sample events" aria-describedby="sample-status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg>
     </button>
     <button data-expand aria-label="Expand calendar" aria-pressed="false">
@@ -23,7 +23,7 @@
     </div>
   </div>
   <div class="calendar-window"><div data-grid></div></div>
-  <noscript>Enable JavaScript to browse the sample calendar.</noscript>
+  <noscript>Enable JavaScript to browse the calendar.</noscript>
   <dialog data-details aria-labelledby="event-title">
     <form method="dialog"><span>Sample event</span><button aria-label="Close" autofocus>×</button></form>
     <h2 id="event-title"></h2>

@@ -70,6 +70,9 @@ impl Boundary {
         router.layer(middleware::from_fn(
             move |ConnectInfo(peer): ConnectInfo<SocketAddr>, mut request: Request, next: Next| {
                 let allowed = boundary.accepts(peer.ip(), request.uri(), request.headers());
+                if allowed && let Some(origin) = boundary.effective_origin(request.headers()) {
+                    request.extensions_mut().insert(origin);
+                }
                 if allowed
                     && boundary.scheme == "https"
                     && let Some(ip) = boundary.password_source(peer.ip(), request.headers())

@@ -18,6 +18,7 @@ pub enum Error {
     RequiresHttps,
     MissingOrigin,
     NotProvisioned,
+    SetupCode(io::ErrorKind),
     InvalidState,
     Database(sqlite::Error),
     Key(io::ErrorKind),
@@ -33,7 +34,8 @@ impl From<sqlite::Error> for Error {
 }
 
 pub struct Installation {
-    pub database: Database,
+    pub database: std::sync::Arc<Database>,
+    pub setup_code: Option<SetupCode>,
     pub throttle: ThrottleKey,
     pub origins: Vec<String>,
     pub phase: Phase,
@@ -137,6 +139,38 @@ async fn existing(settings: &Bootstrap) -> Result<(Database, Phase, Option<Publi
     Ok((database, phase, ca))
 }
 
+pub struct SetupCode(aws_lc_rs::digest::Digest);
+impl SetupCode {
+    fn read(path: &Path) -> Result<Self, Error> {
+        use std::io::Read;
+        let file = std::fs::File::open(path).map_err(|e| Error::SetupCode(e.kind()))?;
+        let mut text = String::new();
+        if !file
+            .metadata()
+            .map_err(|e| Error::SetupCode(e.kind()))?
+            .is_file()
+        {
+            return Err(Error::SetupCode(io::ErrorKind::InvalidInput));
+        }
+        file.take(4097)
+            .read_to_string(&mut text)
+            .map_err(|e| Error::SetupCode(e.kind()))?;
+        let code = text.trim_end_matches(['\r', '\n']);
+        if text.len() > 4096 || code.trim().is_empty() || code.chars().any(char::is_control) {
+            return Err(Error::SetupCode(io::ErrorKind::InvalidData));
+        }
+        Ok(Self(aws_lc_rs::digest::digest(
+            &aws_lc_rs::digest::SHA256,
+            code.as_bytes(),
+        )))
+    }
+    pub fn accepts(&self, text: &str) -> bool {
+        let supplied = aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, text.as_bytes());
+        aws_lc_rs::constant_time::verify_slices_are_equal(self.0.as_ref(), supplied.as_ref())
+            .is_ok()
+    }
+}
+
 pub async fn open(settings: &Bootstrap) -> Result<Installation, Error> {
     let path = key_path(storage(settings)?);
     let throttle = tokio::task::spawn_blocking(move || ThrottleKey::load(&path))
@@ -150,8 +184,20 @@ pub async fn open(settings: &Bootstrap) -> Result<Installation, Error> {
         .iter()
         .map(|origin| origin.https())
         .collect();
+    let setup_code = if phase == Phase::Awaiting
+        && let Some(file) = settings.setup_code_file.clone()
+    {
+        Some(
+            tokio::task::spawn_blocking(move || SetupCode::read(&file))
+                .await
+                .map_err(|_| Error::Worker)??,
+        )
+    } else {
+        None
+    };
     Ok(Installation {
-        database,
+        database: std::sync::Arc::new(database),
+        setup_code,
         throttle,
         origins,
         phase,

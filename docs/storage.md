@@ -44,6 +44,8 @@ Schema 5 stores WebAuthn public credential records keyed by globally unique cred
 
 Schema 6 adds a singleton phase and optional local CA digest. Only `ourpanel init` creates the awaiting-setup row. A missing marker, a missing throttle key or inconsistent account state fails closed. A migration never grants first-claim eligibility. Older executables reject schema 6.
 
+Schema 7 adds the household origin, passkey domain and authentication policy. Only a single immediate transaction can advance the awaiting marker, save the policy, create the active administrator and insert the matching credential. A failed insert rolls everything back. Missing configuration after completion is an error, not a reason to run setup. Earlier executables reject schema 7.
+
 ## Upgrade and backup behavior
 
 Provision an unused database path explicitly. Opening an existing installation never creates a missing file or initializes an empty one. The caller may supply a separate backup root; otherwise the adapter uses `backups/` alongside the database. The [bootstrap configuration](bootstrap.md) accepts `storage.backups`; the server does not yet open the database.

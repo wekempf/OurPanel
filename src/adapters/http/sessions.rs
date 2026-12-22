@@ -53,7 +53,7 @@ impl Channel {
     }
 }
 
-fn now() -> Result<u64, StatusCode> {
+pub(super) fn now() -> Result<u64, StatusCode> {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|t| t.as_secs())

@@ -5,6 +5,8 @@ use crate::{
 use askama::Template;
 mod calendar;
 pub mod sessions;
+mod setup;
+pub use setup::installed;
 mod themes;
 use axum::{
     Router,
@@ -18,6 +20,7 @@ use axum::{
 #[derive(Template)]
 #[template(path = "index.html")]
 struct Index {
+    installed: bool,
     page: Page,
 }
 
@@ -106,6 +109,8 @@ async fn asset(Path(name): Path<String>) -> Response {
         };
     }
     assets! {
+        "security.css" => "text/css; charset=utf-8",
+        "setup.js" => "text/javascript; charset=utf-8",
         "app.js" => "text/javascript; charset=utf-8",
         "shell.css" => "text/css; charset=utf-8",
         "day.webp" => "image/webp",
@@ -121,8 +126,11 @@ async fn asset(Path(name): Path<String>) -> Response {
 
 fn index(page: Page) -> Result<Html<String>, StatusCode> {
     // Template details are never exposed in an error response.
-    Index { page }
-        .render()
-        .map(Html)
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+    Index {
+        page,
+        installed: false,
+    }
+    .render()
+    .map(Html)
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }

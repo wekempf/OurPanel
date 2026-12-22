@@ -74,6 +74,7 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
     hideStatus = window.setTimeout(() => { status.hidden = true }, 4000)
   }
   async function load(range: EventSourceFuncInfo) {
+    if (root.hasAttribute('data-unconnected')) return []
     pending?.abort()
     const request = new AbortController()
     pending = request

@@ -93,29 +93,31 @@ impl Boundary {
         Some(ip.to_canonical())
     }
 
+    pub fn effective_origin(&self, headers: &HeaderMap) -> Option<Origin> {
+        let field = if self.proxies.is_some() {
+            "x-forwarded-host"
+        } else {
+            "host"
+        };
+        Origin::authority(single(headers, field)?, self.scheme)
+    }
+
     pub fn accepts(&self, peer: IpAddr, uri: &Uri, headers: &HeaderMap) -> bool {
         // Only origin-form requests: never choose between two possible authorities.
         if uri.authority().is_some() || uri.scheme().is_some() {
             return false;
         }
-        let Some(host) = single(headers, "host") else {
+        if single(headers, "host").is_none() {
             return false;
-        };
-        let authority = if let Some(proxies) = &self.proxies {
-            if !proxies.iter().any(|net| net.contains(&peer.to_canonical()))
+        }
+        if let Some(proxies) = &self.proxies
+            && (!proxies.iter().any(|net| net.contains(&peer.to_canonical()))
                 || headers.contains_key("forwarded")
-                || single(headers, "x-forwarded-proto") != Some("https")
-            {
-                return false;
-            }
-            let Some(forwarded) = single(headers, "x-forwarded-host") else {
-                return false;
-            };
-            forwarded
-        } else {
-            host
-        };
-        let Some(origin) = Origin::authority(authority, self.scheme) else {
+                || single(headers, "x-forwarded-proto") != Some("https"))
+        {
+            return false;
+        }
+        let Some(origin) = self.effective_origin(headers) else {
             return false;
         };
         if self.proxies.is_some()

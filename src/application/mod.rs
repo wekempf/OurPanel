@@ -5,3 +5,4 @@ pub mod passwords;
 pub mod release;
 pub(crate) mod sample_calendar;
 pub mod sessions;
+pub mod setup;

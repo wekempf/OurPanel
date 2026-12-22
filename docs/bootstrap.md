@@ -2,7 +2,7 @@
 
 The server can run without a configuration file. For explicitly configured listeners, put a UTF-8 `bootstrap.toml` beside the executable. Use the same file format on a standalone host and in a container. Resolve paths relative to the executable directory, not the current working directory. Restart after edits. Certificate material is the only exception.
 
-**This is not a protected household deployment yet.** Without `[storage]`, LAN serves the anonymous synthetic preview when enabled. With `[storage]`, the server requires an explicitly provisioned installation and browser-facing HTTPS. Until browser setup is available, only `/health` is enabled there. The remote listener is also liveness-only. Keep the preview private.
+**This is not a protected household deployment yet.** Without `[storage]`, LAN serves the anonymous synthetic preview when enabled. With `[storage]`, the server requires an explicitly provisioned installation and browser-facing HTTPS. When the shell is enabled, the LAN address opens the first-run wizard before serving Today. The remote listener is also liveness-only. Keep the preview private.
 
 ## Start locally
 
@@ -48,6 +48,16 @@ Configure an HTTPS LAN listener or a trusted HTTPS proxy, with explicit `bootstr
 
 For a container, use a one-shot invocation of the same executable and image with the same user, configuration and data mounts. Keep normal service stopped during provisioning. If the throttle key is lost, check the mount first. With the service stopped, `ourpanel replace-missing-throttle-key` exclusively creates a replacement and clears address and unknown-name delays without changing passwords or account delays. Protect the key separately from SQLite backups.
 
+## Complete setup
+
+Start the provisioned server without arguments. Open the intended LAN HTTPS address before anyone else can reach it. **The first successful claim wins.** For an optional extra check set `[setup].code_file` to a regular file containing a random secret (up to 4 KiB, trailing line endings ignored). Distribute it privately. A configured but unreadable or empty code blocks initial startup. After setup the file is no longer needed. The remote listener cannot claim an installation.
+
+If two browsers finish setup together, only one creates an administrator. The other reports that setup is complete. If a request times out, reload the household address to check whether setup finished before trying again. If nobody you trust completed setup, isolate the installation and investigate before entering any more credentials. Do not delete the database or rerun `init` to reopen setup.
+
+1. Verify the stable browser address. The current HTTPS origin becomes the household address. Keep that hostname and port in the configured listener allowlist. A different address will not inherit the session, credentials or local browser storage. The suggested passkey domain is the current hostname; override it only for a compatible parent domain under your control.
+2. Choose passkeys, passwords or both. Either method suffices in mixed mode. If a domain or WebAuthn support is unavailable, choose passwords only. Never proceed through an invalid certificate warning.
+3. Create the initial administrator with one permitted credential. A setup attempt lasts 15 minutes; a passkey challenge lasts five. After success, Today opens with an ordinary session and no connected calendar. A reload or restart cannot reopen setup. Returning sign-in and administration are pending; use synthetic accounts until those routes are complete.
+
 ## Optional local CA
 
 For a native HTTPS LAN listener with no existing certificates, configure `certificate`, `private_key` and `trusted_ca` at distinct unused paths. Instead of plain init, run `ourpanel init --local-ca /operator/signing.key`. The command-line path is relative to the operator's working directory unless absolute. Use an isolated operator-only directory, never mounted into the running service. The command creates a ten-year CA, a 90-day LAN certificate, and separate keys. Back up the signing key offline. The operator must retain the printed public CA SHA-256 fingerprint independently of the web service.
@@ -69,4 +79,4 @@ The [container example](../deploy/bootstrap/container.toml) assumes a browser-fa
 - Mount `bootstrap.toml` read-only beside the executable. The development image uses `/usr/local/bin/ourpanel` and its Compose configuration already sets `OURPANEL_LISTEN`; remove the override before supplying a file. Do not mount over the entire binary directory.
 - Mount the certificate **directory** read-only, not individual files, so renewal by atomic replacement is visible. Verify the non-root UID can traverse the directory and read the key, chain and CA bundle. Supply public system roots in the image if not using an explicit bundle.
 - Bind host ports deliberately. `0.0.0.0` exposes a listener on every attached container network even without host publication. Isolate the anonymous LAN listener from external forwarding and untrusted peers; do not expose the proxy backend publicly. Use interface-specific binds or network controls as needed.
-- The optional `[storage]` table takes `database` and optionally `backups` and `throttle_key`; `[setup]` reserves `code_file`, not the code itself, for browser setup. Plan [writable persistent data and backup directories](storage.md) separately from read-only secret mounts.
+- The optional `[storage]` table takes `database` and optionally `backups` and `throttle_key`; `[setup]` takes `code_file`, not the code itself, for browser setup. Plan [writable persistent data and backup directories](storage.md) separately from read-only secret mounts.

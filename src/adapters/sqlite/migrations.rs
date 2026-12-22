@@ -16,6 +16,7 @@ pub const SCHEMA: Schema = Schema::new(&[
     include_str!("migrations/0004_passwords.sql"),
     include_str!("migrations/0005_passkeys.sql"),
     include_str!("migrations/0006_installation.sql"),
+    include_str!("migrations/0007_household.sql"),
 ]);
 
 #[derive(Clone, Copy)]
