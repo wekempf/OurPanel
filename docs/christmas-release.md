@@ -48,8 +48,8 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [x] | D06a | Secure development and test environment | D02, D03 fixture, A2 | Done | [PR #24](https://github.com/wekempf/OurPanel/pull/24), [verification](#d06a--secure-fixture-verification) |
 | [x] | D06b | SQLite infrastructure and migrations | D01, A3 | Done | [PR #25](https://github.com/wekempf/OurPanel/pull/25), [verification](#d06b--sqlite-verification), [hosted checks](https://github.com/wekempf/OurPanel/actions/runs/50863084105) |
 | [x] | D06c | Bootstrap configuration, listeners and TLS | D06a, A2 | Done | [PR #26](https://github.com/wekempf/OurPanel/pull/26), [configuration](bootstrap.md), [verification](#d06c--listener-verification) |
-| [ ] | D06d | User identity, roles and lifecycle | D06b, A2 | In review | [Access design](access.md#access-and-identity), [local verification](#d06d--account-verification) |
-| [ ] | D06e | Sessions, authorization and CSRF | D06c, D06d | Not started | — |
+| [x] | D06d | User identity, roles and lifecycle | D06b, A2 | Done | [PR #27](https://github.com/wekempf/OurPanel/pull/27), [verification](#d06d--account-verification) |
+| [ ] | D06e | Sessions, authorization and CSRF | D06c, D06d | In review | [Access design](access.md#sessions-and-activity), [local verification](#d06e--session-verification) |
 | [ ] | D06f | Password authentication and throttling | D06e | Not started | — |
 | [ ] | D06g | Passkey enrollment and authentication | D06e | Not started | — |
 | [ ] | D06h | First-run setup and initial administrator | D06f, D06g | Not started | — |
@@ -277,9 +277,10 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 
 #### D06e — Sessions, authorization and CSRF
 
-- [ ] Confirm elevation bounds and safe Whiteboard behavior before enabling full-document navigation. Isolate built-in security and Settings documents from custom styles.
-- [ ] Verify server-side access, origin and CSRF checks on direct requests, forms, HTMX and scripted actions, including anonymous mutations. Reject untrusted forwarding and insecure credential operations.
-- [ ] Verify cookie policy, rotation, revocation, restart, personal reauthentication and expiry. Distinguish activity from background work. Preserve LAN drafts and protect remote content on expiry.
+- [x] Confirm [elevation bounds](access.md#sessions-and-activity) and [kiosk navigation sequencing](access.md#access-and-identity). Keep dashboard navigation unchanged until D08.
+- [x] Verify server-side access, origin and CSRF checks on direct requests, forms, HTMX and scripted actions, including anonymous mutations. Reject untrusted forwarding and insecure account access.
+- [x] Verify cookie policy, rotation, revocation, restart, personal reauthentication and expiry. Distinguish activity from background work. Keep remote private content unavailable pending authentication.
+- [ ] Verify the integrated security documents and expiry UX with D06i and D08 before enabling dashboard links.
 
 #### D06f — Password authentication and throttling
 
@@ -297,6 +298,8 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 - [ ] Verify atomic single completion including policy, addresses and first administrator, and no reopening after restart or dependency failure. Document first-claim risks and hostname changes.
 
 #### D06i — Invitations, accounts and administration
+
+- [ ] Verify isolated security and Settings documents exclude custom styles independently of dashboard navigation. Verify expiry hides remote household content and preserves pending work without revealing it to another user.
 
 - [ ] Place [My Account](plan.md#account-identity-and-profile-pictures) beside Settings. Verify anonymous icon, signed-in initials, elevation badge and role-gated Administration navigation without requiring photo support.
 - [ ] Verify touch-friendly profile, credential and device management, session revocation, administrator elevation and exit. Exercise policy transitions, role changes and permanent deletion.
@@ -316,6 +319,9 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 - [ ] Keep persistence scoped to one shared board.
 
 ### D08 — Persistent drawing
+
+- [ ] Verify LAN expiry returns to anonymous access without discarding pending strokes or replaying unsafe requests.
+- [ ] Before enabling same-window dashboard links to security documents and full-page Settings, verify pending drawings save before leaving, restore on return and remain available for retry on save failure. Do not depend on browser tabs or local draft storage.
 
 - [ ] Load saved state and expose dirty/saving/saved/failed feedback.
 - [ ] Prevent older in-flight saves from overwriting newer work.
@@ -504,6 +510,10 @@ The [summary generator](../scripts/review.py) counted 80 Rust, 32 Python and eig
 The [D02a main run](https://github.com/wekempf/OurPanel/actions/runs/49888432237) passed all jobs, including four Codecov uploads. The [PR #15 run](https://github.com/wekempf/OurPanel/actions/runs/49900389288) reported five passing scenarios in the combined JUnit report and 26 passing steps in Cucumber HTML.
 
 `mise run check` passed fast checks including 43 Rust unit tests. `mise run acceptance:generate` type-checked and generated the [navigation feature](../acceptance/features/navigation.feature). Playwright list-only discovery found four navigation examples and one same-session resize scenario. The fixture compiled offline. The hosted run above verified successful reports; failure-only diagnostics remain to be verified.
+
+### D06e — session verification
+
+`mise run check` passed formatting, Clippy and 156 fast tests. All 13 [session tests](../tests/sessions.rs) and three [loopback HTTP tests](../tests/session_http.rs) passed in targeted runs. These include version 2 upgrade, failed rotation, restart, device revocation, role changes, expiry, anonymous capacity, trusted proxy enforcement and direct requests. A separate Chromium probe against a synthetic endpoint verified native form, HTMX and scripted proofs, refresh without replay and clearing document proof on page hide. The synthetic dashboard does not mount session routes. Full document integration and pending-work behavior remain gated on D06i/D08.
 
 ### D06d — account verification
 

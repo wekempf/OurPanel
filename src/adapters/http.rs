@@ -4,6 +4,7 @@ use crate::{
 };
 use askama::Template;
 mod calendar;
+pub mod sessions;
 mod themes;
 use axum::{
     Router,

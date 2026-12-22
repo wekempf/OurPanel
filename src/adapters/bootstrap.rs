@@ -204,7 +204,8 @@ impl Listener {
     }
 }
 
-fn parse(text: &str, base: &Path) -> Result<Bootstrap, Error> {
+/// Validate an operator-provided file against its containing directory.
+pub fn parse(text: &str, base: &Path) -> Result<Bootstrap, Error> {
     let file: File = toml::from_str(text).map_err(|e| {
         let offset = e.span().map_or(0, |s| s.start.min(text.len()));
         Error::InvalidToml {

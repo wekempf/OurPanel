@@ -42,6 +42,7 @@ struct Listener {
     address: SocketAddr,
     monitor: Option<Monitor>,
     boundary: Boundary,
+    role: Role,
 }
 
 // No-file overrides are only for the synthetic development server (including
@@ -55,19 +56,21 @@ pub fn development_router(address: SocketAddr, router: Router) -> Router {
         allowed: Origin::local(address),
         proxies: None,
     }
-    .protect(router)
+    .protect(Role::Lan, router)
 }
 
 impl Boundary {
-    fn protect(self, router: Router) -> Router {
+    fn protect(self, role: Role, router: Router) -> Router {
+        let channel = http::sessions::Channel::new(role, self.scheme);
         let boundary = Arc::new(self);
         router.layer(middleware::from_fn(
-            move |ConnectInfo(peer): ConnectInfo<SocketAddr>, request: Request, next: Next| {
+            move |ConnectInfo(peer): ConnectInfo<SocketAddr>, mut request: Request, next: Next| {
                 let allowed = boundary.accepts(peer.ip(), request.uri(), request.headers());
                 async move {
-                    if !allowed {
+                    let Some(channel) = channel.filter(|_| allowed) else {
                         return StatusCode::FORBIDDEN.into_response();
-                    }
+                    };
+                    request.extensions_mut().insert(channel);
                     next.run(request).await
                 }
             },
@@ -97,6 +100,7 @@ impl Listener {
         };
         Ok(Self {
             socket,
+            role,
             address,
             monitor,
             boundary: Boundary {
@@ -110,7 +114,7 @@ impl Listener {
     async fn serve(self, router: Router, control: Control, telemetry: Telemetry) -> io::Result<()> {
         let service = self
             .boundary
-            .protect(router)
+            .protect(self.role, router)
             .into_make_service_with_connect_info::<SocketAddr>();
         let server = Server::<SocketAddr>::from_listener(self.socket)
             .http1_only()
@@ -138,6 +142,10 @@ impl Listeners {
             None => None,
         };
         Ok(Self { lan, remote })
+    }
+
+    pub fn lan_address(&self) -> SocketAddr {
+        self.lan.address
     }
 
     pub fn announce(&self) {
