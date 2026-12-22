@@ -222,7 +222,7 @@ Support [passkeys, passwords or either](access.md#authentication-methods). Confi
 
 ### Initial setup and reset
 
-Complete [first claim](access.md#first-claim) before external exposure. Require HTTPS for enrollment and commit initial administration atomically. Never reopen setup on dependency failure. Subsequent [invitations and recovery](access.md#users-and-recovery) require administrator authorization or explicit host recovery when all administrators lose access.
+[Provision storage](bootstrap.md#provision-an-installation) explicitly with `ourpanel init`. Complete [first claim](access.md#first-claim) before external exposure. Require HTTPS for all installed browser access, including anonymous LAN use, and commit initial administration atomically. Never reopen setup on dependency failure. Subsequent [invitations and recovery](access.md#users-and-recovery) require administrator authorization or explicit host recovery when all administrators lose access.
 
 ### External access
 

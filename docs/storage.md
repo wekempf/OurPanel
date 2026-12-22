@@ -1,6 +1,6 @@
 # SQLite storage and deployment
 
-The SQLite adapter implements migrations, backups and [account persistence](access.md#users-and-recovery). The ordinary server parses storage paths but does **not** yet open an installation database. These are integration requirements, not a production container recipe. The development fixture and bare server still need no database volume.
+The SQLite adapter implements migrations, backups and [account persistence](access.md#users-and-recovery). With `[storage]`, the server opens only an existing [provisioned installation](bootstrap.md#provision-an-installation). These are integration requirements, not a production container recipe. The development fixture and bare server still need no database volume.
 
 ## Filesystem and container checklist
 
@@ -39,6 +39,10 @@ The offline blocklist derives from [SecLists 10k most common](https://github.com
 ## Passkey storage
 
 Schema 5 stores WebAuthn public credential records keyed by globally unique credential ID with account-scoped labels, creation and last-use times. Private keys remain with authenticators. A verified assertion updates the credential only if the same record still exists on the active account. Revocation checks remaining allowed methods in the write transaction. Account reset or deletion removes the credentials; disabling an account does not. Ceremony state never goes into backups. Earlier binaries reject schema 5.
+
+## Installation state
+
+Schema 6 adds a singleton phase and optional local CA digest. Only `ourpanel init` creates the awaiting-setup row. A missing marker, a missing throttle key or inconsistent account state fails closed. A migration never grants first-claim eligibility. Older executables reject schema 6.
 
 ## Upgrade and backup behavior
 

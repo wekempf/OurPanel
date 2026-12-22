@@ -2,7 +2,7 @@
 
 The server can run without a configuration file. For explicitly configured listeners, put a UTF-8 `bootstrap.toml` beside the executable. Use the same file format on a standalone host and in a container. Resolve paths relative to the executable directory, not the current working directory. Restart after edits. Certificate material is the only exception.
 
-**This is not a protected household deployment yet.** The LAN listener serves the anonymous synthetic preview when the application shell is enabled. The remote listener serves liveness only; valid requests to application routes return `503`. Setup, credentials and persistent household data are not enabled. Keep the preview private.
+**This is not a protected household deployment yet.** Without `[storage]`, LAN serves the anonymous synthetic preview when enabled. With `[storage]`, the server requires an explicitly provisioned installation and browser-facing HTTPS. Until browser setup is available, only `/health` is enabled there. The remote listener is also liveness-only. Keep the preview private.
 
 ## Start locally
 
@@ -29,7 +29,7 @@ With no file, `OURPANEL_LISTEN` still selects the legacy synthetic HTTP binding,
 
 ## Native certificates
 
-Supply a PEM chain with the leaf first and its intermediates, and one matching unencrypted PEM private key. Keep private keys out of source control and restrict access to the service identity. Use system trust roots or supply the listener's `trusted_ca` PEM bundle. Each input must be a regular file no larger than 4 MiB. The server verifies the chain, time validity and every configured hostname/IP before accepting it. Clients still need their own trust configuration. OurPanel neither issues certificates nor installs trust.
+Supply a PEM chain with the leaf first and its intermediates, and one matching unencrypted PEM private key. Keep private keys out of source control and restrict access to the service identity. Use system trust roots or supply the listener's `trusted_ca` PEM bundle. Each input must be a regular file no larger than 4 MiB. The server verifies the chain, time validity and every configured hostname/IP before accepting it. Clients still need their own trust configuration. Use managed certificates or the [optional local CA](#optional-local-ca). OurPanel never changes client trust.
 
 The optional file-only `[tls]` section applies to native listeners. Values are positive whole numbers followed by `s`, `m`, `h` or `d`:
 
@@ -42,6 +42,26 @@ The server revalidates material periodically and atomically switches new handsha
 
 Monitor stderr or the `ourpanel.tls.*` OpenTelemetry events. Warnings escalate at seven days (`urgent`), 24 hours (`critical`) and expiry regardless of the configurable early warning. A repeated state does not emit an alert on every check. For `reload_failed`, check service permissions, PEM formatting, key pairing, chain, trust roots, time and configured names. `renewed` indicates activation of a new chain; `recovered` indicates successful validation after a failure with no chain change.
 
+## Provision an installation
+
+Configure an HTTPS LAN listener or a trusted HTTPS proxy, with explicit `bootstrap_origins`. Add `[storage]` with a new `database` path. Prepare private writable directories first. Unset `OURPANEL_LISTEN`. Run `ourpanel init` once without exposing any ports. This creates the SQLite database, a random 32-byte `throttle.key` beside it (override with `[storage].throttle_key`) and finally the awaiting-setup marker. Existing files are never replaced. A failed command may leave incomplete files: inspect them offline and use fresh destinations rather than deleting an installation. Never run init to repair missing mounts.
+
+For a container, use a one-shot invocation of the same executable and image with the same user, configuration and data mounts. Keep normal service stopped during provisioning. If the throttle key is lost, check the mount first. With the service stopped, `ourpanel replace-missing-throttle-key` exclusively creates a replacement and clears address and unknown-name delays without changing passwords or account delays. Protect the key separately from SQLite backups.
+
+## Optional local CA
+
+For a native HTTPS LAN listener with no existing certificates, configure `certificate`, `private_key` and `trusted_ca` at distinct unused paths. Instead of plain init, run `ourpanel init --local-ca /operator/signing.key`. The command-line path is relative to the operator's working directory unless absolute. Use an isolated operator-only directory, never mounted into the running service. The command creates a ten-year CA, a 90-day LAN certificate, and separate keys. Back up the signing key offline. The operator must retain the printed public CA SHA-256 fingerprint independently of the web service.
+
+Give the service read-only access to the LAN certificate directory, not the signing key. Schedule `ourpanel renew-cert --local-ca /operator/signing.key` monthly with the operator mounts and write access to that directory. Run as an identity whose newly created owner-only files remain readable by the service (for example, the same container UID with the signing-key volume mounted only for this job). Renewal verifies the CA key and atomically replaces only the leaf certificate, reusing the server key. Monitor the job and replace the CA before it has less than 90 days left. Managed certificates and proxy installations skip these commands.
+
+Transfer **only the public CA certificate** through a trusted channel. Compare its SHA-256 fingerprint with the operator's copy before granting trust. A trusted CA can authorize sites other than this application. Do not click through a browser warning to enter credentials.
+
+- Windows: import into the current user's Trusted Root Certification Authorities.
+- macOS: import into Keychain Access and set trust for SSL.
+- Linux: follow the distribution's local trust-anchor instructions and check the browser's own certificate store.
+- iOS/iPadOS: install the downloaded profile in Settings, then enable full trust under General → About → Certificate Trust Settings.
+- Android: use Security settings → Install a certificate → CA certificate. Some apps and managed devices disallow user-added roots.
+
 ## Containers
 
 The [container example](../deploy/bootstrap/container.toml) assumes a browser-facing LAN port of 443 mapped to container port 3443, plus an isolated proxy backend. Replace the example origins and peer address. This is a configuration example, not a production image or a verified hosting recipe.
@@ -49,4 +69,4 @@ The [container example](../deploy/bootstrap/container.toml) assumes a browser-fa
 - Mount `bootstrap.toml` read-only beside the executable. The development image uses `/usr/local/bin/ourpanel` and its Compose configuration already sets `OURPANEL_LISTEN`; remove the override before supplying a file. Do not mount over the entire binary directory.
 - Mount the certificate **directory** read-only, not individual files, so renewal by atomic replacement is visible. Verify the non-root UID can traverse the directory and read the key, chain and CA bundle. Supply public system roots in the image if not using an explicit bundle.
 - Bind host ports deliberately. `0.0.0.0` exposes a listener on every attached container network even without host publication. Isolate the anonymous LAN listener from external forwarding and untrusted peers; do not expose the proxy backend publicly. Use interface-specific binds or network controls as needed.
-- The optional `[storage]` table takes `database` and optionally `backups`; `[setup]` takes `code_file`, not the code itself. These paths are parsed and resolved only. No database is opened or setup code read in this phase. Plan [writable persistent data and backup directories](storage.md) separately from read-only secret mounts.
+- The optional `[storage]` table takes `database` and optionally `backups` and `throttle_key`; `[setup]` reserves `code_file`, not the code itself, for browser setup. Plan [writable persistent data and backup directories](storage.md) separately from read-only secret mounts.

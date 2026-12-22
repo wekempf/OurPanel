@@ -41,6 +41,14 @@ impl Origin {
         (port != 0).then_some(Self { host, port })
     }
 
+    pub fn https(&self) -> String {
+        if self.port == 443 {
+            format!("https://{}", self.host)
+        } else {
+            format!("https://{}:{}", self.host, self.port)
+        }
+    }
+
     pub fn local(address: SocketAddr) -> Vec<Self> {
         let port = address.port();
         vec![
