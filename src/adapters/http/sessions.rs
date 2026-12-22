@@ -1,4 +1,4 @@
-//! Opt-in browser boundary. No production route is mounted until enrollment is ready.
+//! Browser session boundary inside the configured listener.
 use crate::{
     adapters::{bootstrap::Role, sqlite::Database},
     application::sessions::{Error, Guest, Session, Sessions, Token},
@@ -26,7 +26,7 @@ const CSRF: &str = "x-csrf-token";
 const DOCUMENT: &str = "x-administration-document";
 const FORM_LIMIT: usize = 64 * 1024;
 
-type Manager = Arc<Sessions<Database>>;
+pub(super) type Manager = Arc<Sessions<Database>>;
 
 /// Inserted only by the listener after peer, transport and origin checks.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -60,7 +60,7 @@ pub(super) fn now() -> Result<u64, StatusCode> {
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
 }
 
-fn status(e: Error) -> StatusCode {
+pub(super) fn status(e: Error) -> StatusCode {
     match e {
         Error::Randomness | Error::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
         Error::Unauthorized => StatusCode::UNAUTHORIZED,
@@ -142,7 +142,9 @@ async fn mutation_proof(request: &mut Request) -> Result<Option<Token>, StatusCo
             v.trim()
                 .eq_ignore_ascii_case("application/x-www-form-urlencoded")
         });
-    if form {
+    // Buffer small scripted mutations before reading session grants too. A slow
+    // JSON upload must not extend an authorization snapshot past revocation.
+    if form || supplied.is_some() {
         let body = tokio::time::timeout(
             std::time::Duration::from_secs(10),
             to_bytes(std::mem::take(request.body_mut()), FORM_LIMIT),
@@ -150,6 +152,10 @@ async fn mutation_proof(request: &mut Request) -> Result<Option<Token>, StatusCo
         .await
         .map_err(|_| StatusCode::REQUEST_TIMEOUT)?
         .map_err(|_| StatusCode::PAYLOAD_TOO_LARGE)?;
+        if !form {
+            *request.body_mut() = Body::from(body);
+            return Ok(supplied);
+        }
         let mut fields = url::form_urlencoded::Serializer::new(String::new());
         for (key, value) in url::form_urlencoded::parse(&body) {
             if key == "_csrf" {
@@ -167,11 +173,31 @@ async fn mutation_proof(request: &mut Request) -> Result<Option<Token>, StatusCo
     supplied.map(Some).ok_or(StatusCode::FORBIDDEN)
 }
 
-struct Browser {
+pub(super) struct Browser {
     session: Session,
     document: Option<Token>,
     channel: Channel,
     cookie: Token,
+}
+
+impl Browser {
+    pub(super) async fn recheck(
+        &self,
+        manager: &Manager,
+        required: Requirement,
+    ) -> Result<(), StatusCode> {
+        let at = now()?;
+        let current = manager
+            .authenticated(&self.cookie, at)
+            .await
+            .map_err(status)?;
+        if current.account() != self.session.account() {
+            return Err(StatusCode::UNAUTHORIZED);
+        }
+        manager
+            .authorize(&current, required, self.document.as_ref(), at)
+            .map_err(status)
+    }
 }
 
 async fn identify(

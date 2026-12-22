@@ -26,7 +26,7 @@ export default defineConfig({
     emptyOutDir: true,
     assetsInlineLimit: 0,
     rolldownOptions: {
-      input: [resolve('web/assets/app.js'), resolve('web/assets/shell.css'), resolve('web/assets/setup.ts'), resolve('web/assets/security.css')],
+      input: [resolve('web/assets/app.js'), resolve('web/assets/shell.css'), resolve('web/assets/setup.ts'), resolve('web/assets/account.ts'), resolve('web/assets/security.css')],
       output: {
         entryFileNames: 'assets/[name].js',
         assetFileNames: 'assets/[name][extname]',

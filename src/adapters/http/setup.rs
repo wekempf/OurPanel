@@ -83,9 +83,10 @@ impl Attempt {
         now >= self.started && now - self.started < 900
     }
 }
-struct State {
-    installation: Arc<Installation>,
-    sessions: Arc<Sessions<crate::adapters::sqlite::Database>>,
+pub(super) struct State {
+    pub(super) installation: Arc<Installation>,
+    pub(super) sessions: Arc<Sessions<crate::adapters::sqlite::Database>>,
+    pub(super) passkeys: super::account::RelyingParty,
     attempts: Mutex<HashMap<Key, Attempt>>,
     finalize: tokio::sync::Mutex<()>,
 }
@@ -108,6 +109,7 @@ pub async fn installed(
         sessions: manager.clone(),
         attempts: Mutex::default(),
         finalize: tokio::sync::Mutex::default(),
+        passkeys: Default::default(),
     });
     let actions = Router::new()
         .route("/setup/start", post(start))
@@ -126,6 +128,7 @@ pub async fn installed(
         .route("/setup/ca.crt", get(certificate))
         .route("/assets/{name}", get(asset))
         .merge(actions)
+        .merge(super::account::routes(manager.clone()))
         .merge(sessions::routes(manager))
         .layer(middleware::from_fn(boundary))
         .layer(Extension(state));
@@ -145,7 +148,7 @@ async fn boundary(
     Extension(state): Extension<Arc<State>>,
     Extension(channel): Extension<Channel>,
     Extension(origin): Extension<Origin>,
-    request: Request,
+    mut request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
     if channel != Channel::LocalHttps {
@@ -157,11 +160,13 @@ async fn boundary(
         .household()
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    let path = request.uri().path();
+    let uri = request.uri().clone();
+    let path = uri.path();
     if let Some(settings) = home {
         if settings.origin != origin.https() {
             return Err(StatusCode::FORBIDDEN);
         }
+        request.extensions_mut().insert(Arc::new(settings));
         if path == "/setup" {
             return Ok(Redirect::to("/").into_response());
         }
@@ -183,7 +188,7 @@ async fn boundary(
     ) {
         return Err(StatusCode::NOT_FOUND);
     }
-    let secure = path.starts_with("/setup");
+    let secure = path.starts_with("/setup") || path.starts_with("/account");
     let mut response = tokio::time::timeout(Duration::from_secs(30), next.run(request))
         .await
         .map_err(|_| StatusCode::REQUEST_TIMEOUT)?;
@@ -333,7 +338,7 @@ enum Action {
     Passkey { details: Details, label: String },
     Finish { ticket: String, response: Value },
 }
-fn invalid_password(violation: Violation) -> Failure {
+pub(super) fn invalid_password(violation: Violation) -> Failure {
     (
         StatusCode::BAD_REQUEST,
         match violation {
