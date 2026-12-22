@@ -56,7 +56,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D06i | Invitations, accounts and administration | D06h | In progress | [Personal account boundary](access.md#session-integration-boundary), [HTTP checks](../tests/account_http.rs), [enrollment checks](../tests/administration.rs) |
 | [ ] | D06j | Recovery and operational verification | D06i | In progress | [Recovery procedure](bootstrap.md#recover-administrator-access), [transaction checks](../tests/administration.rs) |
 | [x] | D07 | Whiteboard storage adapter | D05, A5 | Done | [IndexedDB adapter](../web/assets/board-storage.ts), [format tests](../web/tests/board-storage.test.ts) |
-| [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | In progress | [Save coordinator](../web/assets/board-save.ts), [tests](../web/tests/board-save.test.ts) |
+| [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | In review | [Save coordinator](../web/assets/board-save.ts), [tests](../web/tests/board-save.test.ts), [panel access](../tests/panel_http.rs) |
 | [ ] | D09 | Calendar normalization and recurrence | D04, A4 | Not started | — |
 | [ ] | D10 | Private CalDAV discovery/read adapter | D09, D01e, A4 | Not started | — |
 | [ ] | D11 | Protected calendar configuration storage | D06, A3 | Not started | — |
@@ -329,18 +329,19 @@ Local evidence: 128 Rust, 43 Node and five Python fast checks, four focused pass
 
 ### D08 — Persistent drawing
 
-- [x] Implement [server-side LAN panel designation](access.md#household-panels), separate from user sessions, with a hashed device token, administrator listing and revocation. [SQLite checks](../tests/panels.rs) cover restart and independent profiles. Dashboard activation follows the editor and registration slices.
+- [x] Implement [server-side LAN panel designation](access.md#household-panels), separate from user sessions, with a hashed device token, administrator listing and revocation. [SQLite checks](../tests/panels.rs) cover restart and independent profiles. [HTTP checks](../tests/panel_http.rs) verify navigation and direct access before and after revocation.
 
-- [ ] Verify LAN expiry returns to anonymous access without discarding pending strokes or replaying unsafe requests.
-- [ ] Before enabling same-window dashboard links to security documents and full-page Settings, verify pending drawings save before leaving, restore on return and remain available for retry on save failure. Do not depend on new tabs or unload delivery.
-
-- [ ] Load saved state, request persistent storage and show failures with manual retry. Restrict drawing to one editor via Web Locks.
+- [x] Verify LAN expiry returns to anonymous access without discarding pending strokes or replaying unsafe requests. In isolated Chromium, restart the service with an expired synthetic session while a quota error blocks saving; verify guest identity and retry the pending drawing.
+- [x] Verify same-window account and Settings navigation saves pending drawings before leaving, restores them on return and stays on the board after a failed save. Do not depend on new tabs or unload delivery.
+- [x] Load saved state, request persistent storage and show failures with manual retry. Restrict drawing to one editor via Web Locks.
 - [x] Prevent older in-flight saves from overwriting newer work. Isolated Chromium verified one editor, read-only second tab, handoff, reload and quota failure blocking navigation until retry.
 - [x] Save immediately on completed strokes, undo, redo and clear. Checkpoint active strokes every five seconds. Coalesce while saving and respect retry backoff. Tested with controlled timers and an isolated editor fixture.
-- [ ] Activate only for server-designated LAN panel profiles. Verify enrollment, revocation, persistence across sign-out and storage availability on the installed dashboard.
-- [ ] Restore ordered strokes for undo across reloads. Keep redo session-only. Persist clear so reload cannot restore an older drawing.
-- [ ] Browser-test reopen/reload, service restart, failed save and retry.
-- [ ] Preserve current unsaved work and report failures honestly.
+- [x] Activate only for server-designated LAN panel profiles. Verify enrollment, revocation, persistence across sign-out and storage availability on the installed dashboard.
+- [x] Restore ordered strokes for undo across reloads. Keep redo session-only. Persist clear so reload cannot restore an older drawing.
+- [x] Browser-test reopen/reload, service restart, failed save and retry.
+- [x] Preserve current unsaved work and report failures honestly.
+
+Local verification used the installed HTTPS executable and its embedded assets, a disposable Chromium profile and a virtual passkey. It covered absent storage before designation, anonymous drawing, navigation, clear after rotation, undo across documents, second-tab handoff and hiding an open board on revocation. Browser storage retention across a physical kiosk reboot remains a deployment check.
 
 ### D09 — Calendar normalization
 

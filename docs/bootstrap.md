@@ -60,6 +60,14 @@ If two browsers finish setup together, only one creates an administrator. The ot
 
 To add someone, select **Invite someone**, choose a username, display name and role, then share the private link or show the QR code to that person. Use a signed-out browser on their own device with access to the same trusted LAN HTTPS address. A link works once for 24 hours. To withdraw access before enrollment, revoke the link; to send a new one, replace it. Deleting an invitation's account also releases its username. Never send a link through a public channel.
 
+## Designate a LAN panel
+
+Use the actual kiosk browser, not a second device. Sign in as an administrator, open **Settings → Administration · Household panels**, confirm administrator access and select **Use this device as a household panel**. Optionally name it. After signing out, anyone using this browser can use its Whiteboard. Do not designate a public or untrusted browser. A build without the persistent editor refuses drawing rather than accepting temporary marks.
+
+Use a persistent browser profile, including a writable profile volume if the browser itself runs in a container. Allow cookies and IndexedDB. Never start the kiosk in private browsing or clear site data on exit. If persistent storage is unavailable the browser may evict data. Keep the same browser-facing HTTPS scheme, hostname and port: changing any of them can strand the original drawing. Changing the display's IP or the server's IP behind the same hostname does not move the board.
+
+A board belongs to this profile. Server backups do not contain it. Another tab can view a snapshot but must wait for the editing tab to close before editing. Wait for save errors to clear before closing the browser. On a failure keep the tab open, check free space and storage permissions, then retry. Removing a panel registration hides access without wiping local data. Re-designating the same profile at the same origin can restore access if that data remains.
+
 ## Recover administrator access
 
 If another administrator can sign in, ask them to reset the affected account. Otherwise use a private terminal on the installation host. Run `ourpanel recover-admin USERNAME` as the service identity, with the installed executable and bootstrap file. In a container use `podman exec -it CONTAINER /usr/local/bin/ourpanel recover-admin USERNAME` against the running service with its normal mounts. Access to this command and its database is equivalent to administrator access. Do not use a recorded terminal, job log, or shared shell session.

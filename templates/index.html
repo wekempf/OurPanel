@@ -56,7 +56,7 @@
   <nav aria-label="Main" {% if !installed %}hx-boost="true" hx-target="#content" hx-select="#page"
        hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace"{% endif %}>
     <a href="/"{% if page == Page::Today %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe935;</span>Today</a>
-    {% if !installed %}<a href="/whiteboard"{% if page == Page::Whiteboard %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe746;</span>Whiteboard</a>{% endif %}
+    {% if !installed || panel %}<a href="/whiteboard"{% if page == Page::Whiteboard %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe746;</span>Whiteboard</a>{% endif %}
     {% if installed %}<a href="/account#administration" data-administration hidden aria-label="Administration"><span aria-hidden="true">&#xe9e0;</span>Admin</a>{% endif %}
   </nav>
 </body>
