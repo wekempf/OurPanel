@@ -4,7 +4,9 @@ use crate::{
 };
 use askama::Template;
 mod account;
+mod administration;
 mod calendar;
+mod enrollment;
 pub mod sessions;
 mod setup;
 pub use setup::installed;
@@ -111,6 +113,7 @@ async fn asset(Path(name): Path<String>) -> Response {
     }
     assets! {
         "security.css" => "text/css; charset=utf-8",
+        "enroll.js" => "text/javascript; charset=utf-8",
         "account.js" => "text/javascript; charset=utf-8",
         "setup.js" => "text/javascript; charset=utf-8",
         "app.js" => "text/javascript; charset=utf-8",

@@ -1,4 +1,5 @@
 import { browserSession } from './session.ts'
+import { administration } from './administration.ts'
 
 type Passkey = { id: string; label: string; created: number; used: number | null }
 type Device = { id: string; current: boolean; created: number; used: number }
@@ -11,6 +12,7 @@ const notice = el('notice')
 const abort = new AbortController()
 let session: Awaited<ReturnType<typeof browserSession>>
 let signedIn = false
+let elevating = false
 let busy = false
 class Failure extends Error {}
 
@@ -42,6 +44,10 @@ async function send(path: string, data?: unknown) {
     if ((response.status === 401 || response.status === 403) && path !== 'verify') {
       el('security').hidden = true
       el('verify').hidden = false
+      if (path === 'administration') {
+        admin.clear()
+        promptAdmin()
+      }
       if (response.status === 401) { location.replace('/account'); throw new Failure('Please sign in again.') }
       throw new Failure('Confirm it’s you again, then retry the change.')
     }
@@ -92,6 +98,7 @@ async function load() {
   signedIn = !!user
   el('title').textContent = user ? 'My Account' : 'Sign in'
   el('profile').hidden = !user
+  el('admin').hidden = !user?.administrator
   el('verify').hidden = !!user?.fresh
   el('security').hidden = !user
   el('verify-help').hidden = !!user?.fresh
@@ -119,7 +126,7 @@ async function load() {
   el('minimum').textContent = `Use ${details.minimum}–128 characters.`
 }
 async function verify(method: 'password' | 'passkey', username?: string) {
-  const purpose = signedIn ? 'personal' : 'login'
+  const purpose = elevating ? 'administration' : signedIn ? 'personal' : 'login'
   const password = field('password')
   const proof = method === 'password' ? { method, username: field('username').value, password: password.value } : { method, username }
   const result = await send('verify', { purpose, proof })
@@ -132,9 +139,36 @@ async function verify(method: 'password' | 'passkey', username?: string) {
     session.rotate(rotation)
   } else { session.rotate(result) }
   password.value = ''
+  if (purpose === 'administration') {
+    await enterAdmin()
+    return
+  }
   await load()
   notice.textContent = purpose === 'login' ? 'Signed in.' : 'Identity confirmed.'
 }
+const admin = administration(data => send('administration', data), run, () => location.replace('/account'))
+function promptAdmin() {
+  elevating = true
+  el('title').textContent = 'Confirm administrator access'
+  el('profile').hidden = el('security').hidden = true
+  el('cancel-admin').hidden = el('verify').hidden = false
+  el('title').scrollIntoView()
+}
+async function enterAdmin() {
+  await admin.load()
+  elevating = false
+  el('title').textContent = 'Administration'
+  el('cancel-admin').hidden = el('profile').hidden = el('security').hidden = el('verify').hidden = true
+  el('exit').focus()
+}
+el('admin').onclick = promptAdmin
+el('cancel-admin').onclick = () => location.replace('/account')
+el('exit').onclick = () => void run(async () => {
+  const rotation = await send('administration', { action: 'exit' })
+  admin.clear()
+  session.rotate(rotation)
+  location.replace('/account')
+})
 function submit(id: string, action: () => Promise<void>) {
   el(id).addEventListener('submit', event => { event.preventDefault(); void run(action) })
 }
@@ -173,6 +207,14 @@ void run(async () => {
   session = await browserSession(abort.signal)
   await load()
   for (const event of ['pointerdown', 'keydown']) document.addEventListener(event, () => {
-    if (signedIn && !busy) void session.interaction('ordinary').catch(() => {})
+    if (!signedIn || busy) return
+    const administrative = !el('administration').hidden
+    if (administrative) admin.activity()
+    void session.interaction(administrative ? 'administrative' : 'ordinary').then(response => {
+      if (administrative && response && !response.ok && !el('administration').hidden) {
+        admin.clear()
+        promptAdmin()
+      }
+    }).catch(() => {})
   })
 })

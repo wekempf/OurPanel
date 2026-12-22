@@ -26,7 +26,7 @@ Keep the five-second handshake timeout and urgent (seven days) and critical (24 
 
 ### Interim listener protection (D06c)
 
-Without storage serve the synthetic dashboard only on the LAN listener, subject to the application shell release decision. Installed LAN mode permits setup before the claim and Today without provider data after completion. Use `/account` directly for sign-in, personal credentials and session management. Installed Whiteboard and administration are pending. On the optional remote listener permit only liveness at `/health`; return `503 Service Unavailable` for otherwise valid application requests, including assets and data routes. Enforce listener transport, authority and proxy checks before routing on both listeners. Neither listener may serve private application data during this phase. Remove the temporary remote restriction only when the protected routes enforce the full access policy.
+Without storage serve the synthetic dashboard only on the LAN listener, subject to the application shell release decision. Installed LAN mode permits setup before the claim and Today without provider data after completion. Use `/account` directly for sign-in, personal credentials, sessions and elevated administration. Installed Whiteboard is pending. On the optional remote listener permit only liveness at `/health`; return `503 Service Unavailable` for otherwise valid application requests, including assets and data routes. Enforce listener transport, authority and proxy checks before routing on both listeners. Do not serve private account data to anonymous visitors or any application data on the remote listener. Remove the temporary remote restriction only when the protected routes enforce the full access policy.
 
 ## First claim
 
@@ -53,6 +53,10 @@ Use independent, built-in-styled documents for setup, sign-in, enrollment, recov
 Each account has a permanent UUID v4 stored as 16 bytes in SQLite. Credentials, sessions and ownership refer to this identifier, so renaming an account does not change those associations. Where a URL needs an account identifier, encode the same bytes as 22 unpadded Base64url characters. An identifier never grants access. Invitations and recovery use separate single-use tokens.
 
 Usernames are unique ignoring ASCII case and contain 1–32 ASCII letters, digits, periods, hyphens or underscores. Display names contain 1–80 Unicode scalar values, may include spaces and accents, and need not be unique. Reject whitespace-only names and control characters.
+
+The installed LAN account document offers Administration only to administrators. The server independently requires an elevated session for membership, invitations and policy changes. Confirming a credential for personal changes does not unlock this area. Saving policy invalidates existing grants. Use **Exit administration** to leave explicitly. A disabled account must have a permitted sign-in method to be reactivated.
+
+Enrollment uses a random 32-byte bearer token in the URL fragment. The built-in `/enroll` page removes the fragment from browser history immediately and sends the token only in same-origin, CSRF-protected requests. The server renders the QR locally with `qrcode` and returns it with the link in a non-cacheable response. Treat the clipboard and QR as private. Reject enrollment while signed in to avoid replacing an unrelated session.
 
 Invited and disabled accounts reserve their usernames. An expired invitation link does not release the name; an administrator can resend the invitation or cancel it to remove the pending account. Renaming or permanently deleting an account releases the old username immediately. Reusing a name never transfers the former owner's identity, access or data.
 

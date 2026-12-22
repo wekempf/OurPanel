@@ -15,7 +15,7 @@ use uuid::Uuid;
 pub struct Token([u8; 32]);
 
 impl Token {
-    fn generate() -> Result<Self, Error> {
+    pub(crate) fn generate() -> Result<Self, Error> {
         let mut bytes = [0; 32];
         rand::fill(&mut bytes).map_err(|_| Error::Randomness)?;
         Ok(Self(bytes))
@@ -34,7 +34,7 @@ impl Token {
     fn matches(&self, other: &Self) -> bool {
         constant_time::verify_slices_are_equal(&self.0, &other.0).is_ok()
     }
-    fn key(&self) -> Key {
+    pub(crate) fn key(&self) -> Key {
         let mut hash = [0; 32];
         hash.copy_from_slice(digest::digest(&digest::SHA256, &self.0).as_ref());
         Key(hash)
@@ -46,6 +46,7 @@ pub struct Key(pub(crate) [u8; 32]);
 
 #[derive(Clone, Copy)]
 pub struct Record {
+    pub policy: Option<ElevationPolicy>,
     pub account: AccountId,
     pub membership: Membership,
     pub revision: u64,
@@ -181,6 +182,9 @@ impl Session {
 
     pub fn account(&self) -> Option<AccountId> {
         self.record.map(|r| r.account)
+    }
+    pub fn recently_elevated(&self, now: u64) -> bool {
+        self.local.grants.recently_elevated(now)
     }
     pub fn device(&self) -> Option<Uuid> {
         self.record.map(|r| r.device)
@@ -342,7 +346,12 @@ impl<S: Store> Sessions<S> {
             .is_some_and(|(a, b)| a.matches(b));
         let access = local
             .grants
-            .access(record.membership, self.policy, now, proof)
+            .access(
+                record.membership,
+                record.policy.unwrap_or(self.policy),
+                now,
+                proof,
+            )
             .ok_or(Error::Unauthorized)?;
         if !requirement.allowed(access, local.grants.fresh(now)) {
             return Err(Error::Forbidden);
@@ -379,7 +388,7 @@ impl<S: Store> Sessions<S> {
             }
             local.last = local.last.max(now);
             if activity == Activity::Administration {
-                local.grants.elevate(now);
+                local.grants.administrative_activity(now);
             }
         }
         if let Some(record) = session.record
@@ -414,7 +423,7 @@ impl<S: Store> Sessions<S> {
                     .elevated_access()
                     .ok_or(Error::Forbidden)?;
                 local.grants.elevate(now);
-                local.document = if self.policy.document_only() {
+                local.document = if record.policy.unwrap_or(self.policy).document_only() {
                     Some(Token::generate()?)
                 } else {
                     None

@@ -9,7 +9,7 @@ use crate::{
 };
 use tokio_rusqlite::rusqlite::{self, Connection, Row, params};
 
-fn method_name(methods: Methods) -> &'static str {
+pub(super) fn method_name(methods: Methods) -> &'static str {
     match methods {
         Methods::Passwords => "passwords",
         Methods::Passkeys => "passkeys",
@@ -42,6 +42,8 @@ fn household(row: &Row<'_>) -> rusqlite::Result<Option<Household>> {
     Ok(Some(Household {
         origin: origin.ok_or(rusqlite::Error::InvalidQuery)?,
         rp: row.get(2)?,
+        elevation: crate::session::ElevationPolicy::minutes(row.get(10)?)
+            .ok_or(rusqlite::Error::InvalidQuery)?,
         methods,
         policy,
     }))
@@ -98,7 +100,7 @@ fn initialize(
 impl Setup for Database {
     async fn household(&self) -> Result<Option<Household>, Error> {
         self.read(|db|db.query_row(
-            "SELECT phase,origin,rp,methods,minimum,uppercase,lowercase,digit,special,reject_common
+            "SELECT phase,origin,rp,methods,minimum,uppercase,lowercase,digit,special,reject_common,elevation_minutes
              FROM installation LEFT JOIN household USING(singleton) WHERE singleton=1", [], household,
         )).await.map_err(|_|Error::Unavailable)
     }

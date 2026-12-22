@@ -77,7 +77,7 @@ struct Configured {
     server: Arc<Ceremonies>,
 }
 impl RelyingParty {
-    fn get(&self, home: &Household) -> Result<Arc<Ceremonies>, Failure> {
+    pub(super) fn get(&self, home: &Household) -> Result<Arc<Ceremonies>, Failure> {
         if !home.methods.passkeys() {
             return Err(DENIED);
         }
@@ -201,6 +201,11 @@ async fn verify(
     let purpose = match (request.purpose.as_str(), session.account()) {
         ("login", None) => Authentication::SignIn,
         ("personal", Some(_)) => Authentication::Personal,
+        ("administration", Some(_))
+            if owner(&state, &session).await?.membership.role == Role::Administrator =>
+        {
+            Authentication::Administration
+        }
         _ => return Err(DENIED),
     };
     let db = &*state.installation.database;
@@ -259,6 +264,12 @@ async fn verify(
     };
     let issued = match purpose {
         Authentication::SignIn => state.sessions.login(id, time()?).await,
+        Authentication::Administration if session.account() == Some(id) => {
+            state
+                .sessions
+                .transition(&session, Transition::Elevate, time()?)
+                .await
+        }
         Authentication::Personal if session.account() == Some(id) => {
             state
                 .sessions

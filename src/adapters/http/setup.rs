@@ -129,6 +129,8 @@ pub async fn installed(
         .route("/assets/{name}", get(asset))
         .merge(actions)
         .merge(super::account::routes(manager.clone()))
+        .merge(super::administration::routes(manager.clone()))
+        .merge(super::enrollment::routes(manager.clone()))
         .merge(sessions::routes(manager))
         .layer(middleware::from_fn(boundary))
         .layer(Extension(state));
@@ -188,7 +190,8 @@ async fn boundary(
     ) {
         return Err(StatusCode::NOT_FOUND);
     }
-    let secure = path.starts_with("/setup") || path.starts_with("/account");
+    let secure =
+        path.starts_with("/setup") || path.starts_with("/account") || path.starts_with("/enroll");
     let mut response = tokio::time::timeout(Duration::from_secs(30), next.run(request))
         .await
         .map_err(|_| StatusCode::REQUEST_TIMEOUT)?;
@@ -196,7 +199,7 @@ async fn boundary(
         response.headers_mut().insert(
             header::CONTENT_SECURITY_POLICY,
             HeaderValue::from_static(concat!(
-                "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; ",
+                "default-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; ",
                 "form-action 'self'; object-src 'none'"
             )),
         );
@@ -327,6 +330,7 @@ impl Details {
                 rp,
                 methods,
                 policy,
+                elevation: ElevationPolicy::default(),
             },
         })
     }

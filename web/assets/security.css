@@ -25,6 +25,10 @@ footer { margin-top: 1.5rem }
 main > form:not(#setup), #security form, #profile form { margin-block: 1rem }
 main button:not(footer button) { margin: .5rem .4rem .25rem 0 }
 #notice:empty, #error:empty { display: none }
+#qr { max-width: 100%; height: auto; background: white }
+#policy select { font: inherit; display: block; max-width: 100%; padding: .65rem; background: var(--soft); color: inherit }
+#policy label:has(select) { display: block }
+#members summary { overflow-wrap: anywhere }
 h2, h3 { margin-bottom: .5rem }
 [role=alert] { color: var(--danger); font-weight: 600 }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }

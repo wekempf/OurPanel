@@ -45,7 +45,8 @@ impl Store for Database {
     async fn load(&self, key: Key) -> Result<Option<Record>, Error> {
         self.read(move |db| {
             db.query_row(
-                "SELECT account,role,role_revision,last_active,device FROM sessions
+                "SELECT account,role,role_revision,last_active,device,
+                    (SELECT elevation_minutes FROM household WHERE singleton=1) FROM sessions
              JOIN accounts ON accounts.id=sessions.account WHERE token_hash=?1 AND state='active'",
                 [key.0],
                 |row| {
@@ -55,6 +56,13 @@ impl Store for Database {
                         _ => return Err(rusqlite::Error::InvalidQuery),
                     };
                     Ok(Record {
+                        policy: row
+                            .get::<_, Option<u8>>(5)?
+                            .map(|minutes| {
+                                crate::session::ElevationPolicy::minutes(minutes)
+                                    .ok_or(rusqlite::Error::InvalidQuery)
+                            })
+                            .transpose()?,
                         account: AccountId::from_bytes(row.get(0)?)
                             .ok_or(rusqlite::Error::InvalidQuery)?,
                         membership: Membership {

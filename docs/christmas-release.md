@@ -53,7 +53,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D06f | Password authentication and throttling | D06e | In review | [Policy](access.md#passwords), [adapter verification](../tests/passwords.rs) |
 | [ ] | D06g | Passkey enrollment and authentication | D06e, D06f | In review | [Passkeys](access.md#passkeys), [adapter checks](../tests/passkeys.rs) |
 | [ ] | D06h | First-run setup and initial administrator | D06f, D06g | In review | [Provisioning](bootstrap.md#provision-an-installation), [CLI checks](../tests/installation.rs) |
-| [ ] | D06i | Invitations, accounts and administration | D06h | In progress | [Personal account boundary](access.md#session-integration-boundary), [HTTP checks](../tests/account_http.rs) |
+| [ ] | D06i | Invitations, accounts and administration | D06h | In progress | [Personal account boundary](access.md#session-integration-boundary), [HTTP checks](../tests/account_http.rs), [enrollment checks](../tests/administration.rs) |
 | [ ] | D06j | Recovery and operational verification | D06i | Not started | — |
 | [ ] | D07 | Whiteboard storage adapter | D06b, A3, A5 | Not started | — |
 | [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | Not started | — |
@@ -312,7 +312,8 @@ Local evidence: 128 Rust, 43 Node and five Python fast checks, four focused pass
 
 - [ ] Place [My Account](plan.md#account-identity-and-profile-pictures) beside Settings. Verify anonymous icon, signed-in initials, elevation badge and role-gated Administration navigation without requiring photo support.
 - [ ] Verify touch-friendly profile, credential and device management, session revocation, administrator elevation and exit. Exercise policy transitions, role changes and permanent deletion.
-- [ ] Test invitation confirmation, QR/link enrollment, expiration, revocation and concurrent redemption.
+- [x] Verify link replacement, expiration, revocation, username reservation, policy lockout prevention and concurrent single-use redemption using independent SQLite handles. Chromium verified passkey elevation, link and QR display, member enrollment, replay rejection, document-only access and session invalidation on disable.
+- [ ] Verify administrator confirmation and scanning on a physical phone with a trusted LAN address.
 
 #### D06j — Recovery and operational verification
 

@@ -129,7 +129,12 @@ impl Store for Database {
                 params![account, id],
                 |row| Ok((row.get(0)?, row.get(1)?)),
             )?;
-            if !methods.permits(password, others as usize) {
+            let current: bool = tx.query_row(
+                "SELECT NOT EXISTS(SELECT 1 FROM household WHERE methods<>?1)",
+                [super::setup::method_name(methods)],
+                |row| row.get(0),
+            )?;
+            if !current || !methods.permits(password, others as usize) {
                 return Ok(Err(Error::LastMethod));
             }
             let count = tx.execute(
