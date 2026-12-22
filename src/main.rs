@@ -2,7 +2,7 @@ use std::{env, error::Error, fmt, io, net::AddrParseError, process::ExitCode, ti
 
 use ourpanel::{
     adapters::{bootstrap, http, installation, release, server},
-    application::{configuration, release::Release},
+    application::configuration,
     telemetry::{Telemetry, export::Export},
 };
 use tokio::net::TcpListener;
@@ -157,11 +157,11 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
             telemetry.release_decisions(&releases);
             let (_, decisions) = releases.map_err(StartupError::Release)?;
             let installed = match bootstrap.as_ref() {
-                Some(settings) if settings.storage.is_some() => Some(
+                Some(settings) if settings.storage.is_some() => Some(std::sync::Arc::new(
                     installation::open(settings)
                         .await
                         .map_err(StartupError::Installation)?,
-                ),
+                )),
                 _ => None,
             };
             let network = if let Some(settings) = bootstrap {
@@ -181,9 +181,13 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
             };
             let shutdown = server::shutdown_signal().map_err(StartupError::SignalRegistration)?;
 
-            let router = if installed.is_some() {
-                http::router(Release::Disabled, telemetry.clone())
-                    .fallback(|| async { axum::http::StatusCode::SERVICE_UNAVAILABLE })
+            let router = if let Some(installation) = &installed {
+                http::installed(
+                    installation.clone(),
+                    decisions.application_shell,
+                    telemetry.clone(),
+                )
+                .await
             } else {
                 match env::current_exe() {
                     Ok(exe) => {

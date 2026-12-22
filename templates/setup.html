@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Set up OurPanel</title>
+  <link rel="stylesheet" href="/assets/security.css">
+  <script type="module" src="/assets/setup.js"></script>
+</head>
+<body>
+<main>
+  <header><strong>OurPanel</strong><span id="progress">Step 1 of 3</span></header>
+  <form id="setup" method="post" action="/setup/claim" autocomplete="off">
+    <section>
+      <h1 tabindex="-1">Welcome home</h1>
+      <p>Set up your household panel before sharing it with anyone else.</p>
+      <label>Panel address<input id="address" readonly></label>
+      <p>Use this same secure address each time. This is where your household will sign in.</p>
+      <label>Passkey domain<input id="rp" autocapitalize="none" spellcheck="false" maxlength="253"></label>
+      <p>Keep the suggested domain unless your operator gave you a different one.</p>
+      {% if code %}<label>Setup code<input id="code" type="password" required autocomplete="off"></label>{% endif %}
+      {% if local_ca %}
+      <details><summary>Connect another device</summary>
+        <p>Compare the certificate’s SHA-256 fingerprint with the one printed by the installer before trusting it. Never bypass a security warning.</p>
+        <a href="/setup/ca.crt" download>Download public CA certificate</a>
+      </details>
+      {% endif %}
+    </section>
+    <section hidden>
+      <h1 tabindex="-1">How will people sign in?</h1>
+      <p>Choose what’s allowed for everyone. Each person needs just one method.</p>
+      <fieldset><legend>Sign-in methods</legend>
+        <label><input type="radio" name="methods" value="both" checked>Passkeys or passwords</label>
+        <label><input type="radio" name="methods" value="passkeys">Passkeys only</label>
+        <label><input type="radio" name="methods" value="passwords">Passwords only</label>
+      </fieldset>
+      <p id="unsupported" hidden>Passkeys need a compatible browser and a trusted HTTPS address with a domain name. You can enable them later in Administration.</p>
+      <details id="rules"><summary>Advanced password settings</summary>
+        <label>Minimum characters<input type="number" id="minimum" min="8" max="128" value="8" required></label>
+        <label><input type="checkbox" id="common" checked>Reject common passwords</label>
+        <label><input type="checkbox" id="uppercase">Require an uppercase letter</label>
+        <label><input type="checkbox" id="lowercase">Require a lowercase letter</label>
+        <label><input type="checkbox" id="digit">Require a number</label>
+        <label><input type="checkbox" id="special">Require punctuation or a symbol</label>
+      </details>
+    </section>
+    <section hidden>
+      <h1 tabindex="-1">Create your administrator account</h1>
+      <label>Username<input id="username" autocomplete="username" required maxlength="32" pattern="[A-Za-z0-9._\-]+" autocapitalize="none" spellcheck="false"></label>
+      <label>Display name<input id="display" autocomplete="name" required></label>
+      <fieldset id="choice"><legend>Sign in with</legend>
+        <label><input type="radio" name="method" value="passkey" checked>A passkey</label>
+        <label><input type="radio" name="method" value="password">A password</label>
+      </fieldset>
+      <div id="passkey-fields">
+        <label>Passkey name<input id="label" value="Passkey 1" required></label>
+        <p>Your device will ask you to save a passkey. Use your usual screen lock or password manager.</p>
+      </div>
+      <div id="password-fields" hidden>
+        <label>Password<input id="password" type="password" autocomplete="new-password" required></label>
+        <label><input type="checkbox" id="reveal">Show password</label>
+        <p id="guidance"></p>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to set up OurPanel.</noscript>
+    <div role="alert" id="error"></div>
+    <a href="/" id="restart" hidden>Open OurPanel</a>
+    <footer><button type="button" id="back" hidden>Back</button><button id="next" disabled>Continue</button></footer>
+  </form>
+</main>
+</body>
+</html>

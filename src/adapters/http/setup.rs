@@ -1,0 +1,445 @@
+use super::{
+    Index, Page, asset,
+    sessions::{self, Channel},
+    themes,
+};
+use crate::{
+    adapters::{
+        bootstrap::origin::Origin,
+        installation::Installation,
+        passkeys::{Ceremonies, Enrollment, Subject},
+        passwords,
+    },
+    application::{
+        passkeys::{Label, Methods},
+        release::{ApplicationShell, Release},
+        sessions::{Key, Session, Sessions},
+        setup::{Credential, Error, FirstAdmin, Household, Setup},
+    },
+    identity::{AccountId, DisplayName, Username},
+    password::{Password, Policy, Violation},
+    session::{ElevationPolicy, Requirement},
+    telemetry::Telemetry,
+};
+use askama::Template;
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, Extension, Request, rejection::JsonRejection},
+    http::{HeaderValue, StatusCode, header},
+    middleware::{self, Next},
+    response::{Html, IntoResponse, Redirect, Response},
+    routing::{get, post},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+use uuid::Uuid;
+
+type Failure = (StatusCode, &'static str);
+const INVALID: Failure = (
+    StatusCode::BAD_REQUEST,
+    "Check the setup details and try again.",
+);
+const CLOSED: Failure = (
+    StatusCode::CONFLICT,
+    "Setup has already finished. Open Today.",
+);
+const EXPIRED: Failure = (StatusCode::GONE, "Setup timed out. Reload to start again.");
+const BUSY: Failure = (
+    StatusCode::SERVICE_UNAVAILABLE,
+    "Setup is unavailable. Try again shortly.",
+);
+const PASSKEY: Failure = (
+    StatusCode::BAD_REQUEST,
+    "The passkey could not be verified. Try again or use another available method.",
+);
+
+#[cfg(test)]
+mod tests;
+
+#[derive(Template)]
+#[template(path = "setup.html")]
+struct Wizard {
+    code: bool,
+    local_ca: bool,
+}
+
+struct Registration {
+    admin: FirstAdmin,
+    server: Ceremonies,
+    label: Label,
+}
+struct Attempt {
+    started: u64,
+    origin: String,
+    registration: Option<Registration>,
+}
+impl Attempt {
+    fn live(&self, now: u64) -> bool {
+        now >= self.started && now - self.started < 900
+    }
+}
+struct State {
+    installation: Arc<Installation>,
+    sessions: Arc<Sessions<crate::adapters::sqlite::Database>>,
+    attempts: Mutex<HashMap<Key, Attempt>>,
+    finalize: tokio::sync::Mutex<()>,
+}
+
+pub async fn installed(
+    installation: Arc<Installation>,
+    shell: Release<ApplicationShell>,
+    telemetry: Telemetry,
+) -> Router {
+    let health = super::router(Release::Disabled, telemetry);
+    if matches!(shell, Release::Disabled) {
+        return health;
+    }
+    let manager = Arc::new(Sessions::new(
+        installation.database.clone(),
+        ElevationPolicy::default(),
+    ));
+    let state = Arc::new(State {
+        installation,
+        sessions: manager.clone(),
+        attempts: Mutex::default(),
+        finalize: tokio::sync::Mutex::default(),
+    });
+    let actions = Router::new()
+        .route("/setup/start", post(start))
+        .route("/setup/claim", post(claim))
+        .layer(DefaultBodyLimit::max(64 * 1024));
+    let actions = sessions::protect(actions, manager.clone(), Requirement::Dashboard);
+    let themes = match std::env::current_exe() {
+        Ok(path) => themes::Themes::load(path.with_file_name("themes")).await,
+        Err(_) => themes::Themes::default(),
+    };
+    let app = Router::new()
+        .route("/", get(|| async { render(Page::Today) }))
+        .route("/settings", get(|| async { render(Page::Settings) }))
+        .merge(themes::routes(themes))
+        .route("/setup", get(wizard))
+        .route("/setup/ca.crt", get(certificate))
+        .route("/assets/{name}", get(asset))
+        .merge(actions)
+        .merge(sessions::routes(manager))
+        .layer(middleware::from_fn(boundary))
+        .layer(Extension(state));
+    health.merge(app)
+}
+fn render(page: Page) -> Result<Html<String>, StatusCode> {
+    Index {
+        page,
+        installed: true,
+    }
+    .render()
+    .map(Html)
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+
+async fn boundary(
+    Extension(state): Extension<Arc<State>>,
+    Extension(channel): Extension<Channel>,
+    Extension(origin): Extension<Origin>,
+    request: Request,
+    next: Next,
+) -> Result<Response, StatusCode> {
+    if channel != Channel::LocalHttps {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let home = state
+        .installation
+        .database
+        .household()
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    let path = request.uri().path();
+    if let Some(settings) = home {
+        if settings.origin != origin.https() {
+            return Err(StatusCode::FORBIDDEN);
+        }
+        if path == "/setup" {
+            return Ok(Redirect::to("/").into_response());
+        }
+        if path.starts_with("/setup/") {
+            return Ok(CLOSED.into_response());
+        }
+    } else if path == "/" {
+        return Ok(Redirect::to("/setup").into_response());
+    } else if !matches!(
+        path,
+        "/setup"
+            | "/setup/start"
+            | "/setup/claim"
+            | "/setup/ca.crt"
+            | "/session/csrf"
+            | "/assets/setup.js"
+            | "/assets/security.css"
+            | "/assets/inter-latin-wght-normal.woff2"
+    ) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let secure = path.starts_with("/setup");
+    let mut response = tokio::time::timeout(Duration::from_secs(30), next.run(request))
+        .await
+        .map_err(|_| StatusCode::REQUEST_TIMEOUT)?;
+    if secure {
+        response.headers_mut().insert(
+            header::CONTENT_SECURITY_POLICY,
+            HeaderValue::from_static(concat!(
+                "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; ",
+                "form-action 'self'; object-src 'none'"
+            )),
+        );
+        response.headers_mut().insert(
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("no-referrer"),
+        );
+    }
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok(response)
+}
+async fn wizard(Extension(state): Extension<Arc<State>>) -> Result<Html<String>, StatusCode> {
+    Wizard {
+        code: state.installation.setup_code.is_some(),
+        local_ca: state.installation.local_ca.is_some(),
+    }
+    .render()
+    .map(Html)
+    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+}
+async fn certificate(Extension(state): Extension<Arc<State>>) -> Result<Response, StatusCode> {
+    let ca = state
+        .installation
+        .local_ca
+        .as_ref()
+        .ok_or(StatusCode::NOT_FOUND)?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/pkix-cert"),
+            (
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=ourpanel-ca.crt",
+            ),
+        ],
+        ca.der.clone(),
+    )
+        .into_response())
+}
+async fn start(
+    Extension(state): Extension<Arc<State>>,
+    Extension(origin): Extension<Origin>,
+    Extension(session): Extension<Session>,
+) -> Result<StatusCode, Failure> {
+    let now = sessions::now().map_err(|_| BUSY)?;
+    let mut attempts = state.attempts.lock().map_err(|_| BUSY)?;
+    attempts.retain(|_, attempt| attempt.live(now));
+    if attempts.len() >= 1024 && !attempts.contains_key(&session.binding()) {
+        return Err(BUSY);
+    }
+    attempts.insert(
+        session.binding(),
+        Attempt {
+            started: now,
+            origin: origin.https(),
+            registration: None,
+        },
+    );
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Details {
+    username: String,
+    display: String,
+    rp: String,
+    methods: String,
+    minimum: u8,
+    uppercase: bool,
+    lowercase: bool,
+    digit: bool,
+    special: bool,
+    common: bool,
+    code: String,
+}
+impl Details {
+    fn validate(self, state: &State, origin: String) -> Result<FirstAdmin, Failure> {
+        if state
+            .installation
+            .setup_code
+            .as_ref()
+            .is_some_and(|code| !code.accepts(&self.code))
+        {
+            return Err((StatusCode::FORBIDDEN, "Check the setup code and try again."));
+        }
+        let methods = match self.methods.as_str() {
+            "both" => Methods::Both,
+            "passwords" => Methods::Passwords,
+            "passkeys" => Methods::Passkeys,
+            _ => return Err(INVALID),
+        };
+        let mut policy = Policy::default()
+            .with_minimum(self.minimum)
+            .map_err(|_| INVALID)?;
+        policy.uppercase = self.uppercase;
+        policy.lowercase = self.lowercase;
+        policy.digit = self.digit;
+        policy.special = self.special;
+        policy.reject_common = self.common;
+        let rp = if methods.passkeys() {
+            self.rp.to_ascii_lowercase()
+        } else {
+            String::new()
+        };
+        if methods.passkeys() && Ceremonies::new(&rp, &origin).is_err() {
+            return Err((
+                StatusCode::BAD_REQUEST,
+                "Choose a passkey domain matching this HTTPS address.",
+            ));
+        }
+        Ok(FirstAdmin {
+            username: Username::new(self.username).map_err(|_| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    "Use 1–32 letters, numbers, dots, underscores or hyphens for your username.",
+                )
+            })?,
+            display: DisplayName::new(self.display).map_err(|_| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    "Enter a display name of up to 80 characters.",
+                )
+            })?,
+            household: Household {
+                origin,
+                rp,
+                methods,
+                policy,
+            },
+        })
+    }
+}
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+enum Action {
+    Password { details: Details, password: String },
+    Passkey { details: Details, label: String },
+    Finish { ticket: String, response: Value },
+}
+fn invalid_password(violation: Violation) -> Failure {
+    (
+        StatusCode::BAD_REQUEST,
+        match violation {
+            Violation::Length => "Check the password length. Use at most 128 characters.",
+            Violation::Uppercase => "Add an uppercase letter.",
+            Violation::Lowercase => "Add a lowercase letter.",
+            Violation::Digit => "Add a number.",
+            Violation::Special => "Add punctuation or a symbol.",
+            Violation::Common => "This password is too common. Choose another.",
+        },
+    )
+}
+async fn claim(
+    Extension(state): Extension<Arc<State>>,
+    Extension(origin): Extension<Origin>,
+    Extension(session): Extension<Session>,
+    input: Result<Json<Action>, JsonRejection>,
+) -> Result<Response, Failure> {
+    let now = sessions::now().map_err(|_| BUSY)?;
+    let origin = origin.https();
+    let Json(action) = input.map_err(|_| INVALID)?;
+    let registration = {
+        let mut attempts = state.attempts.lock().map_err(|_| BUSY)?;
+        let attempt = attempts.get_mut(&session.binding()).ok_or(EXPIRED)?;
+        if attempt.origin != origin || !attempt.live(now) {
+            return Err(EXPIRED);
+        }
+        attempt.registration.take()
+    };
+    let fresh = || AccountId::from_bytes(Uuid::new_v4().into_bytes()).ok_or(BUSY);
+    let (admin, credential) = match action {
+        Action::Password { details, password } => {
+            let admin = details.validate(&state, origin)?;
+            if !admin.household.methods.passwords() {
+                return Err(INVALID);
+            }
+            let password = Password::parse(&password).map_err(invalid_password)?;
+            let verifier = passwords::prepare(admin.household.policy, password)
+                .await
+                .map_err(|error| match error {
+                    passwords::Error::Policy(v) => invalid_password(v),
+                    _ => BUSY,
+                })?;
+            (admin, Credential::Password(fresh()?, verifier))
+        }
+        Action::Passkey { details, label } => {
+            let admin = details.validate(&state, origin)?;
+            if !admin.household.methods.passkeys() {
+                return Err(INVALID);
+            }
+            let label = Label::new(&label).map_err(|_| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    "Name this passkey using 1–80 characters.",
+                )
+            })?;
+            let server = Ceremonies::new(&admin.household.rp, &admin.household.origin)
+                .map_err(|_| PASSKEY)?;
+            let subject = Subject {
+                owner: fresh()?,
+                username: &admin.username,
+                display: &admin.display,
+            };
+            let challenge = server
+                .enroll(&session, Enrollment::Setup, subject, &[], now)
+                .map_err(|_| PASSKEY)?;
+            let mut attempts = state.attempts.lock().map_err(|_| BUSY)?;
+            let attempt = attempts.get_mut(&session.binding()).ok_or(EXPIRED)?;
+            attempt.registration = Some(Registration {
+                admin,
+                server,
+                label,
+            });
+            return Ok(Json(challenge).into_response());
+        }
+        Action::Finish { ticket, response } => {
+            let Registration {
+                admin,
+                server,
+                label,
+            } = registration.ok_or(EXPIRED)?;
+            let registered = server
+                .registered(&session, Enrollment::Setup, &ticket, response, now)
+                .map_err(|_| PASSKEY)?;
+            (admin, Credential::Passkey(registered, label))
+        }
+    };
+    // SQLite rejects concurrent writer admission. Let the winner finish both
+    // writes (claim and login) before another claim checks the durable marker.
+    let _finalizing = state.finalize.lock().await;
+    let id = state
+        .installation
+        .database
+        .claim(admin, credential, i64::try_from(now).map_err(|_| BUSY)?)
+        .await
+        .map_err(|e| match e {
+            Error::Closed => CLOSED,
+            _ => BUSY,
+        })?;
+    if let Ok(mut attempts) = state.attempts.lock() {
+        attempts.clear()
+    }
+    let issued = state.sessions.login(id, now).await.map_err(|_| CLOSED)?;
+    Ok((
+        sessions::authenticated_cookie(Some(&issued.cookie)),
+        Json(json!({"complete":true})),
+    )
+        .into_response())
+}

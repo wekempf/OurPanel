@@ -1,0 +1,27 @@
+@font-face { font-family: Inter; src: url('/assets/inter-latin-wght-normal.woff2') format('woff2'); font-display: swap }
+:root { color-scheme: light; --paper: #fffef9; --ground: #e5ede6; --ink: #20382e; --accent: #215d47; --soft: #f3f6f1; --line: #83988b; --danger: #a63224 }
+:root[data-mode='night'] { color-scheme: dark; --paper: #1d2b31; --ground: #101b23; --ink: #f3f5ea; --accent: #98dfbe; --soft: #253a42; --line: #8fa9af; --danger: #ffad99 }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; color: var(--ink); background: var(--ground); font: 1.05rem/1.5 Inter, system-ui, sans-serif; display: grid; min-height: 100dvh; padding: clamp(.5rem, 3vw, 3rem) }
+main { width: min(100%, 36rem); min-width: 0; margin: auto; padding: clamp(1rem, 5vw, 2.5rem); background: var(--paper); border-radius: 1.5rem; box-shadow: 0 1rem 4rem #142f2414; overflow-wrap: anywhere }
+header, footer { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap }
+header, a, summary { color: var(--accent) }
+header strong { font-size: 1.25rem; letter-spacing: -.04em }
+h1 { font-size: clamp(1.65rem, 5vw, 2.15rem); line-height: 1.18; letter-spacing: -.035em; margin: 1.5rem 0 1rem }
+p { font-size: .97rem; margin: .5rem 0 1.25rem }
+label, summary { display: flex; align-items: center; min-height: 3rem; gap: .7rem; cursor: pointer }
+label:has(input:not([type=checkbox],[type=radio])) { display: block; margin-top: .85rem; font-weight: 600 }
+input, button { font: inherit; accent-color: var(--accent) }
+input:not([type=checkbox],[type=radio]) { display: block; width: 100%; padding: .65rem .75rem; border-radius: .65rem; border: 1px solid var(--line); margin-top: .3rem; background: var(--soft); color: inherit; font-weight: 400 }
+input:is([type=checkbox],[type=radio]) { width: 1.35rem; height: 1.35rem; flex-shrink: 0 }
+fieldset, details { min-width: 0; margin: 1rem 0; border: 1px solid var(--line); border-radius: .8rem; padding: .45rem .85rem }
+legend, summary { font-weight: 600 }
+summary { display: list-item; padding: .65rem 0 }
+button { border: 1px solid var(--accent); background: transparent; color: var(--accent); font-weight: 600; border-radius: .9rem; min-height: 3.2rem; padding: .65rem 1.2rem; cursor: pointer }
+button:disabled { opacity: .65; cursor: wait }
+footer { margin-top: 1.5rem }
+#next { background: var(--accent); color: var(--paper); margin-inline-start: auto }
+[role=alert] { color: var(--danger); font-weight: 600 }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+h1:focus { outline: none }

@@ -48,7 +48,7 @@
   <nav aria-label="Main" hx-boost="true" hx-target="#content" hx-select="#page"
        hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace">
     <a href="/"{% if page == Page::Today %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe935;</span>Today</a>
-    <a href="/whiteboard"{% if page == Page::Whiteboard %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe746;</span>Whiteboard</a>
+    {% if !installed %}<a href="/whiteboard"{% if page == Page::Whiteboard %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe746;</span>Whiteboard</a>{% endif %}
   </nav>
 </body>
 </html>

@@ -5,6 +5,7 @@ mod migrations;
 mod passkeys;
 mod passwords;
 mod sessions;
+mod setup;
 
 use std::{
     io,
