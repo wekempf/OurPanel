@@ -70,7 +70,11 @@ Offer passwords only, passkeys only, or both. In mixed mode either method suffic
 
 Use `webauthn-rs` 0.6.3. Configure one installation-specific RP ID, a canonical HTTPS authentication origin and an explicit list of additional compatible HTTPS origins before enrollment. Incompatible LAN addresses can use the anonymous dashboard and open the canonical address for sign-in. Never transfer a secure session to HTTP or an unrelated origin. Document hostname changes and when re-enrollment is required.
 
-Use stable opaque user handles, multiple labeled credentials per account, individual revocation, user verification and short-lived, single-use server-side challenges bound to the intended operation. Store public credential records and update verified credential state in SQLite. Support username-first sign-in and offer username-free selection where supported. Confirm the discoverable-credential flow against the library's supported APIs before D06g. Simulated backup flags do not establish interoperability with real synchronized credential managers.
+Offer explicit username-free sign-in first, with username-first fallback. Never prompt automatically on the dashboard. Require user verification and request discoverable credentials at enrollment. Reject an explicit nonresident result; older clients may omit this optional extension. Use the opaque account UUID as the user handle. Validate both the verified credential and the active account before advancing authentication. Simulated backup flags do not establish interoperability with real synchronized credential managers.
+
+Keep up to 1,024 independent ceremonies per configured origin in process memory. A ticket expires after five minutes and is consumed before checking the response, including on failure. Bind each to its exact HTTPS origin, browser session, operation and relevant account. Cancellation or restart requires a new challenge. The server adapter supports registration, sign-in and account-bound verification; the synthetic dashboard mounts no authentication routes.
+
+Each credential has an editable account-unique label (suggest **Passkey 1**, then the first available number), creation time and last use or **Never used**. Require fresh personal authentication to add or remove credentials. Protect the last permitted method. Revocation removes server access, not the copy in the password manager.
 
 ### Passwords
 
