@@ -1,7 +1,10 @@
 import { colors, Drawing, onPaper, widths, type Brush, type Point, type Size, type Stroke } from './drawing.ts'
 
-// The drawing outlives page swaps, but never leaves this document.
-const drawing = new Drawing()
+import { openEditor } from './board-editor.ts'
+import type { BoardSave } from './board-save.ts'
+
+// Only the temporary preview shares a drawing across enhanced navigation.
+const preview = new Drawing()
 
 function midpoint(a: Point, b: Point) {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
@@ -55,6 +58,9 @@ export function mountWhiteboard(root: HTMLElement, signal: AbortSignal) {
   let penSize: Size = 'Fine'
   let eraserSize: Size = 'Medium'
   let erasing = false
+  const persistent = root.hasAttribute('data-panel-board')
+  let drawing = persistent ? new Drawing() : preview
+  let editor: BoardSave | undefined
   let pointer: number | undefined
   let scale = 1
 
@@ -113,9 +119,10 @@ export function mountWhiteboard(root: HTMLElement, signal: AbortSignal) {
     }
   }
   function actions() {
-    undo.disabled = !drawing.canUndo
-    redo.disabled = !drawing.canRedo
-    clear.disabled = !drawing.canUndo && !drawing.canRedo
+    const locked = persistent && !editor
+    undo.disabled = locked || !drawing.canUndo
+    redo.disabled = locked || !drawing.canRedo
+    clear.disabled = locked || (!drawing.canUndo && !drawing.canRedo)
     showInk()
   }
   function replay() {
@@ -129,13 +136,17 @@ export function mountWhiteboard(root: HTMLElement, signal: AbortSignal) {
     }
     actions()
   }
+  function finish() {
+    if (pointer === undefined) return
+    pointer = undefined
+    drawing.finish()
+    editor?.ended()
+    replay()
+  }
   function fitPaper() {
     const available = paper.getBoundingClientRect()
     if (!available.width || !available.height) return
-    if (pointer !== undefined) {
-      drawing.finish()
-      pointer = undefined
-    }
+    finish()
     const { width, height, scale: fittedScale } = drawing.fit(available.width, available.height)
     canvas.style.width = `${width}px`
     canvas.style.height = `${height}px`
@@ -151,11 +162,13 @@ export function mountWhiteboard(root: HTMLElement, signal: AbortSignal) {
   const observer = new ResizeObserver(fitPaper)
   observer.observe(paper)
 
-  undo.addEventListener('click', () => { drawing.undo(); replay() }, { signal })
-  redo.addEventListener('click', () => { drawing.redo(); replay() }, { signal })
+  undo.addEventListener('click', () => { drawing.undo(); editor?.changed(); replay() }, { signal })
+  redo.addEventListener('click', () => { drawing.redo(); editor?.changed(); replay() }, { signal })
   clear.addEventListener('click', () => confirm.showModal(), { signal })
   root.querySelector('[data-confirm-clear]')!.addEventListener('click', () => {
+    pointer = undefined
     drawing.clear()
+    editor?.ended()
     color = 'Black'
     penSize = 'Fine'
     eraserSize = 'Medium'
@@ -182,11 +195,12 @@ export function mountWhiteboard(root: HTMLElement, signal: AbortSignal) {
   // A touch stroke can otherwise initiate a fling that consumes the next toolbar tap.
   canvas.addEventListener('touchstart', event => event.preventDefault(), { passive: false, signal })
   canvas.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0 || !drawing.canStart) return
+    if ((persistent && !editor) || !event.isPrimary || event.button !== 0 || !drawing.canStart) return
     const brush: Brush = erasing ? { tool: 'eraser', size: eraserSize } : { tool: 'pen', color, size: penSize }
     const point = onPaper(event, canvas.getBoundingClientRect(), scale)
     canvas.setPointerCapture(event.pointerId)
     drawing.begin(brush, point)
+    editor?.started()
     pointer = event.pointerId
     setBrush(ctx, brush)
     paint(ctx, { brush, points: [point] }, 'finish')
@@ -208,20 +222,32 @@ export function mountWhiteboard(root: HTMLElement, signal: AbortSignal) {
     move(event)
     pointer = undefined
     paint(ctx, drawing.finish()!, 'finish')
+    editor?.ended()
     actions()
   }, { signal })
   function cancel(event: PointerEvent) {
     if (event.pointerId !== pointer) return
     pointer = undefined
     drawing.cancel()
+    editor?.ended(true)
     replay()
   }
   canvas.addEventListener('pointercancel', cancel, { signal })
   canvas.addEventListener('lostpointercapture', cancel, { signal })
   signal.addEventListener('abort', () => {
     observer.disconnect()
-    drawing.finish()
+    finish()
   }, { once: true })
   tools()
   root.hidden = false
+  if (persistent) {
+    const controls = root.querySelector<HTMLElement>('.board-tools')!
+    controls.inert = true
+    openEditor(root, signal, (saved, writer) => {
+      drawing = saved
+      editor = writer
+      controls.inert = !writer
+      fitPaper()
+    }, finish)
+  }
 }
