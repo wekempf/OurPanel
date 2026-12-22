@@ -50,6 +50,10 @@ Schema 7 adds the household origin, passkey domain and authentication policy. On
 
 Schema 8 stores one enrollment record per account, with a unique token hash, purpose and expiry. Replacement overwrites the previous hash. Changing state or role invalidates the link; deletion cascades. Redemption checks expiry, identity and allowed methods inside the transaction that activates the account and inserts its first credential. A failed insert rolls back activation and link consumption. Policy changes invalidate elevated grants through the existing session revision. Invalidate outstanding links as well as sessions before returning a restored database to service.
 
+## Household panel registrations
+
+Schema 9 stores only an opaque listing ID, a unique hash of the independently random browser token, optional display name and registration time. The listing ID cannot be used as a device cookie. There is no account foreign key and no drawing data. Restoring an old backup can revive revoked registrations. Review or remove registrations before reopening access.
+
 ## Upgrade and backup behavior
 
 Provision an unused database path explicitly. Opening an existing installation never creates a missing file or initializes an empty one. The caller may supply a separate backup root; otherwise the adapter uses `backups/` alongside the database. The [bootstrap configuration](bootstrap.md) accepts `storage.backups`; the server does not yet open the database.

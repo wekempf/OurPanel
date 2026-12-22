@@ -125,6 +125,7 @@ pub async fn installed(
     let app = Router::new()
         .route("/", get(|| async { render(Page::Today) }))
         .route("/settings", get(|| async { render(Page::Settings) }))
+        .route("/panel", get(panel))
         .merge(themes::routes(themes))
         .route("/setup", get(wizard))
         .route("/setup/ca.crt", get(certificate))
@@ -138,6 +139,28 @@ pub async fn installed(
         .layer(Extension(state));
     health.merge(app)
 }
+async fn panel(
+    Extension(state): Extension<Arc<State>>,
+    headers: axum::http::HeaderMap,
+) -> Result<Response, StatusCode> {
+    use crate::application::panels::Panels;
+    let Some(token) = sessions::supplied_panel(&headers)? else {
+        return Ok(Json(false).into_response());
+    };
+    let registered = state
+        .installation
+        .database
+        .panel(&token)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .is_some();
+    Ok((
+        sessions::panel_cookie(registered.then_some(&token)),
+        Json(registered),
+    )
+        .into_response())
+}
+
 fn render(page: Page) -> Result<Html<String>, StatusCode> {
     Index {
         page,

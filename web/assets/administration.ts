@@ -1,6 +1,7 @@
 type Member = { id: string; username: string; display: string; administrator: boolean; self: boolean; status: 'invited' | 'active' | 'disabled' }
 type Rules = { methods: string; minutes: number; rp: string; minimum: number; common: boolean; uppercase: boolean; lowercase: boolean; digit: boolean; special: boolean }
-type Snapshot = { people: Member[]; rules: Rules }
+type Panel = { id: string; current: boolean; name: string | null; registered: number }
+type Snapshot = { people: Member[]; panels: Panel[]; rules: Rules }
 type Link = { qr: string; link: string }
 const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
@@ -20,6 +21,8 @@ export function administration(request: (data: unknown) => Promise<unknown>, run
     hideLink()
     el('administration').hidden = true
     el('members').replaceChildren()
+    el('panel-list').replaceChildren()
+    el('panel-storage').textContent = ''
     for (const form of el('administration').querySelectorAll('form')) form.reset()
   }
   function activity() {
@@ -81,8 +84,42 @@ export function administration(request: (data: unknown) => Promise<unknown>, run
     control('Delete permanently', 'delete', 'Permanently delete this account, its credentials and personal data? This cannot be undone.')
     return card
   }
+  function panelCard(panel: Panel) {
+    const card = document.createElement('article')
+    const name = document.createElement('p')
+    const date = new Date(panel.registered * 1000).toLocaleString()
+    name.textContent = `${panel.name || 'Household panel'} · ${date}${panel.current ? ' · This browser' : ''}`
+    const button = document.createElement('button')
+    button.textContent = 'Remove panel'
+    button.onclick = () => void run(async () => {
+      if (!confirm(`Remove ${name.textContent}? This hides the board without deleting local data.`)) return
+      await request({ action: 'revoke_panel', id: panel.id })
+      await load()
+    })
+    card.append(name, button)
+    return card
+  }
+  el('designate').onsubmit = event => {
+    event.preventDefault()
+    void run(async () => {
+      if (!confirm('Let everyone using this browser share a local board, even when signed out?')) return
+      await request({ action: 'designate', name: input('panel-name').value })
+      input('panel-name').value = ''
+      await load()
+      if (!el('designate').hidden) el('panel-storage').textContent = 'Panel cookie not saved. Check browser permissions.'
+    })
+  }
   async function load() {
-    const { people, rules } = await request({ action: 'view' }) as Snapshot
+    const { people, rules, panels } = await request({ action: 'view' }) as Snapshot
+    el('panel-list').replaceChildren(...panels.map(panelCard))
+    const designated = panels.some(panel => panel.current)
+    el('designate').hidden = designated
+    el('panel-storage').textContent = ''
+    if (designated) {
+      let persistent = false
+      try { persistent = await navigator.storage?.persist?.() ?? false } catch { /* Optional browser capability. */ }
+      if (!persistent) el('panel-storage').textContent = 'Storage is not guaranteed. The browser may remove drawings to free space.'
+    }
     timeout = (rules.minutes || 2) * 60000
     el('members').replaceChildren(...people.map(member))
     input('minutes').value = String(rules.minutes)

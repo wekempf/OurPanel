@@ -331,6 +331,8 @@ Local evidence: 128 Rust, 43 Node and five Python fast checks, four focused pass
 
 ### D08 — Persistent drawing
 
+- [x] Implement [server-side LAN panel designation](access.md#household-panels), separate from user sessions, with a hashed device token, administrator listing and revocation. [SQLite checks](../tests/panels.rs) cover restart and independent profiles. Dashboard activation follows the editor and registration slices.
+
 - [ ] Verify LAN expiry returns to anonymous access without discarding pending strokes or replaying unsafe requests.
 - [ ] Before enabling same-window dashboard links to security documents and full-page Settings, verify pending drawings save before leaving, restore on return and remain available for retry on save failure. Do not depend on browser tabs or local draft storage.
 
