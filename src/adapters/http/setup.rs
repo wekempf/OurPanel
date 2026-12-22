@@ -13,7 +13,7 @@ use crate::{
     application::{
         passkeys::{Label, Methods},
         release::{ApplicationShell, Release},
-        sessions::{Key, Session, Sessions},
+        sessions::{Key, Session, Sessions, Token},
         setup::{Credential, Error, FirstAdmin, Household, Setup},
     },
     identity::{AccountId, DisplayName, Username},
@@ -125,8 +125,9 @@ pub async fn installed(
         Err(_) => themes::Themes::default(),
     };
     let app = Router::new()
-        .route("/", get(|| async { render(Page::Today) }))
-        .route("/settings", get(|| async { render(Page::Settings) }))
+        .route("/", dashboard(Page::Today))
+        .route("/settings", dashboard(Page::Settings))
+        .route("/whiteboard", dashboard(Page::Whiteboard))
         .route("/panel", get(panel))
         .merge(themes::routes(themes))
         .route("/setup", get(wizard))
@@ -141,13 +142,13 @@ pub async fn installed(
         .layer(Extension(state));
     health.merge(app)
 }
-async fn panel(
-    Extension(state): Extension<Arc<State>>,
-    headers: axum::http::HeaderMap,
-) -> Result<Response, StatusCode> {
+async fn designation(
+    state: &State,
+    headers: &axum::http::HeaderMap,
+) -> Result<Option<Token>, StatusCode> {
     use crate::application::panels::Panels;
-    let Some(token) = sessions::supplied_panel(&headers)? else {
-        return Ok(Json(false).into_response());
+    let Some(token) = sessions::supplied_panel(headers)? else {
+        return Ok(None);
     };
     let registered = state
         .installation
@@ -156,21 +157,41 @@ async fn panel(
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .is_some();
-    Ok((
-        sessions::panel_cookie(registered.then_some(&token)),
-        Json(registered),
-    )
-        .into_response())
+    Ok(registered.then_some(token))
 }
 
-fn render(page: Page) -> Result<Html<String>, StatusCode> {
-    Index {
-        page,
-        installed: true,
-    }
-    .render()
-    .map(Html)
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+async fn panel(
+    Extension(state): Extension<Arc<State>>,
+    headers: axum::http::HeaderMap,
+) -> Result<Response, StatusCode> {
+    let token = designation(&state, &headers).await?;
+    Ok(match token.as_ref() {
+        Some(token) => (sessions::panel_cookie(Some(token)), Json(true)).into_response(),
+        None => Json(false).into_response(),
+    })
+}
+
+fn dashboard(page: Page) -> axum::routing::MethodRouter {
+    get(
+        move |Extension(state): Extension<Arc<State>>, headers: axum::http::HeaderMap| async move {
+            let token = designation(&state, &headers).await?;
+            if page == Page::Whiteboard && token.is_none() {
+                return Err(StatusCode::NOT_FOUND);
+            }
+            let html = Index {
+                page,
+                installed: true,
+                panel: token.is_some(),
+            }
+            .render()
+            .map(Html)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+            Ok(match token.as_ref() {
+                Some(token) => (sessions::panel_cookie(Some(token)), html).into_response(),
+                None => html.into_response(),
+            })
+        },
+    )
 }
 
 async fn boundary(

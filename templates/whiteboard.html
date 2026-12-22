@@ -1,4 +1,5 @@
-<section class="board" aria-label="Drawing tools and paper" hidden>
+{% if installed %}<p role="status" data-board-revoked hidden>This device is no longer a household panel. Ask an administrator to enable it in Settings.</p>{% endif %}
+<section class="board" aria-label="Drawing tools and paper" {% if installed %}data-panel-board{% endif %} hidden>
   <div class="board-bar">
     <span class="temporary">Temporary · Reloading clears this board</span>
     <div class="board-actions">

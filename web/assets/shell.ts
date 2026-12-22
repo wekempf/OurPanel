@@ -69,7 +69,45 @@ document.addEventListener('visibilitychange', () => {
 })
 restore()
 document.querySelector<HTMLElement>('[data-header]')!.hidden = false
-if (document.body.hasAttribute('data-installed')) mountIdentity()
+if (document.body.hasAttribute('data-installed')) {
+  mountIdentity()
+  watchDesignation()
+}
+
+function watchDesignation() {
+  const link = document.querySelector<HTMLAnchorElement>('nav a[href="/whiteboard"]')
+  if (!link) return
+  const board = document.querySelector<HTMLElement>('[data-panel-board]')
+  let pending = false
+  async function check() {
+    if (pending || document.hidden || link!.hidden) return
+    pending = true
+    try {
+      const response = await fetch('/panel', { cache: 'no-store', mode: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(10000) })
+      if (response.ok && await response.json() === false) {
+        link!.hidden = true
+        if (board) {
+          board.querySelector('dialog')?.close()
+          board.classList.remove('expanded')
+          board.hidden = true
+          document.querySelector<HTMLElement>('[data-board-revoked]')!.hidden = false
+        }
+        clearInterval(timer)
+      }
+    } catch { /* An outage is not a revocation. Preserve pending local edits. */ }
+    finally { pending = false }
+  }
+  let timer = window.setInterval(check, 60000)
+  window.addEventListener('pageshow', event => {
+    if (event.persisted && !link.hidden) {
+      timer = window.setInterval(check, 60000)
+      void check()
+    }
+  })
+  window.addEventListener('focus', check)
+  document.addEventListener('visibilitychange', check)
+  window.addEventListener('pagehide', () => clearInterval(timer))
+}
 
 const navigation = document.querySelector('nav')!
 const content = document.querySelector<HTMLElement>('#content')!
@@ -135,7 +173,16 @@ function mountPage() {
   }
   mountThemes(appearance, lifetime.signal)
   const board = page.querySelector<HTMLElement>('.board')
-  if (board) mountWhiteboard(board, lifetime.signal)
+  if (board) {
+    mountWhiteboard(board, lifetime.signal)
+    // A temporary preview editor must never accept marks on an installed panel.
+    if (board.hasAttribute('data-panel-board') && board.querySelector('.temporary')) {
+      board.hidden = true
+      const status = page.querySelector<HTMLElement>('[data-board-revoked]')!
+      status.textContent = 'This build does not include the persistent editor.'
+      status.hidden = false
+    }
+  }
   const calendar = page.querySelector<HTMLElement>('.calendar')
   updateCalendar = calendar ? mountCalendar(calendar, zone, today, lifetime.signal) : undefined
   return page
