@@ -49,6 +49,7 @@ pub struct Bootstrap {
 pub struct Storage {
     pub database: PathBuf,
     pub backups: Option<PathBuf>,
+    pub throttle_key: Option<PathBuf>,
 }
 
 pub(crate) struct Endpoint {
@@ -231,6 +232,7 @@ pub fn parse(text: &str, base: &Path) -> Result<Bootstrap, Error> {
             Ok::<_, Error>(Storage {
                 database: path(base, s.database)?,
                 backups: s.backups.map(|p| path(base, p)).transpose()?,
+                throttle_key: s.throttle_key.map(|p| path(base, p)).transpose()?,
             })
         })
         .transpose()?;

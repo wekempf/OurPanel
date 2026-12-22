@@ -1,7 +1,7 @@
 mod listeners;
 mod tls;
 
-pub use listeners::{BindError, Listeners, development_router};
+pub use listeners::{BindError, Listeners, PasswordSource, development_router};
 pub use tls::Error as CertificateError;
 
 use std::{error::Error, fmt, future::IntoFuture, io, time::Duration};
