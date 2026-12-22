@@ -10,6 +10,7 @@ pub struct Household {
     pub rp: String,
     pub methods: Methods,
     pub policy: Policy,
+    pub elevation: crate::session::ElevationPolicy,
 }
 pub struct FirstAdmin {
     pub username: Username,

@@ -20,6 +20,9 @@ impl ElevationPolicy {
     pub fn minutes(value: u8) -> Option<Self> {
         (value <= 15).then_some(Self(value))
     }
+    pub fn value(self) -> u8 {
+        self.0
+    }
     pub fn document_only(self) -> bool {
         self.0 == 0
     }
@@ -72,6 +75,7 @@ pub fn live(last: u64, now: u64, limit: u64) -> bool {
 pub struct Grants {
     personal: Option<u64>,
     administrative: Option<u64>,
+    verified_admin: Option<u64>,
 }
 
 impl Grants {
@@ -79,9 +83,18 @@ impl Grants {
         self.personal = Some(now);
     }
     pub fn elevate(&mut self, now: u64) {
+        self.verified_admin = Some(now);
         self.administrative = Some(now);
     }
+    pub fn administrative_activity(&mut self, now: u64) {
+        self.administrative = Some(now);
+    }
+    pub fn recently_elevated(self, now: u64) -> bool {
+        self.verified_admin
+            .is_some_and(|at| live(at, now, PERSONAL))
+    }
     pub fn exit(&mut self) {
+        self.verified_admin = None;
         self.administrative = None;
     }
     pub fn fresh(self, now: u64) -> bool {

@@ -27,7 +27,7 @@ fn state(value: State) -> &'static str {
     }
 }
 
-fn account(row: &Row<'_>) -> rusqlite::Result<Result<Account, Failure>> {
+pub(super) fn account(row: &Row<'_>) -> rusqlite::Result<Result<Account, Failure>> {
     let id: Vec<u8> = row.get("id")?;
     let username = row.get("username")?;
     let display_name = row.get("display_name")?;
@@ -57,19 +57,36 @@ fn account(row: &Row<'_>) -> rusqlite::Result<Result<Account, Failure>> {
     }))
 }
 
-fn find(db: &Connection, id: AccountId) -> rusqlite::Result<Result<Option<Account>, Failure>> {
+pub(super) fn find(
+    db: &Connection,
+    id: AccountId,
+) -> rusqlite::Result<Result<Option<Account>, Failure>> {
     Ok(db
         .query_row("SELECT * FROM accounts WHERE id=?1", [id.bytes()], account)
         .optional()?
         .transpose())
 }
 
-fn transition(
+pub(super) fn transition(
     tx: &rusqlite::Transaction<'_>,
     id: AccountId,
     current: Membership,
     action: Action,
 ) -> rusqlite::Result<Result<(), Failure>> {
+    if action == Action::Reactivate {
+        let blocked: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM household WHERE
+             NOT (methods<>'passkeys' AND EXISTS(SELECT 1 FROM passwords WHERE account=?1))
+             AND NOT (methods<>'passwords' AND EXISTS(SELECT 1 FROM passkeys WHERE account=?1)))",
+            [id.bytes()],
+            |row| row.get(0),
+        )?;
+        if blocked {
+            return Ok(Err(Error::Rejected(
+                crate::identity::Rejection::InvalidTransition,
+            )));
+        }
+    }
     // A row that cannot be loaded as an account cannot protect against lockout.
     let another = tx.query_row(
         "SELECT * FROM accounts WHERE role='administrator' AND state='active' AND id<>?1 LIMIT 1",

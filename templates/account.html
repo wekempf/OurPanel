@@ -21,9 +21,11 @@
       <button>Save display name</button>
     </form>
     <button type="button" id="logout">Sign out</button>
+    <button type="button" id="admin" hidden>Administration</button>
     <h2>Account security</h2>
     <p id="verify-help">Confirm it’s you before changing sign-in methods or signing out other devices.</p>
   </section>
+  <button type="button" id="cancel-admin" hidden>Back to My Account</button>
   <form id="verify" method="post" hidden>
     <button type="button" id="passkey" class="primary">Use a passkey</button>
     <details id="fallback"><summary>Use your username</summary>
@@ -52,6 +54,42 @@
     <div id="devices"></div>
     <button id="everywhere">Sign out everywhere</button>
   </div>
+  <section id="administration" hidden>
+    <button id="exit" class="primary">Exit administration</button>
+    <h2>Household members</h2>
+    <div id="members"></div>
+    <details id="invitation"><summary>Invite someone</summary>
+      <form id="invite" method="post" autocomplete="off">
+        <label>Username<input id="invite-user" required maxlength="32" autocapitalize="none" spellcheck="false"></label>
+        <label>Display name<input id="invite-name" required></label>
+        <label><input type="checkbox" id="invite-admin">Make an administrator</label>
+        <button>Create invitation</button>
+      </form>
+    </details>
+    <div id="share" hidden>
+      <h3>Private enrollment link</h3>
+      <p>Valid once for 24 hours. Share only with the intended person. Use their own browser, not the signed-in panel.</p>
+      <img id="qr" alt="Scan to enroll" width="270" height="270">
+      <label>Private link<input id="link" readonly></label>
+      <button id="copy">Copy link</button><button id="hide-link">Hide link</button>
+    </div>
+    <details><summary>Sign-in settings</summary>
+      <form id="policy" method="post">
+        <label>Allowed methods<select id="methods"><option value="both">Passkeys or passwords</option><option value="passkeys">Passkeys only</option><option value="passwords">Passwords only</option></select></label>
+        <label>Passkey domain<input id="rp" autocapitalize="none" spellcheck="false"></label>
+        <label>Administration idle minutes<input id="minutes" type="number" min="0" max="15" required></label>
+        <p>Zero limits access to this page, with a two-minute idle limit.</p>
+        <label>Minimum password length<input id="length" type="number" min="8" max="128" required></label>
+        <label><input type="checkbox" id="common">Reject common passwords</label>
+        <label><input type="checkbox" id="uppercase">Require an uppercase letter</label>
+        <label><input type="checkbox" id="lowercase">Require a lowercase letter</label>
+        <label><input type="checkbox" id="digit">Require a number</label>
+        <label><input type="checkbox" id="special">Require punctuation or a symbol</label>
+        <p>New password rules apply only to new or changed passwords. Saving ends elevated access.</p>
+        <button>Save sign-in settings</button>
+      </form>
+    </details>
+  </section>
 </main>
 </body>
 </html>

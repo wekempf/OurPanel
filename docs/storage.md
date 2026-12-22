@@ -46,6 +46,10 @@ Schema 6 adds a singleton phase and optional local CA digest. Only `ourpanel ini
 
 Schema 7 adds the household origin, passkey domain and authentication policy. Only a single immediate transaction can advance the awaiting marker, save the policy, create the active administrator and insert the matching credential. A failed insert rolls everything back. Missing configuration after completion is an error, not a reason to run setup. Earlier executables reject schema 7.
 
+## Enrollment records
+
+Schema 8 stores one enrollment record per account, with a unique token hash, purpose and expiry. Replacement overwrites the previous hash. Changing state or role invalidates the link; deletion cascades. Redemption checks expiry, identity and allowed methods inside the transaction that activates the account and inserts its first credential. A failed insert rolls back activation and link consumption. Policy changes invalidate elevated grants through the existing session revision. Invalidate outstanding links as well as sessions before returning a restored database to service.
+
 ## Upgrade and backup behavior
 
 Provision an unused database path explicitly. Opening an existing installation never creates a missing file or initializes an empty one. The caller may supply a separate backup root; otherwise the adapter uses `backups/` alongside the database. The [bootstrap configuration](bootstrap.md) accepts `storage.backups`; the server does not yet open the database.

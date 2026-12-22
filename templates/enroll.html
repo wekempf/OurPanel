@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Join OurPanel</title>
+  <link rel="stylesheet" href="/assets/security.css">
+  <script type="module" src="/assets/enroll.js"></script>
+</head>
+<body>
+<main>
+  <header><strong>OurPanel</strong><a href="/account">My Account</a></header>
+  <h1>Set up your sign-in</h1>
+  <p id="recipient"></p>
+  <p role="alert" id="error"></p>
+  <noscript>Enable JavaScript to use this link.</noscript>
+  <form hidden id="key" method="post">
+    <label>Passkey name<input id="label" required value="Passkey 1"></label>
+    <button class="primary">Save a passkey</button>
+  </form>
+  <form hidden id="password" method="post">
+    <label>New password<input type="password" id="secret" autocomplete="new-password" required></label>
+    <label><input type="checkbox" id="show">Show password</label>
+    <p id="help"></p>
+    <button>Set password</button>
+  </form>
+</main>
+</body>
+</html>
