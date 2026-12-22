@@ -19,7 +19,7 @@ bootstrap_origins = ["https://remote.example.test"]
 reload_interval = "5m"
 expiration_warning = "30d"
 
-# Reserved for later provisioning and setup.
+# Run ourpanel init once, with the same persistent mounts, before serving.
 [storage]
 database = "/data/ourpanel.sqlite3"
 backups = "/backups"

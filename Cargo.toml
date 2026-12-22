@@ -29,6 +29,7 @@ rustls = { version = "0.23.49", default-features = false, features = ["std", "tl
 rustls-native-certs = "0.8.5"
 url = "2.5.9"
 x509-parser = "0.18.1"
+rcgen = { version = "0.14.12", features = ["x509-parser"] }
 tokio-rusqlite = { version = "0.11.0", features = ["bundled", "backup"] }
 httpdate = "1"
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
@@ -50,7 +51,6 @@ tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal
 
 [dev-dependencies]
 tokio-rustls = { version = "0.26.6", default-features = false, features = ["tls12", "aws_lc_rs"] }
-rcgen = "0.14.12"
 test-that = { version = "0.6.0", default-features = false, features = ["std"] }
 tempfile = "3"
 opentelemetry-proto = { version = "0.33.1", default-features = false, features = ["gen-tonic-messages", "logs", "metrics", "trace"] }

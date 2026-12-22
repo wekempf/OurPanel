@@ -1,14 +1,16 @@
 use std::{env, error::Error, fmt, io, net::AddrParseError, process::ExitCode, time::Duration};
 
 use ourpanel::{
-    adapters::{bootstrap, http, release, server},
-    application::configuration,
+    adapters::{bootstrap, http, installation, release, server},
+    application::{configuration, release::Release},
     telemetry::{Telemetry, export::Export},
 };
 use tokio::net::TcpListener;
 
 #[derive(Debug)]
 enum StartupError {
+    Command,
+    Installation(installation::Error),
     Bootstrap(bootstrap::Error),
     Listeners(server::BindError),
     NonUnicodeAddress,
@@ -23,6 +25,8 @@ enum StartupError {
 impl fmt::Display for StartupError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Command => f.write_str("usage: ourpanel [init [--local-ca SIGNING_KEY] | renew-cert --local-ca SIGNING_KEY | replace-missing-throttle-key]"),
+            Self::Installation(error) => write!(f,"installation failed ({error:?})"),
             Self::Bootstrap(bootstrap::Error::Conflict) => {
                 f.write_str("remove OURPANEL_LISTEN when using bootstrap.toml")
             }
@@ -53,7 +57,11 @@ impl fmt::Display for StartupError {
 impl Error for StartupError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::NonUnicodeAddress | Self::Bootstrap(_) | Self::Listeners(_) => None,
+            Self::Command
+            | Self::Installation(_)
+            | Self::NonUnicodeAddress
+            | Self::Bootstrap(_)
+            | Self::Listeners(_) => None,
             Self::InvalidAddress(error) => Some(error),
             Self::Release(error) => Some(error),
             Self::Bind(error) | Self::ListenerAddress(error) | Self::SignalRegistration(error) => {
@@ -90,9 +98,52 @@ enum Network {
     Configured(Box<server::Listeners>),
 }
 
+async fn operator(args: &[std::ffi::OsString]) -> Result<(), StartupError> {
+    let bootstrap = bootstrap::load().await.map_err(StartupError::Bootstrap)?;
+    let settings = bootstrap.ok_or(StartupError::Installation(
+        installation::Error::MissingStorage,
+    ))?;
+    match args {
+        [name] if name == "init" => initialize(settings, None).await,
+        [name, flag, path] if flag == "--local-ca" && name == "init" => {
+            initialize(settings, Some(path.into())).await
+        }
+        [name, flag, path] if flag == "--local-ca" && name == "renew-cert" => {
+            installation::renew(settings, path.into())
+                .await
+                .map_err(StartupError::Installation)?;
+            println!("OurPanel LAN certificate renewed");
+            Ok(())
+        }
+        [name] if name == "replace-missing-throttle-key" => {
+            installation::replace_missing_key(settings)
+                .await
+                .map_err(StartupError::Installation)
+        }
+        _ => Err(StartupError::Command),
+    }
+}
+async fn initialize(
+    settings: bootstrap::Bootstrap,
+    key: Option<std::path::PathBuf>,
+) -> Result<(), StartupError> {
+    if let Some(ca) = installation::initialize(settings, key)
+        .await
+        .map_err(StartupError::Installation)?
+    {
+        println!("OurPanel local CA SHA-256: {}", ca.fingerprint);
+    }
+    println!("OurPanel provisioned; awaiting first LAN setup");
+    Ok(())
+}
+
 #[tokio::main]
 async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
-    let (network, router, shutdown) = telemetry
+    let args = env::args_os().skip(1).collect::<Vec<_>>();
+    if !args.is_empty() {
+        return operator(&args).await;
+    }
+    let (network, router, shutdown, installed) = telemetry
         .startup(async {
             let bootstrap = bootstrap::load().await.map_err(StartupError::Bootstrap)?;
             let configured = match env::var("OURPANEL_LISTEN") {
@@ -105,6 +156,14 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
             let releases = release::load().await;
             telemetry.release_decisions(&releases);
             let (_, decisions) = releases.map_err(StartupError::Release)?;
+            let installed = match bootstrap.as_ref() {
+                Some(settings) if settings.storage.is_some() => Some(
+                    installation::open(settings)
+                        .await
+                        .map_err(StartupError::Installation)?,
+                ),
+                _ => None,
+            };
             let network = if let Some(settings) = bootstrap {
                 Network::Configured(Box::new(
                     server::Listeners::bind(settings)
@@ -122,23 +181,28 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
             };
             let shutdown = server::shutdown_signal().map_err(StartupError::SignalRegistration)?;
 
-            let router = match env::current_exe() {
-                Ok(exe) => {
-                    http::with_themes(
-                        decisions.application_shell,
-                        telemetry.clone(),
-                        exe.with_file_name("themes"),
-                    )
-                    .await
+            let router = if installed.is_some() {
+                http::router(Release::Disabled, telemetry.clone())
+                    .fallback(|| async { axum::http::StatusCode::SERVICE_UNAVAILABLE })
+            } else {
+                match env::current_exe() {
+                    Ok(exe) => {
+                        http::with_themes(
+                            decisions.application_shell,
+                            telemetry.clone(),
+                            exe.with_file_name("themes"),
+                        )
+                        .await
+                    }
+                    Err(_) => http::router(decisions.application_shell, telemetry.clone()),
                 }
-                Err(_) => http::router(decisions.application_shell, telemetry.clone()),
             };
-            Ok((network, router, shutdown))
+            Ok((network, router, shutdown, installed))
         })
         .await?;
 
     let grace = Duration::from_secs(10);
-    match network {
+    let result = match network {
         Network::Development(listener, address) => {
             println!("OurPanel listening on http://{address}");
             let router = server::development_router(address, router);
@@ -149,5 +213,13 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
             listeners.serve(router, telemetry, shutdown, grace).await
         }
     }
-    .map_err(StartupError::Serve)
+    .map_err(StartupError::Serve);
+    if let Some(installation) = installed {
+        installation
+            .database
+            .shutdown(grace)
+            .await
+            .map_err(|e| StartupError::Installation(installation::Error::Database(e)))?;
+    }
+    result
 }
