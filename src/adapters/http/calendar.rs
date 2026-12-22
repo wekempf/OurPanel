@@ -53,6 +53,12 @@ struct Entry {
 fn recurrence_text(recurrence: Recurrence, display_zone: &str) -> Option<String> {
     let (weekday, change) = match recurrence {
         Recurrence::Single => return None,
+        Recurrence::Series { schedule, change } => {
+            return Some(match change {
+                Some(change) => format!("{schedule}\nThis occurrence only: {change}"),
+                None => schedule,
+            });
+        }
         Recurrence::Weekly(day) => (day, None),
         Recurrence::ModifiedWeekly { weekday, change } => (weekday, Some(change)),
     };

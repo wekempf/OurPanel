@@ -57,7 +57,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D06j | Recovery and operational verification | D06i | In progress | [Recovery procedure](bootstrap.md#recover-administrator-access), [transaction checks](../tests/administration.rs) |
 | [x] | D07 | Whiteboard storage adapter | D05, A5 | Done | [IndexedDB adapter](../web/assets/board-storage.ts), [format tests](../web/tests/board-storage.test.ts) |
 | [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | In review | [Save coordinator](../web/assets/board-save.ts), [tests](../web/tests/board-save.test.ts), [panel access](../tests/panel_http.rs) |
-| [ ] | D09 | Calendar normalization and recurrence | D04, A4 | Not started | — |
+| [ ] | D09 | Calendar normalization and recurrence | D04, A4 | In review | [Normalizer](../src/adapters/ical.rs), [synthetic checks](../src/adapters/ical/tests.rs) |
 | [ ] | D10 | Private CalDAV discovery/read adapter | D09, D01e, A4 | Not started | — |
 | [ ] | D11 | Protected calendar configuration storage | D06, A3 | Not started | — |
 | [ ] | D12 | Calendar connection settings | D03, D10, D11 | Not started | — |
@@ -77,7 +77,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 resolved: Playwright Test, playwright-bdd, a standalone Rust fixture and a separate Chromium CI job. Acceptance tests are a required branch check. |
 | A2 | [Access design](access.md): separate LAN and remote listeners, HTTPS authentication, WebAuthn and Argon2id policy, persistent sessions, elevation, CSRF and authorized recovery | Resolve the implementation questions in each [D06 slice](#d06--setup-and-access-protection) before starting that work. |
 | A3 | [Bundled SQLite via tokio-rusqlite](plan.md#persistence-and-configuration), one writer and two readers, bounded admission, WAL and full synchronous durability. [Native transactional migrations](plan.md#sqlite-migrations) with embedded SQL and validated history. [Verified pre-upgrade backup and restore to a fresh path](storage.md). UI-owned settings, OpenBao adapter, alternate-store boundary. | Stroke layout before D07, manager authentication/policies, bootstrap schema and coordinated secret-store recovery |
-| A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence. D04: Jiff for server-side time calculations and FullCalendar 7.1.5 Standard for display. [Device timezone by default, optional per-browser pin](plan.md#display-timezone). [Unrestricted browsing with bounded queries](plan.md#calendar-browsing). Server-owned [five-minute and manual refresh](plan.md#calendar-connection-and-refresh) in D13. | CalDAV and event parsing libraries, cache and malformed-data policy |
+| A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence. D04: Jiff for server-side time calculations and FullCalendar 7.1.5 Standard for display. [Device timezone by default, optional per-browser pin](plan.md#display-timezone). [Unrestricted browsing with bounded queries](plan.md#calendar-browsing). Server-owned [five-minute and manual refresh](plan.md#calendar-connection-and-refresh) in D13. D09: `vparser` 1.2.2, `occur` 0.2.1 and [bounded partial reads](plan.md#calendar-connection-and-refresh). | CalDAV transport/XML, cache and refresh policy |
 | A5 | D05 resolved: [ordered strokes on adaptive white paper](plan.md#whiteboard), eight colors, three widths, flip-to-erase pen, bounded ink, undo/redo, confirmed clear, expansion and in-memory navigation. [Panel storage](plan.md#panel-persistence-d07d08): bounded versioned JSON in IndexedDB, atomic revision checks, Web Locks, immediate saves and five-second checkpoints. | D08: verify storage failures, persistence and secondary-tab behavior. |
 | A6 | Adaptive Playwright CLI exploration through `/explore` | CLI/package/version, fixture launch commands and runtime verification |
 | A7 | Portable executable/OCI deployment; rootless development containers with a read-only non-root app; reference Podman/Quadlet tooling | D15: production permissions, LAN hostname/TLS, startup, kiosk management and reference-host details |
@@ -345,11 +345,13 @@ Local verification used the installed HTTPS executable and its embedded assets, 
 
 ### D09 — Calendar normalization
 
-- [ ] Convert provider data into validated domain events.
-- [ ] Cover timezone/all-day handling, recurrence, exceptions, moved instances, cancellations and multi-day spans. Preserve the series schedule and occurrence-specific changes for display.
-- [ ] Bound expansion and apply explicit malformed/unsupported-data behavior.
-- [ ] Use synthetic fixtures with independently specified expected occurrences.
-- [ ] Verify display-window edges, day rollover and DST deterministically.
+- [x] Convert provider data into validated domain events.
+- [x] Cover timezone/all-day handling, recurrence, exceptions, moved instances, cancellations and multi-day spans. Preserve the series schedule and occurrence-specific changes for display.
+- [x] Bound expansion and apply explicit malformed/unsupported-data behavior.
+- [x] Use synthetic fixtures with independently specified expected occurrences.
+- [x] Verify display-window edges, day rollover and DST deterministically.
+
+`cargo test --locked --offline --lib adapters::ical` exercises eight synthetic cases, including a six-week query over a decades-old series. D10 supplies provider resources; D13 connects incomplete reads to Today. No live account is needed for D09.
 
 ### D10 — Private CalDAV adapter
 

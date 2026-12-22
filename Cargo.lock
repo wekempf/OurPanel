@@ -1842,6 +1842,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "occur"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c7c29d359f456452660fdd2d00b243e27bd503a93f02d4f84934b04e311941d5"
+dependencies = [
+ "jiff 1.1.1",
+ "jiff-tzdb 1.0.0",
+]
+
+[[package]]
 name = "oid-registry"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1965,6 +1975,7 @@ dependencies = [
  "icu_properties",
  "ipnet",
  "jiff 1.1.1",
+ "occur",
  "open-feature",
  "opentelemetry",
  "opentelemetry-otlp",
@@ -1990,6 +2001,7 @@ dependencies = [
  "tower-resilience-retry",
  "url",
  "uuid",
+ "vparser",
  "webauthn-rs",
  "x509-parser",
 ]
@@ -3550,6 +3562,12 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vparser"
+version = "1.2.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a3f0e0a763cf5848c3e924a90c3a4a7640b3756daf6db2b3b3e320ff87bb204e"
 
 [[package]]
 name = "walkdir"

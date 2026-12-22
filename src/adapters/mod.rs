@@ -1,5 +1,6 @@
 pub mod bootstrap;
 pub mod http;
+pub mod ical;
 pub mod installation;
 pub mod outbound;
 pub mod passkeys;

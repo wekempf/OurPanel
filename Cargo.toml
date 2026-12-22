@@ -15,6 +15,8 @@ todo = "deny"
 unimplemented = "deny"
 
 [dependencies]
+occur = "0.2.1"
+vparser = "1.2.2"
 argon2 = { version = "0.6.0", features = ["zeroize"] }
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 icu_properties = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
