@@ -50,7 +50,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [x] | D06c | Bootstrap configuration, listeners and TLS | D06a, A2 | Done | [PR #26](https://github.com/wekempf/OurPanel/pull/26), [configuration](bootstrap.md), [verification](#d06c--listener-verification) |
 | [x] | D06d | User identity, roles and lifecycle | D06b, A2 | Done | [PR #27](https://github.com/wekempf/OurPanel/pull/27), [verification](#d06d--account-verification) |
 | [ ] | D06e | Sessions, authorization and CSRF | D06c, D06d | In review | [Access design](access.md#sessions-and-activity), [local verification](#d06e--session-verification) |
-| [ ] | D06f | Password authentication and throttling | D06e | Not started | — |
+| [ ] | D06f | Password authentication and throttling | D06e | In review | [Policy](access.md#passwords), [adapter verification](../tests/passwords.rs) |
 | [ ] | D06g | Passkey enrollment and authentication | D06e | Not started | — |
 | [ ] | D06h | First-run setup and initial administrator | D06f, D06g | Not started | — |
 | [ ] | D06i | Invitations, accounts and administration | D06h | Not started | — |
@@ -284,8 +284,10 @@ Use the [access design](access.md). Keep each slice independently reviewable. Ga
 
 #### D06f — Password authentication and throttling
 
-- [ ] Resolve blocklist, character counting and throttle accounting. Test policy changes, generic failures, backoff and recovery without disabling passkeys.
-- [ ] Verify production-cost Argon2id parameters, salt independence, verifier bounds, rehash and shared concurrency limits in focused adapter tests.
+- [x] Resolve blocklist, character counting and throttle accounting. Test policy changes, generic failures, backoff and recovery without disabling passkeys.
+- [x] Verify production-cost Argon2id parameters, salt independence, verifier bounds, rehash and shared concurrency limits in focused adapter tests.
+
+Local evidence: `mise run check` (121 Rust, 43 Node, five Python) and `cargo test --test passwords` (three focused integrations). Password checks are independent of sessions and passkeys. Browser sign-in and mixed-policy verification follow when the installed routes are available.
 
 #### D06g — Passkeys
 

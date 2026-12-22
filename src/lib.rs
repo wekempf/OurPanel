@@ -4,6 +4,7 @@ pub mod adapters;
 pub mod application;
 mod calendar;
 pub mod identity;
+pub mod password;
 pub mod session;
 pub mod telemetry;
 

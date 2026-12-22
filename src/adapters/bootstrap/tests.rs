@@ -206,6 +206,39 @@ fn direct_requests_ignore_forwarding_and_require_matching_port_and_origin() {
 }
 
 #[test]
+fn password_sources_require_one_client_ip_only_behind_a_proxy() {
+    let peer = "192.0.2.1".parse().unwrap();
+    let mut boundary = Boundary {
+        scheme: "https",
+        allowed: vec![],
+        proxies: Some(vec!["192.0.2.0/24".parse().unwrap()]),
+    };
+    let mut headers = HeaderMap::new();
+    let field = "x-forwarded-for";
+
+    let absent = boundary.password_source(peer, &headers);
+    headers.insert(field, HeaderValue::from_static("::ffff:192.0.2.2"));
+    let mapped = boundary.password_source(peer, &headers);
+    headers.append(field, HeaderValue::from_static("192.0.2.3"));
+    let repeated = boundary.password_source(peer, &headers);
+    headers.insert(field, HeaderValue::from_static("192.0.2.1, 192.0.2.2"));
+    let list = boundary.password_source(peer, &headers);
+    boundary.proxies = None;
+    let direct = boundary.password_source(peer, &headers);
+
+    assert_eq!(
+        [absent, mapped, repeated, list, direct],
+        [
+            None,
+            Some("192.0.2.2".parse().unwrap()),
+            None,
+            None,
+            Some(peer)
+        ]
+    );
+}
+
+#[test]
 fn proxy_uses_socket_peer_and_external_authority_not_client_address() {
     let boundary = Boundary {
         scheme: "https",

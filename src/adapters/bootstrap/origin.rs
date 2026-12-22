@@ -75,6 +75,16 @@ fn single<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 }
 
 impl Boundary {
+    /// Only called for accepted requests. This is not an authorization signal.
+    pub fn password_source(&self, peer: IpAddr, headers: &HeaderMap) -> Option<IpAddr> {
+        let ip = if self.proxies.is_some() {
+            single(headers, "x-forwarded-for")?.parse().ok()?
+        } else {
+            peer
+        };
+        Some(ip.to_canonical())
+    }
+
     pub fn accepts(&self, peer: IpAddr, uri: &Uri, headers: &HeaderMap) -> bool {
         // Only origin-form requests: never choose between two possible authorities.
         if uri.authority().is_some() || uri.scheme().is_some() {
