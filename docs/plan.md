@@ -11,7 +11,7 @@ OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen browse
 Deliver two usable pages for in-home dashboards:
 
 - **Today:** a full, read-only family iCloud calendar with Month, Week and Day views.
-- **Whiteboard:** one shared persistent drawing surface, restored after navigation and service restart.
+- **Whiteboard:** one persistent drawing surface per designated LAN panel browser profile, restored after navigation and restart.
 
 Include three scheduled custom themes: Christmas in December, New Year’s in January and a personalized birthday theme on a configured annual date. All three are required for release, including day and night appearances.
 
@@ -142,7 +142,7 @@ Calendar parsing libraries and cache policy remain implementation gates in the r
 
 ## Whiteboard
 
-Maintain one shared board, without per-person ownership or a gallery.
+Each explicitly designated LAN panel browser profile has one board for everyone using that profile. Other profiles have independent boards. Never expose a board remotely or associate it with an individual account.
 
 ### Local interaction
 
@@ -151,11 +151,13 @@ Maintain one shared board, without per-person ownership or a gallery.
 - Place drawing tools below the paper in portrait and on the right in landscape. Expansion hides the shell and drawing tools, retaining the active brush, undo, redo, clear, restore and low-ink feedback. Restore to change brushes.
 - Offer black, red, orange, yellow, green, blue, purple and brown, with fine, medium and broad widths for each tool. Tap the illustrated pen to flip between drawing and erasing. Keep the last ink color on the nib and reservoir, and retain each tool’s width independently. On entry and confirmed clear, select fine black ink with a medium eraser.
 - Bound the local drawing to 250,000 ink units: 16 per stroke plus one per retained point, including eraser strokes. Warn at 10% remaining. Exhaustion prevents new marks without dropping existing work. Undo removes a stroke and refunds ink. Redo remains available in memory until a new stroke is committed. Confirmed clear refills the reservoir and discards both histories.
-- D05 explicitly marks drawings as temporary. Keep strokes in document memory across enhanced navigation, including browser history swaps. Remove inactive event handlers. A reload or new tab starts empty; never put strokes in browser storage, URLs or telemetry.
+- The synthetic preview explicitly marks drawings as temporary. Keep strokes in document memory across enhanced navigation, including browser history swaps. Remove inactive event handlers. Never include strokes in URLs, telemetry or network requests.
 
-### Shared persistence (D07–D08)
+### Panel persistence (D07–D08)
 
-Persist sheet dimensions alongside the ordered strokes so the composition and undo survive a restart. Redo remains session-only. Choose the versioned wire/storage encoding and validation limits before D07. Restore on entry, save after two idle seconds and periodically during continuous input, and request an immediate save on navigation without blocking it. Do not depend on an unload request. Expose saving, saved and failure states. Preserve pending strokes in memory on failure and allow bounded automatic retries and manual retry. Prevent older saves from overwriting newer content; clearing must persist an empty board. Decide the continuous-save interval and conflict protocol before D08.
+Store a single compact version 1 JSON document in IndexedDB (`ourpanel.whiteboard`, store `boards`), keyed by its positive integer revision. A missing record means fresh paper, revision zero. Store sheet dimensions and ordered strokes with brush settings and integer coordinate pairs. Allow pointer capture outside the paper up to ±32,767 units per axis. Limit serialized data to 4 MiB and apply the same ink accounting as live input. Reject malformed or unsupported records without overwriting them. Within one read-write transaction compare the prior revision, remove it and add its successor. Undo survives reload; redo remains in memory.
+
+A Web Lock permits one editor, with secondary tabs read-only. Save immediately after each stroke, undo, redo and confirmed clear; checkpoint continuous strokes every five seconds. Coalesce pending edits behind a single write. Retry transient failures after 2, 5, 15, 30 and then 60 seconds, giving backoff precedence over new edits. Stop on permanent errors. Keep work available and show unobtrusive failure feedback with manual retry. Finish pending saves before same-window navigation, never relying on unload. Request persistent storage where supported; retain a persistent browser profile. Clearing site data or losing that profile can lose the board. No server backups, cross-device synchronization or export.
 
 ## Persistence and configuration
 
@@ -171,7 +173,7 @@ The [SQLite adapter](../src/adapters/sqlite.rs) uses `tokio-rusqlite` 0.11.0 wit
 
 Bound admission before submitting work to the library’s unbounded queues. Hold capacity until the worker finishes, even if the caller disconnects. Track outstanding operations, stop admitting new work on shutdown and bound the drain. A canceled caller is not evidence that a write rolled back.
 
-Choose the whiteboard storage layout before D07. Test native SQLite backup and restore alongside recovery of required secret-manager configuration.
+SQLite stores panel registration metadata, not drawings. Test native SQLite backup and restore alongside recovery of required secret-manager configuration.
 
 ### SQLite migrations
 

@@ -1,8 +1,8 @@
 # OurPanel Christmas release tracker
 
-Deliver the in-home Today/calendar page and shared persistent whiteboard described in [plan.md](plan.md). Follow [development guidelines](../AGENTS.md) for implementation and review.
+Deliver the in-home Today/calendar page and panel-local persistent whiteboard described in [plan.md](plan.md). Follow [development guidelines](../AGENTS.md) for implementation and review.
 
-**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is merged. Today previews a read-only synthetic calendar. Whiteboard supports temporary local drawing. Live calendar integration, shared persistence and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
+**Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is merged. Today previews a read-only synthetic calendar. Whiteboard supports temporary local drawing. Live calendar integration, installed board wiring and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
 
 ## Release scope
 
@@ -55,7 +55,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D06h | First-run setup and initial administrator | D06f, D06g | In review | [Provisioning](bootstrap.md#provision-an-installation), [CLI checks](../tests/installation.rs) |
 | [ ] | D06i | Invitations, accounts and administration | D06h | In progress | [Personal account boundary](access.md#session-integration-boundary), [HTTP checks](../tests/account_http.rs), [enrollment checks](../tests/administration.rs) |
 | [ ] | D06j | Recovery and operational verification | D06i | In progress | [Recovery procedure](bootstrap.md#recover-administrator-access), [transaction checks](../tests/administration.rs) |
-| [ ] | D07 | Whiteboard storage adapter | D06b, A3, A5 | Not started | — |
+| [x] | D07 | Whiteboard storage adapter | D05, A5 | Done | [IndexedDB adapter](../web/assets/board-storage.ts), [format tests](../web/tests/board-storage.test.ts) |
 | [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | Not started | — |
 | [ ] | D09 | Calendar normalization and recurrence | D04, A4 | Not started | — |
 | [ ] | D10 | Private CalDAV discovery/read adapter | D09, D01e, A4 | Not started | — |
@@ -78,7 +78,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A2 | [Access design](access.md): separate LAN and remote listeners, HTTPS authentication, WebAuthn and Argon2id policy, persistent sessions, elevation, CSRF and authorized recovery | Resolve the implementation questions in each [D06 slice](#d06--setup-and-access-protection) before starting that work. |
 | A3 | [Bundled SQLite via tokio-rusqlite](plan.md#persistence-and-configuration), one writer and two readers, bounded admission, WAL and full synchronous durability. [Native transactional migrations](plan.md#sqlite-migrations) with embedded SQL and validated history. [Verified pre-upgrade backup and restore to a fresh path](storage.md). UI-owned settings, OpenBao adapter, alternate-store boundary. | Stroke layout before D07, manager authentication/policies, bootstrap schema and coordinated secret-store recovery |
 | A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence. D04: Jiff for server-side time calculations and FullCalendar 7.1.5 Standard for display. [Device timezone by default, optional per-browser pin](plan.md#display-timezone). [Unrestricted browsing with bounded queries](plan.md#calendar-browsing). Server-owned [five-minute and manual refresh](plan.md#calendar-connection-and-refresh) in D13. | CalDAV and event parsing libraries, cache and malformed-data policy |
-| A5 | D05 resolved: [ordered strokes on adaptive white paper](plan.md#whiteboard), eight colors, three widths, flip-to-erase pen, bounded ink, undo/redo, confirmed clear, expansion and in-memory navigation. D08 saves after two idle seconds, periodically while drawing and on navigation. | D07: versioned stroke encoding and validation. D08: continuous-save interval and conflict protocol. |
+| A5 | D05 resolved: [ordered strokes on adaptive white paper](plan.md#whiteboard), eight colors, three widths, flip-to-erase pen, bounded ink, undo/redo, confirmed clear, expansion and in-memory navigation. [Panel storage](plan.md#panel-persistence-d07d08): bounded versioned JSON in IndexedDB, atomic revision checks, Web Locks, immediate saves and five-second checkpoints. | D08: verify storage failures, persistence and secondary-tab behavior. |
 | A6 | Adaptive Playwright CLI exploration through `/explore` | CLI/package/version, fixture launch commands and runtime verification |
 | A7 | Portable executable/OCI deployment; rootless development containers with a read-only non-root app; reference Podman/Quadlet tooling | D15: production permissions, LAN hostname/TLS, startup, kiosk management and reference-host details |
 | A8 | Native OpenTelemetry Rust 0.33.x; [typed scopes](development.md#typed-telemetry) and [opt-in OTLP/HTTP protobuf export](development.md#otlp-export) | D01a and D01b decisions resolved |
@@ -323,22 +323,20 @@ Local evidence: 128 Rust, 43 Node and five Python fast checks, four focused pass
 
 ### D07 — Whiteboard storage
 
-- [ ] Implement the approved single-board persistence adapter.
-- [ ] Validate versioned sheet dimensions, stroke data, brushes and coordinates; bound encoded size, stroke count and total points.
-- [ ] Treat missing state as an empty board; preserve prior saved data on failed replacement.
-- [ ] Test temporary-resource replacement, corrupt data and storage failures separately from pure tests.
-- [ ] Keep persistence scoped to one shared board.
+- [x] Store one board per browser profile in IndexedDB. D08 gates access on LAN panel designation.
+- [x] Validate versioned sheet dimensions, stroke data, brushes and coordinates; bound size, strokes and points. Twenty format tests cover round trips and invalid input.
+- [x] Verify empty storage, simultaneous writers, rollback after a simulated quota failure, full-ink reload and clear in isolated Chromium. A 249,984-point synthetic drawing used 3,874,851 bytes.
 
 ### D08 — Persistent drawing
 
 - [x] Implement [server-side LAN panel designation](access.md#household-panels), separate from user sessions, with a hashed device token, administrator listing and revocation. [SQLite checks](../tests/panels.rs) cover restart and independent profiles. Dashboard activation follows the editor and registration slices.
 
 - [ ] Verify LAN expiry returns to anonymous access without discarding pending strokes or replaying unsafe requests.
-- [ ] Before enabling same-window dashboard links to security documents and full-page Settings, verify pending drawings save before leaving, restore on return and remain available for retry on save failure. Do not depend on browser tabs or local draft storage.
+- [ ] Before enabling same-window dashboard links to security documents and full-page Settings, verify pending drawings save before leaving, restore on return and remain available for retry on save failure. Do not depend on new tabs or unload delivery.
 
-- [ ] Load saved state and expose dirty/saving/saved/failed feedback.
+- [ ] Load saved state, request persistent storage and show failures with manual retry. Restrict drawing to one editor via Web Locks.
 - [ ] Prevent older in-flight saves from overwriting newer work.
-- [ ] Save after two idle seconds, periodically during drawing and immediately on navigation without blocking or depending on unload delivery. Retry automatically and on request.
+- [ ] Save immediately on completed strokes, undo, redo and clear. Checkpoint active strokes every five seconds. Coalesce while saving and respect retry backoff.
 - [ ] Restore ordered strokes for undo across reloads. Keep redo session-only. Persist clear so reload cannot restore an older drawing.
 - [ ] Browser-test reopen/reload, service restart, failed save and retry.
 - [ ] Preserve current unsaved work and report failures honestly.

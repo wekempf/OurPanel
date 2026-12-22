@@ -20,21 +20,26 @@ export function onPaper(point: Point, bounds: Pick<DOMRect, 'left' | 'top' | 'wi
 }
 
 // Charge for each stroke as well as its points, so dots cannot bypass the memory bound.
-const strokeCost = 16
+export const strokeCost = 16
+export const inkLimit = 250_000
+export type Paper = Readonly<{ width: number, height: number }>
 
 export class Drawing {
   readonly capacity: number
   #used = 0
-  #paper?: { width: number, height: number }
+  #paper?: Paper
   #done: Stroke[] = []
   #undone: Stroke[] = []
   #active?: { brush: Brush, points: Point[] }
 
-  constructor(capacity = 250_000) {
+  constructor(capacity = inkLimit) {
     this.capacity = capacity
   }
 
   get strokes(): readonly Stroke[] { return this.#done }
+  get paper() { return this.#paper }
+  get active(): Stroke | undefined { return this.#active }
+
   get canUndo() { return !this.#active && this.#done.length > 0 }
   get canRedo() { return !this.#active && this.#undone.length > 0 }
   get remaining() { return this.capacity - this.#used }
