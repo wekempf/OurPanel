@@ -109,29 +109,73 @@ async fn claim(
         .recipient(&token, i64::try_from(at).map_err(|_| BUSY)?)
         .await
         .map_err(failure)?;
-    let credential=match request.step {
-        Step::View=>return Ok(Json(json!({"display":account.display_name.as_str(),"username":account.username.as_str(),"passwords":home.methods.passwords(),"passkeys":home.methods.passkeys(),"minimum":home.policy.minimum()})).into_response()),
-        Step::Password{password} if home.methods.passwords()=>{
-            let verifier=passwords::prepare(home.policy,Password::parse(&password).map_err(invalid_password)?).await.map_err(|error|match error{passwords::Error::Policy(v)=>invalid_password(v),_=>BUSY})?;
-            Credential::Password(account.id,verifier)
+    let recovery = account.membership.state == crate::identity::State::Active;
+    let purpose = if recovery {
+        Enrollment::Recovery
+    } else {
+        Enrollment::Invitation
+    };
+    let credential = match request.step {
+        Step::View => {
+            return Ok(Json(json!({
+                "display": account.display_name.as_str(), "username": account.username.as_str(),
+                "passwords": home.methods.passwords(), "passkeys": home.methods.passkeys(),
+                "minimum": home.policy.minimum(), "recovery": recovery
+            }))
+            .into_response());
         }
-        Step::Passkey=>{
-            let subject=Subject{owner:account.id,username:&account.username,display:&account.display_name};
-            let challenge=state.passkeys.get(&home)?.enroll(&session,Enrollment::Invitation,subject,&[],at).map_err(|_|KEY)?;
-            return Ok(Json(challenge).into_response())
+        Step::Password { password } if home.methods.passwords() => {
+            let verifier = passwords::prepare(
+                home.policy,
+                Password::parse(&password).map_err(invalid_password)?,
+            )
+            .await
+            .map_err(|error| match error {
+                passwords::Error::Policy(v) => invalid_password(v),
+                _ => BUSY,
+            })?;
+            Credential::Password(account.id, verifier)
         }
-        Step::Finish{ticket,response,label}=>{
-            let registered=state.passkeys.get(&home)?.registered(&session,Enrollment::Invitation,&ticket,response,at).map_err(|_|KEY)?;
-            if registered.owner()!=account.id{return Err(CLOSED)}
-            Credential::Passkey(registered,Label::new(&label).map_err(|_|KEY)?)
+        Step::Passkey => {
+            let subject = Subject {
+                owner: account.id,
+                username: &account.username,
+                display: &account.display_name,
+            };
+            let challenge = state
+                .passkeys
+                .get(&home)?
+                .enroll(&session, purpose, subject, &[], at)
+                .map_err(|_| KEY)?;
+            return Ok(Json(challenge).into_response());
         }
-        _=>return Err(CLOSED),
+        Step::Finish {
+            ticket,
+            response,
+            label,
+        } => {
+            let registered = state
+                .passkeys
+                .get(&home)?
+                .registered(&session, purpose, &ticket, response, at)
+                .map_err(|_| KEY)?;
+            if registered.owner() != account.id {
+                return Err(CLOSED);
+            }
+            Credential::Passkey(registered, Label::new(&label).map_err(|_| KEY)?)
+        }
+        _ => return Err(CLOSED),
     };
     let at = now().map_err(|_| BUSY)?;
     let id = db
         .redeem(&token, credential, i64::try_from(at).map_err(|_| BUSY)?)
         .await
         .map_err(failure)?;
+    if recovery {
+        state
+            .telemetry
+            .recovery(crate::telemetry::RecoveryEvent::Redeemed);
+    }
     let issued = state.sessions.login(id, at).await.map_err(|_| BUSY)?;
     Ok((
         sessions::authenticated_cookie(Some(&issued.cookie)),

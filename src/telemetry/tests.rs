@@ -52,6 +52,27 @@ impl Capture {
 }
 
 #[test]
+fn administrator_recovery_reports_only_the_event_without_request_data() {
+    let capture = Capture::default();
+    let telemetry = capture.telemetry();
+
+    telemetry.recovery(RecoveryEvent::Redeemed);
+    let records = capture.records();
+
+    let [event] = records.as_slice() else {
+        panic!("expected one recovery event")
+    };
+    assert_eq!(
+        (
+            event.event_name(),
+            event.body(),
+            event.attributes_iter().count()
+        ),
+        (Some("ourpanel.recovery.redeemed"), None, 0)
+    );
+}
+
+#[test]
 fn failed_renewal_reports_the_listener_and_safe_category() {
     let capture = Capture::default();
     let telemetry = capture.telemetry();

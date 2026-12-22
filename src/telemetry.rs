@@ -105,7 +105,30 @@ pub(crate) enum CertificateEvent {
     Recovered,
 }
 
+#[derive(Clone, Copy)]
+pub enum RecoveryEvent {
+    Issued,
+    Refused,
+    Redeemed,
+}
+
 impl Telemetry {
+    pub fn recovery(&self, event: RecoveryEvent) {
+        let name = match event {
+            RecoveryEvent::Issued => "ourpanel.recovery.issued",
+            RecoveryEvent::Refused => "ourpanel.recovery.refused",
+            RecoveryEvent::Redeemed => "ourpanel.recovery.redeemed",
+        };
+        eprintln!("{name}");
+        if let Some(signals) = self.0.as_deref() {
+            let mut record = signals.logger.create_log_record();
+            record.set_timestamp(SystemTime::now());
+            record.set_event_name(name);
+            record.set_severity_number(Severity::Warn);
+            signals.logger.emit(record);
+        }
+    }
+
     pub(crate) fn certificate(&self, role: Role, event: CertificateEvent) {
         let (name, severity) = match event {
             CertificateEvent::Warning => ("ourpanel.tls.warning", Severity::Warn),

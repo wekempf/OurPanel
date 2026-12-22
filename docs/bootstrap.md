@@ -56,9 +56,17 @@ If two browsers finish setup together, only one creates an administrator. The ot
 
 1. Verify the stable browser address. The current HTTPS origin becomes the household address. Keep that hostname and port in the configured listener allowlist. A different address will not inherit the session, credentials or local browser storage. The suggested passkey domain is the current hostname; override it only for a compatible parent domain under your control.
 2. Choose passkeys, passwords or both. Either method suffices in mixed mode. If a domain or WebAuthn support is unavailable, choose passwords only. Never proceed through an invalid certificate warning.
-3. Create the initial administrator with one permitted credential. A setup attempt lasts 15 minutes; a passkey challenge lasts five. After success, Today opens with an ordinary session and no connected calendar. A reload or restart cannot reopen setup. Open `/account` directly to sign out, sign in or manage personal credentials and devices. Administrators can confirm their identity again under **Administration** to manage users and sign-in rules. Host recovery is pending; use synthetic accounts.
+3. Create the initial administrator with one permitted credential. A setup attempt lasts 15 minutes; a passkey challenge lasts five. After success, Today opens with an ordinary session and no connected calendar. A reload or restart cannot reopen setup. Open `/account` directly to sign out, sign in or manage personal credentials and devices. Administrators can confirm their identity again under **Administration** to manage users and sign-in rules. Use synthetic accounts during development.
 
 To add someone, select **Invite someone**, choose a username, display name and role, then share the private link or show the QR code to that person. Use a signed-out browser on their own device with access to the same trusted LAN HTTPS address. A link works once for 24 hours. To withdraw access before enrollment, revoke the link; to send a new one, replace it. Deleting an invitation's account also releases its username. Never send a link through a public channel.
+
+## Recover administrator access
+
+If another administrator can sign in, ask them to reset the affected account. Otherwise use a private terminal on the installation host. Run `ourpanel recover-admin USERNAME` as the service identity, with the installed executable and bootstrap file. In a container use `podman exec -it CONTAINER /usr/local/bin/ourpanel recover-admin USERNAME` against the running service with its normal mounts. Access to this command and its database is equivalent to administrator access. Do not use a recorded terminal, job log, or shared shell session.
+
+The command prints a single private HTTPS link to standard output for an existing active administrator only. Open it within 30 minutes in a signed-out browser that trusts the configured household address. Check the account shown and enroll one permitted credential. Running the command again replaces the link. Never paste the link in tickets, chat, or diagnostics. If exposed, replace it immediately and check the account and device list.
+
+Issuing a link does not sign anyone out. Successful enrollment removes the account's old passwords, passkeys and sessions, consumes the link and signs in the recovering browser. Other accounts, household settings and browser drawings are untouched. Remove obsolete passkeys separately in the password manager. If the final response is lost, try the new credential before requesting a replacement link. Recovery does not repair damaged storage, missing keys or an untrusted certificate.
 
 ## Optional local CA
 

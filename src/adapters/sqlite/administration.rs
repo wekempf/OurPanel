@@ -5,7 +5,7 @@ use crate::{
         sessions::{Key, Token},
         setup::Credential,
     },
-    identity::{Account, AccountId, Action, Role, State},
+    identity::{Account, AccountId, Action, Role, State, Username},
 };
 use tokio_rusqlite::rusqlite::{self, Connection, OptionalExtension, params};
 use uuid::Uuid;
@@ -13,8 +13,9 @@ use uuid::Uuid;
 fn recipient(db: &Connection, key: Key, now: i64) -> rusqlite::Result<Option<Account>> {
     db.query_row(
         "SELECT a.* FROM accounts a JOIN enrollment e ON e.account=a.id
-         WHERE e.token_hash=?1 AND e.expires>?2 AND a.state='invited'
-         AND e.purpose IN ('invitation','reset')",
+         WHERE e.token_hash=?1 AND e.expires>?2 AND (
+            (a.state='invited' AND e.purpose IN ('invitation','reset')) OR
+            (a.state='active' AND a.role='administrator' AND e.purpose='recovery'))",
         params![key.0, now],
         accounts::account,
     )
@@ -22,6 +23,33 @@ fn recipient(db: &Connection, key: Key, now: i64) -> rusqlite::Result<Option<Acc
     .transpose()
     .map_err(|_| rusqlite::Error::InvalidQuery)
 }
+impl Database {
+    /// Only the local operator command issues recovery links, never the HTTP API.
+    pub async fn recover_admin(&self, username: Username, now: i64) -> Result<Token, Error> {
+        let token = Token::generate().map_err(|_| Error::Unavailable)?;
+        let key = token.key();
+        let issued = self
+            .write(move |tx| {
+                tx.execute(
+                    "INSERT INTO enrollment(account,token_hash,expires,purpose)
+                 SELECT id,?1,?2,'recovery' FROM accounts
+                 WHERE username=?3 AND role='administrator' AND state='active'
+                   AND EXISTS(SELECT 1 FROM installation WHERE phase='complete')
+                 ON CONFLICT(account) DO UPDATE SET token_hash=excluded.token_hash,
+                     expires=excluded.expires,purpose=excluded.purpose",
+                    params![key.0, now.saturating_add(1800), username.as_str()],
+                )
+            })
+            .await
+            .map_err(|_| Error::Unavailable)?;
+        if issued == 1 {
+            Ok(token)
+        } else {
+            Err(Error::Invalid)
+        }
+    }
+}
+
 fn save_link(
     db: &Connection,
     id: AccountId,
@@ -168,14 +196,30 @@ impl Administration for Database {
                 Credential::Password(owner, _) => *owner == id && methods != "passkeys",
                 Credential::Passkey(key, _) => key.owner() == id && methods != "passwords",
             };
-            if !permitted || account.membership.state != State::Invited {
+            if !permitted {
                 return Ok(None);
             }
-            // The state trigger consumes the link in this same transaction.
-            let changed = tx.execute(
-                "UPDATE accounts SET state='active' WHERE id=?1 AND state='invited'",
-                [id.bytes()],
-            )?;
+            let changed = match account.membership.state {
+                // The state trigger consumes invitations and reset links.
+                State::Invited => tx.execute(
+                    "UPDATE accounts SET state='active' WHERE id=?1 AND state='invited'",
+                    [id.bytes()],
+                )?,
+                State::Active if account.membership.role == Role::Administrator => {
+                    tx.execute("DELETE FROM sessions WHERE account=?1", [id.bytes()])?;
+                    tx.execute("DELETE FROM passwords WHERE account=?1", [id.bytes()])?;
+                    tx.execute("DELETE FROM passkeys WHERE account=?1", [id.bytes()])?;
+                    tx.execute(
+                        "DELETE FROM password_failures WHERE bucket=?1",
+                        [id.bytes()],
+                    )?;
+                    tx.execute(
+                        "DELETE FROM enrollment WHERE account=?1 AND purpose='recovery'",
+                        [id.bytes()],
+                    )?
+                }
+                _ => return Ok(None),
+            };
             if changed != 1 {
                 return Err(rusqlite::Error::InvalidQuery);
             }

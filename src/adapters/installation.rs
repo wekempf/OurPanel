@@ -20,6 +20,8 @@ pub enum Error {
     NotProvisioned,
     SetupCode(io::ErrorKind),
     InvalidState,
+    RecoveryUnavailable,
+    ActiveAdministratorRequired,
     Database(sqlite::Error),
     Key(io::ErrorKind),
     Certificate(io::ErrorKind),
@@ -203,6 +205,35 @@ pub async fn open(settings: &Bootstrap) -> Result<Installation, Error> {
         phase,
         local_ca,
     })
+}
+
+pub async fn recover_admin(settings: Bootstrap, name: &str) -> Result<String, Error> {
+    use crate::{
+        application::{administration, setup::Setup},
+        identity::Username,
+    };
+    let username =
+        Username::new(name.to_owned()).map_err(|_| Error::ActiveAdministratorRequired)?;
+    let installation = open(&settings).await?;
+    let db = &installation.database;
+    let home = db
+        .household()
+        .await
+        .map_err(|_| Error::RecoveryUnavailable)?
+        .ok_or(Error::NotProvisioned)?;
+    if !installation.origins.contains(&home.origin) {
+        return Err(Error::MissingOrigin);
+    }
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
+    let token = db
+        .recover_admin(username, now)
+        .await
+        .map_err(|error| match error {
+            administration::Error::Invalid => Error::ActiveAdministratorRequired,
+            _ => Error::RecoveryUnavailable,
+        })?;
+    db.shutdown(Duration::from_secs(10)).await?;
+    Ok(format!("{}/enroll#{}", home.origin, token.encode()))
 }
 
 pub async fn renew(settings: Bootstrap, signing_key: PathBuf) -> Result<(), Error> {
