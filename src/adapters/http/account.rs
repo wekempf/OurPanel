@@ -104,6 +104,7 @@ struct Page;
 pub(super) fn routes(manager: Manager) -> Router {
     let public = Router::new()
         .route("/account/details", get(details))
+        .route("/account/identity", get(identity))
         .route("/account/verify", post(verify));
     let personal = Router::new()
         .route("/account/profile", post(profile))
@@ -144,6 +145,31 @@ async fn owner(state: &State, session: &Session) -> Result<Account, Failure> {
         .map_err(|_| BUSY)?
         .ok_or(DENIED)
 }
+async fn identity(
+    Extension(state): Extension<Arc<State>>,
+    Extension(session): Extension<Session>,
+) -> Result<Json<Value>, Failure> {
+    if session.account().is_none() {
+        return Ok(Json(Value::Null));
+    }
+    let account = owner(&state, &session).await?;
+    let elevated = state
+        .sessions
+        .authorize(&session, Requirement::Users, None, time()?)
+        .is_ok();
+    let mut words = account.display_name.as_str().split_whitespace();
+    let initials: String = [words.next(), words.next_back()]
+        .into_iter()
+        .flatten()
+        .filter_map(|word| word.chars().next())
+        .flat_map(char::to_uppercase)
+        .take(2)
+        .collect();
+    Ok(Json(
+        json!({"initials": initials, "administrator": account.membership.role == Role::Administrator, "elevated": elevated}),
+    ))
+}
+
 async fn details(
     Extension(state): Extension<Arc<State>>,
     Extension(home): Extension<Arc<Household>>,

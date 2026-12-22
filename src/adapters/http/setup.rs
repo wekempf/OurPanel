@@ -90,6 +90,7 @@ pub(super) struct State {
     pub(super) passkeys: super::account::RelyingParty,
     attempts: Mutex<HashMap<Key, Attempt>>,
     finalize: tokio::sync::Mutex<()>,
+    asset_origin: std::sync::OnceLock<String>,
 }
 
 pub async fn installed(
@@ -111,6 +112,7 @@ pub async fn installed(
         sessions: manager.clone(),
         attempts: Mutex::default(),
         finalize: tokio::sync::Mutex::default(),
+        asset_origin: std::sync::OnceLock::new(),
         passkeys: Default::default(),
     });
     let actions = Router::new()
@@ -181,18 +183,31 @@ async fn boundary(
     if channel != Channel::LocalHttps {
         return Err(StatusCode::FORBIDDEN);
     }
-    let home = state
-        .installation
-        .database
-        .household()
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let uri = request.uri().clone();
     let path = uri.path();
-    if let Some(settings) = home {
+    // Parallel font, script and theme requests must not exhaust SQLite's two
+    // readers. Only the immutable origin is needed for installed static assets.
+    let asset = path.starts_with("/assets/") || path.starts_with("/themes/");
+    let cached = state.asset_origin.get().filter(|_| asset);
+    let home = if cached.is_none() {
+        state
+            .installation
+            .database
+            .household()
+            .await
+            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    } else {
+        None
+    };
+    if let Some(expected) = cached {
+        if expected != &origin.https() {
+            return Err(StatusCode::FORBIDDEN);
+        }
+    } else if let Some(settings) = home {
         if settings.origin != origin.https() {
             return Err(StatusCode::FORBIDDEN);
         }
+        state.asset_origin.get_or_init(|| settings.origin.clone());
         request.extensions_mut().insert(Arc::new(settings));
         if path == "/setup" {
             return Ok(Redirect::to("/").into_response());

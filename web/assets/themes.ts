@@ -50,7 +50,7 @@ function apply(force = false) {
   sheet?.remove()
   sheet = undefined
   failed = id !== builtin.id && !Object.hasOwn(catalog.themes, id)
-  if (!recovery && id !== builtin.id && !failed) {
+  if (!document.body.hasAttribute('data-built-in') && !recovery && id !== builtin.id && !failed) {
     const link = document.createElement('link')
     link.rel = 'stylesheet'
     link.href = `/themes/${id}/theme.css`

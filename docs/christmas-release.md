@@ -306,11 +306,11 @@ Local evidence: 128 Rust, 43 Node and five Python fast checks, four focused pass
 
 #### D06i — Invitations, accounts and administration
 
-- [x] Provide `/account` directly on installed LAN HTTPS. Local Chromium verified profile editing, passkey sign-in, fresh personal verification, adding a password, password sign-in, passkey rename and global sign-out. Dashboard navigation remains gated on safe Whiteboard navigation.
+- [x] Provide `/account` directly on installed LAN HTTPS. Local Chromium verified profile editing, passkey sign-in, fresh personal verification, adding a password, password sign-in, passkey rename and global sign-out. Installed full-page navigation keeps the Whiteboard gated until persistent editing is available.
 
 - [ ] Verify isolated security and Settings documents exclude custom styles independently of dashboard navigation. Verify expiry hides remote household content and preserves pending work without revealing it to another user.
 
-- [ ] Place [My Account](plan.md#account-identity-and-profile-pictures) beside Settings. Verify anonymous icon, signed-in initials, elevation badge and role-gated Administration navigation without requiring photo support.
+- [x] Place [My Account](plan.md#account-identity-and-profile-pictures) beside Settings. Chromium verified anonymous icon, signed-in initials, elevation badge, role-gated Administration and built-in Settings isolation across dashboard theme changes.
 - [ ] Verify touch-friendly profile, credential and device management, session revocation, administrator elevation and exit. Exercise policy transitions, role changes and permanent deletion.
 - [x] Verify link replacement, expiration, revocation, username reservation, policy lockout prevention and concurrent single-use redemption using independent SQLite handles. Chromium verified passkey elevation, link and QR display, member enrollment, replay rejection, document-only access and session invalidation on disable.
 - [ ] Verify administrator confirmation and scanning on a physical phone with a trusted LAN address.

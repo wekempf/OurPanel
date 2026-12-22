@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="/assets/shell.css">
   <script type="module" src="/assets/app.js"></script>
 </head>
-<body>
+<body{% if installed %} data-installed{% if page == Page::Settings %} data-built-in{% endif %}{% endif %}>
   <div class="scenery" aria-hidden="true"><span>OurPanel</span></div>
   <header hidden data-header>
     <div class="clock-line">
@@ -17,13 +17,21 @@
       <button type="button" data-zone aria-haspopup="dialog"></button>
     </div>
     <time data-date></time>
+    {% if installed %}
+    <div class="device-links">
+      <a class="account-link" href="/account" aria-label="Sign in" title="Sign in">
+        <span data-person aria-hidden="true">&#xe7fd;</span><span data-initials aria-hidden="true"></span>
+        <span data-elevated hidden><span aria-hidden="true">&#xe9e0;</span><span class="sr-only">Administrator access active</span></span>
+      </a>
+    {% endif %}
     <a class="settings-link" href="/settings" aria-label="Settings" title="Settings"
-       hx-boost="true" hx-target="#content" hx-select="#page" hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace">
+       {% if !installed %}hx-boost="true" hx-target="#content" hx-select="#page" hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace"{% endif %}>
       <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round">
         <path d="M13 3h6l1 4 2 1 4-1 3 5-3 3v2l3 3-3 5-4-1-2 1-1 4h-6l-1-4-2-1-4 1-3-5 3-3v-2l-3-3 3-5 4 1 2-1z"/>
         <circle cx="16" cy="16" r="4.5"/>
       </svg>
     </a>
+    {% if installed %}</div>{% endif %}
   </header>
   <dialog id="zones" aria-labelledby="zone-heading">
     <form method="dialog"><h2 id="zone-heading">Time zone</h2><button aria-label="Close">×</button></form>
@@ -45,10 +53,11 @@
   </main>
   <div class="notice" role="status" data-loading hidden>Loading…</div>
   <div class="notice" role="alert" data-error hidden>Couldn’t open that page. Try again.</div>
-  <nav aria-label="Main" hx-boost="true" hx-target="#content" hx-select="#page"
-       hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace">
+  <nav aria-label="Main" {% if !installed %}hx-boost="true" hx-target="#content" hx-select="#page"
+       hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace"{% endif %}>
     <a href="/"{% if page == Page::Today %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe935;</span>Today</a>
     {% if !installed %}<a href="/whiteboard"{% if page == Page::Whiteboard %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe746;</span>Whiteboard</a>{% endif %}
+    {% if installed %}<a href="/account#administration" data-administration hidden aria-label="Administration"><span aria-hidden="true">&#xe9e0;</span>Admin</a>{% endif %}
   </nav>
 </body>
 </html>

@@ -122,6 +122,8 @@ async fn asset(Path(name): Path<String>) -> Response {
         "night.webp" => "image/webp",
         "inter-latin-wght-normal.woff2" => "font/woff2",
         "icons.woff2" => "font/woff2",
+        "identity.ttf" => "font/ttf",
+        "session.js" => "text/javascript; charset=utf-8",
         "inter-license.txt" => "text/plain; charset=utf-8",
         "material-license.txt" => "text/plain; charset=utf-8",
         "calendar-licenses.txt" => "text/plain; charset=utf-8",

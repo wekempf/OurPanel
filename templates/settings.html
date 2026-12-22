@@ -1,6 +1,7 @@
 <section class="appearance" aria-labelledby="appearance-title" hidden>
-  <a data-back href="/" hx-boost="true" hx-target="#content" hx-select="#page"
-     hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace">← Back</a>
+  <a data-back href="/" {% if !installed %}hx-boost="true" hx-target="#content" hx-select="#page"
+     hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace"{% endif %}>← Back</a>
+  {% if installed %}<a data-household href="/account#panels" hidden>Administration · Household panels</a>{% endif %}
   <h2 id="appearance-title">Appearance</h2>
   <div class="mode-row">
     <h3>Display mode</h3>

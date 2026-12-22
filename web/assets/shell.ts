@@ -5,6 +5,7 @@ import { localDay, localTime } from './zones.ts'
 import { mountCalendar } from './calendar.ts'
 import { mountWhiteboard } from './whiteboard.ts'
 import { mountThemes, themeDay } from './themes.ts'
+import { mountIdentity } from './identity.ts'
 
 const key = 'ourpanel.display.mode'
 let choice = preference(null)
@@ -68,6 +69,7 @@ document.addEventListener('visibilitychange', () => {
 })
 restore()
 document.querySelector<HTMLElement>('[data-header]')!.hidden = false
+if (document.body.hasAttribute('data-installed')) mountIdentity()
 
 const navigation = document.querySelector('nav')!
 const content = document.querySelector<HTMLElement>('#content')!
