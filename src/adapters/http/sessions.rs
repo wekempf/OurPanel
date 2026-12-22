@@ -86,6 +86,16 @@ pub fn authenticated_cookie(token: Option<&Token>) -> CookieJar {
     cookie(USER, token, ORDINARY)
 }
 
+const PANEL: &str = "__Host-ourpanel-panel";
+
+pub(super) fn panel_cookie(token: Option<&Token>) -> CookieJar {
+    cookie(PANEL, token, 365 * 86400)
+}
+
+pub(super) fn supplied_panel(headers: &HeaderMap) -> Result<Option<Token>, StatusCode> {
+    supplied_cookie(headers, PANEL)
+}
+
 fn supplied_cookie(headers: &HeaderMap, name: &str) -> Result<Option<Token>, StatusCode> {
     // A cookie jar merges duplicate names. Reject ambiguity before selecting a session.
     let mut found = None;

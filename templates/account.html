@@ -73,6 +73,15 @@
       <label>Private link<input id="link" readonly></label>
       <button id="copy">Copy link</button><button id="hide-link">Hide link</button>
     </div>
+    <details id="panels"><summary>Household panels</summary>
+      <p>A panel has a local Whiteboard for anyone using this browser, even after sign-out. Only designate a shared household device. Removing a panel hides its board without erasing it.</p>
+      <div id="panel-list"></div>
+      <form id="designate" method="post" hidden>
+        <label>Panel name (optional)<input id="panel-name" autocomplete="off" maxlength="80"></label>
+        <button>Use this device as a household panel</button>
+      </form>
+      <p id="panel-storage" role="status"></p>
+    </details>
     <details><summary>Sign-in settings</summary>
       <form id="policy" method="post">
         <label>Allowed methods<select id="methods"><option value="both">Passkeys or passwords</option><option value="passkeys">Passkeys only</option><option value="passwords">Passwords only</option></select></label>

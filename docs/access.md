@@ -38,7 +38,8 @@ Without storage serve the synthetic dashboard only on the LAN listener, subject 
 
 | Capability | Anonymous LAN | Signed-in member or administrator | Elevated administrator |
 | --- | --- | --- | --- |
-| Read household calendar, use shared Whiteboard, change device appearance | Yes | Yes | Yes |
+| Read household calendar, change device appearance | Yes | Yes | Yes |
+| Use Whiteboard on a designated LAN browser profile only | Yes | Yes | Yes |
 | Manage own profile, credentials and sessions | No | Yes | Yes |
 | Manage users, invitations, installation policy, integrations and calendar connections | No | No | Yes |
 
@@ -47,6 +48,12 @@ Remote household access always requires sign-in. Allow only the necessary unauth
 Every login starts in ordinary mode. Put **My Account** beside the device **Settings** gear as specified in [account identity](plan.md#account-identity-and-profile-pictures). Show **Administration** in main navigation only to users with that role. Selecting it requires fresh authentication unless elevation remains valid. Provide an explicit exit and an elevation indicator.
 
 Use independent, built-in-styled documents for setup, sign-in, enrollment, recovery, My Account, Settings and Administration. They may use HTMX internally but must not inherit the dashboard document's custom stylesheet. Preserve day/night mode. Appearance may show static package previews; custom styling applies on the dashboard. No theme-supplied JavaScript. Keep current dashboard and Settings navigation intact during D06. Develop and test isolated security documents independently. Gate dashboard links to those documents and the full-page Settings switch until D07/D08 persistence can preserve pending Whiteboard work. Use the same kiosk window, save pending changes before leaving and restore on return. If saving fails, keep the drawing available for retry. Do not rely on additional tabs, windows or temporary browser storage for drawings.
+
+### Household panels
+
+Designation is off by default. An elevated administrator on LAN HTTPS can choose **Administration → Household panels → Use this device as a household panel** and give the current browser profile an optional name. This does not authenticate a person or grant access to administration. Never infer a designation from screen size, IP address or a browser fingerprint. Only a recognized profile on the LAN may open a board. Remote administrators may manage registrations when remote administration is enabled, never open a board.
+
+The browser receives a random 32-byte `__Host-ourpanel-panel` cookie (Secure, HttpOnly, SameSite=Lax, Path=/) independent of account cookies. The LAN `/panel` check returns only a boolean and renews a valid cookie for one year. Sign-out, account deletion and server restart leave designation intact. Revocation removes the registration, not local drawings. Removing a registration does not wipe a browser's storage; clear site data before disposing of or transferring the device.
 
 ### Users and recovery
 

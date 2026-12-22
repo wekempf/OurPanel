@@ -7,6 +7,7 @@ use crate::{
     application::{
         accounts::{self, Accounts, Change},
         administration::{Administration, Error, Invitation, Issue, Rules},
+        panels::{self, Panels},
         passkeys::Methods,
         sessions::{Session, Token, Transition},
         setup::Household,
@@ -18,7 +19,7 @@ use crate::{
 use axum::{
     Json, Router,
     extract::{Extension, rejection::JsonRejection},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::post,
 };
@@ -56,6 +57,12 @@ fn failure(error: Error) -> Failure {
 enum Request {
     View,
     Exit,
+    Designate {
+        name: String,
+    },
+    RevokePanel {
+        id: String,
+    },
     Invite {
         username: String,
         display: String,
@@ -94,7 +101,26 @@ fn link(home: &Household, token: Token) -> Result<Response, Failure> {
         .build();
     Ok(Json(json!({"link":url,"qr":STANDARD.encode(image)})).into_response())
 }
-async fn view(state: &State, home: &Household, session: &Session) -> Result<Response, Failure> {
+async fn view(
+    state: &State,
+    home: &Household,
+    session: &Session,
+    current: Option<uuid::Uuid>,
+) -> Result<Response, Failure> {
+    let panels: Vec<_> = state
+        .installation
+        .database
+        .panels()
+        .await
+        .map_err(|_| BUSY)?
+        .into_iter()
+        .map(|panel| {
+            json!({
+                "id": panel.id.to_string(), "name": panel.name.as_ref().map(DisplayName::as_str),
+                "current": Some(panel.id) == current, "registered": panel.registered
+            })
+        })
+        .collect();
     let members = state
         .installation
         .database
@@ -112,20 +138,59 @@ async fn view(state: &State, home: &Household, session: &Session) -> Result<Resp
         Methods::Both => "both",
     };
     let policy = home.policy;
-    Ok(Json(json!({"people":people,"rules":{"methods":methods,"rp":home.rp,"minutes":home.elevation.value(),"minimum":policy.minimum(),"uppercase":policy.uppercase,"lowercase":policy.lowercase,"digit":policy.digit,"special":policy.special,"common":policy.reject_common}})).into_response())
+    Ok(Json(json!({"people":people,"panels":panels,"rules":{"methods":methods,"rp":home.rp,"minutes":home.elevation.value(),"minimum":policy.minimum(),"uppercase":policy.uppercase,"lowercase":policy.lowercase,"digit":policy.digit,"special":policy.special,"common":policy.reject_common}})).into_response())
 }
 async fn manage(
     Extension(state): Extension<Arc<State>>,
     Extension(home): Extension<Arc<Household>>,
     Extension(session): Extension<Session>,
+    Extension(channel): Extension<sessions::Channel>,
+    headers: HeaderMap,
     body: Result<Json<Request>, JsonRejection>,
 ) -> Result<Response, Failure> {
     let Json(request) = body.map_err(|_| INVALID)?;
     let at = now().map_err(|_| BUSY)?;
     let timestamp = i64::try_from(at).map_err(|_| BUSY)?;
     let db = &state.installation.database;
+    let token = sessions::supplied_panel(&headers).map_err(|_| INVALID)?;
+    let current = match &token {
+        Some(token) => db.panel(token).await.map_err(|_| BUSY)?,
+        None => None,
+    };
     match request {
-        Request::View => return view(&state, &home, &session).await,
+        Request::View => return view(&state, &home, &session, current).await,
+        Request::Designate { name } => {
+            if channel != sessions::Channel::LocalHttps {
+                return Err(INVALID);
+            }
+            let name = if name.trim().is_empty() {
+                None
+            } else {
+                Some(DisplayName::new(name.trim().into()).map_err(|_| INVALID)?)
+            };
+            let issued = db
+                .designate(token.as_ref(), name, timestamp)
+                .await
+                .map_err(|err| match err {
+                    panels::Error::AlreadyRegistered => (
+                        StatusCode::CONFLICT,
+                        "This browser is already a household panel.",
+                    ),
+                    panels::Error::Unavailable => BUSY,
+                })?;
+            return Ok((
+                sessions::panel_cookie(Some(&issued)),
+                StatusCode::NO_CONTENT,
+            )
+                .into_response());
+        }
+        Request::RevokePanel { id } => {
+            let id = uuid::Uuid::parse_str(&id).map_err(|_| INVALID)?;
+            db.revoke_panel(id).await.map_err(|_| BUSY)?;
+            if current == Some(id) {
+                return Ok((sessions::panel_cookie(None), StatusCode::NO_CONTENT).into_response());
+            }
+        }
         Request::Exit => {
             let issued = state
                 .sessions
