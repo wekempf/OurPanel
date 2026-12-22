@@ -162,6 +162,10 @@ pub struct Session {
 }
 
 impl Session {
+    pub(crate) fn binding(&self) -> Key {
+        self.key
+    }
+
     fn check_lifetime(&self, now: u64) -> Result<(), Error> {
         let limit = if self.record.is_some() {
             session::ORDINARY
