@@ -3,7 +3,7 @@ use std::{env, error::Error, fmt, io, net::AddrParseError, process::ExitCode, ti
 use ourpanel::{
     adapters::{bootstrap, http, installation, release, server},
     application::configuration,
-    telemetry::{Telemetry, export::Export},
+    telemetry::{RecoveryEvent, Telemetry, export::Export},
 };
 use tokio::net::TcpListener;
 
@@ -25,7 +25,7 @@ enum StartupError {
 impl fmt::Display for StartupError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Command => f.write_str("usage: ourpanel [init [--local-ca SIGNING_KEY] | renew-cert --local-ca SIGNING_KEY | replace-missing-throttle-key]"),
+            Self::Command => f.write_str("usage: ourpanel [init [--local-ca SIGNING_KEY] | renew-cert --local-ca SIGNING_KEY | replace-missing-throttle-key | recover-admin USERNAME]"),
             Self::Installation(error) => write!(f,"installation failed ({error:?})"),
             Self::Bootstrap(bootstrap::Error::Conflict) => {
                 f.write_str("remove OURPANEL_LISTEN when using bootstrap.toml")
@@ -98,7 +98,7 @@ enum Network {
     Configured(Box<server::Listeners>),
 }
 
-async fn operator(args: &[std::ffi::OsString]) -> Result<(), StartupError> {
+async fn operator(args: &[std::ffi::OsString], telemetry: &Telemetry) -> Result<(), StartupError> {
     let bootstrap = bootstrap::load().await.map_err(StartupError::Bootstrap)?;
     let settings = bootstrap.ok_or(StartupError::Installation(
         installation::Error::MissingStorage,
@@ -113,6 +113,21 @@ async fn operator(args: &[std::ffi::OsString]) -> Result<(), StartupError> {
                 .await
                 .map_err(StartupError::Installation)?;
             println!("OurPanel LAN certificate renewed");
+            Ok(())
+        }
+        [name, username] if name == "recover-admin" => {
+            let link = installation::recover_admin(
+                settings,
+                username.to_str().ok_or(StartupError::Command)?,
+            )
+            .await
+            .inspect_err(|_| telemetry.recovery(RecoveryEvent::Refused))
+            .map_err(StartupError::Installation)?;
+            telemetry.recovery(RecoveryEvent::Issued);
+            eprintln!(
+                "OurPanel: private recovery link, valid once for 30 minutes. Open in a signed-out browser."
+            );
+            println!("{link}");
             Ok(())
         }
         [name] if name == "replace-missing-throttle-key" => {
@@ -141,7 +156,7 @@ async fn initialize(
 async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
     let args = env::args_os().skip(1).collect::<Vec<_>>();
     if !args.is_empty() {
-        return operator(&args).await;
+        return operator(&args, &telemetry).await;
     }
     let (network, router, shutdown, installed) = telemetry
         .startup(async {

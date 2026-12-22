@@ -36,6 +36,104 @@ async fn household(db: &Database) -> AccountId {
     .unwrap();
     admin
 }
+#[tokio::test]
+async fn replacing_recovery_invalidates_the_first_link_and_expires_at_thirty_minutes() {
+    let dir = tempdir().unwrap();
+    let db = SCHEMA.create(&dir.path().join("panel.db")).await.unwrap();
+    let owner = household(&db).await;
+    let username = Username::new("OWNER".into()).unwrap();
+    let first = db.recover_admin(username.clone(), 1).await.unwrap();
+
+    let second = db.recover_admin(username, 10).await.unwrap();
+    let previous = db.recipient(&first, 11).await.err();
+    let valid = db.recipient(&second, 1809).await.unwrap();
+    let expired = db.recipient(&second, 1810).await.err();
+
+    assert_eq!(
+        (previous, valid.id == owner, expired),
+        (Some(Error::Closed), true, Some(Error::Closed))
+    );
+}
+
+#[tokio::test]
+async fn recovery_refuses_an_active_member() {
+    let dir = tempdir().unwrap();
+    let db = SCHEMA.create(&dir.path().join("panel.db")).await.unwrap();
+    household(&db).await;
+    db.write(|tx| {
+        tx.execute(
+            "INSERT INTO accounts VALUES(randomblob(16),'member','Member','member','active')",
+            [],
+        )
+    })
+    .await
+    .unwrap();
+
+    let issued = db
+        .recover_admin(Username::new("member".into()).unwrap(), 1)
+        .await;
+
+    assert_eq!(issued.err(), Some(Error::Invalid));
+}
+
+#[tokio::test]
+async fn recovery_only_replaces_credentials_and_sessions_when_the_new_credential_commits() {
+    let dir = tempdir().unwrap();
+    let db = SCHEMA.create(&dir.path().join("panel.db")).await.unwrap();
+    let owner = household(&db).await;
+    db.write(|tx|tx.execute_batch(
+        "INSERT INTO passwords(account,verifier) SELECT id,'previous' FROM accounts;
+         INSERT INTO sessions SELECT randomblob(32),randomblob(16),id,1,1,0 FROM accounts;
+         INSERT INTO sessions SELECT randomblob(32),randomblob(16),id,2,2,0 FROM accounts;
+         CREATE TRIGGER reject_insert BEFORE INSERT ON passwords BEGIN SELECT RAISE(ABORT,'simulate failed insert'); END;"
+    )).await.unwrap();
+    let link = db
+        .recover_admin(Username::new("owner".into()).unwrap(), 3)
+        .await
+        .unwrap();
+    let credential = || async {
+        let password = Password::parse(&32_usize.fake::<String>()).unwrap();
+        Credential::Password(
+            owner,
+            passwords::prepare(Policy::default(), password)
+                .await
+                .unwrap(),
+        )
+    };
+    let counts = || {
+        db.read(|db|db.query_row(
+        "SELECT (SELECT count(*) FROM sessions),(SELECT count(*) FROM passkeys),
+         (SELECT count(*) FROM passwords WHERE verifier='previous'),(SELECT count(*) FROM enrollment)",
+         [],|r| Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?,r.get::<_,i64>(3)?))))
+    };
+
+    let failed = db.redeem(&link, credential().await, 4).await;
+    let preserved = counts().await.unwrap();
+    db.write(|tx| tx.execute_batch("DROP TRIGGER reject_insert"))
+        .await
+        .unwrap();
+    let recovered = db.redeem(&link, credential().await, 5).await;
+    let replaced = counts().await.unwrap();
+    let replay = db.recipient(&link, 6).await.err();
+
+    assert_eq!(
+        (
+            failed.err(),
+            preserved,
+            recovered.map(|id| id == owner),
+            replaced,
+            replay
+        ),
+        (
+            Some(Error::Unavailable),
+            (2, 1, 1, 1),
+            Ok(true),
+            (0, 0, 0, 0),
+            Some(Error::Closed)
+        )
+    );
+}
+
 fn invitation() -> Issue {
     Issue::Invite(Invitation {
         username: Username::new("recipient".into()).unwrap(),

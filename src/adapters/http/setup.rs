@@ -85,6 +85,7 @@ impl Attempt {
 }
 pub(super) struct State {
     pub(super) installation: Arc<Installation>,
+    pub(super) telemetry: Telemetry,
     pub(super) sessions: Arc<Sessions<crate::adapters::sqlite::Database>>,
     pub(super) passkeys: super::account::RelyingParty,
     attempts: Mutex<HashMap<Key, Attempt>>,
@@ -96,7 +97,7 @@ pub async fn installed(
     shell: Release<ApplicationShell>,
     telemetry: Telemetry,
 ) -> Router {
-    let health = super::router(Release::Disabled, telemetry);
+    let health = super::router(Release::Disabled, telemetry.clone());
     if matches!(shell, Release::Disabled) {
         return health;
     }
@@ -106,6 +107,7 @@ pub async fn installed(
     ));
     let state = Arc::new(State {
         installation,
+        telemetry,
         sessions: manager.clone(),
         attempts: Mutex::default(),
         finalize: tokio::sync::Mutex::default(),

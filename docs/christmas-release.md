@@ -54,7 +54,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D06g | Passkey enrollment and authentication | D06e, D06f | In review | [Passkeys](access.md#passkeys), [adapter checks](../tests/passkeys.rs) |
 | [ ] | D06h | First-run setup and initial administrator | D06f, D06g | In review | [Provisioning](bootstrap.md#provision-an-installation), [CLI checks](../tests/installation.rs) |
 | [ ] | D06i | Invitations, accounts and administration | D06h | In progress | [Personal account boundary](access.md#session-integration-boundary), [HTTP checks](../tests/account_http.rs), [enrollment checks](../tests/administration.rs) |
-| [ ] | D06j | Recovery and operational verification | D06i | Not started | — |
+| [ ] | D06j | Recovery and operational verification | D06i | In progress | [Recovery procedure](bootstrap.md#recover-administrator-access), [transaction checks](../tests/administration.rs) |
 | [ ] | D07 | Whiteboard storage adapter | D06b, A3, A5 | Not started | — |
 | [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | Not started | — |
 | [ ] | D09 | Calendar normalization and recurrence | D04, A4 | Not started | — |
@@ -317,7 +317,8 @@ Local evidence: 128 Rust, 43 Node and five Python fast checks, four focused pass
 
 #### D06j — Recovery and operational verification
 
-- [ ] Settle host authorization and invalidation scope. Exercise administrator reset and loss of all administrator access. Verify single-use recovery, old credential and session invalidation, data preservation and redacted audit events.
+- [x] Exercise `recover-admin` with an isolated HTTPS installation and Chromium virtual passkey. Verify 30-minute expiry, replacement, member refusal, single use, failed-write rollback, old credential and session invalidation and redacted event output.
+- [ ] Exercise administrative reset and the complete loss-of-access procedure on the target installation with synthetic accounts.
 - [ ] Document trusted HTTPS, kiosk sign-in, recovery and remaining physical-device checks for D15–D16. Verify the combined LAN/remote access matrix with synthetic data.
 
 ### D07 — Whiteboard storage

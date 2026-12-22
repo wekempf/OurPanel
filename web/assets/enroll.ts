@@ -53,6 +53,10 @@ void run(async () => {
   csrf = await response.text()
   const user = await request({ action: 'view' })
   el('recipient').textContent = `${user.display} (${user.username}) — choose one sign-in method.`
+  if (user.recovery) {
+    document.querySelector('h1')!.textContent = 'Recover administrator access'
+    el('recipient').textContent += ' Saving will replace all previous sign-in methods and sign this account out on every device.'
+  }
   const available = !!window.PublicKeyCredential?.parseCreationOptionsFromJSON
   el('key').hidden = !user.passkeys || !available
   el('password').hidden = !user.passwords
