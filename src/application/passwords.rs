@@ -38,6 +38,7 @@ pub trait Passwords: Sync {
         outcome: Outcome,
         now: i64,
     ) -> impl Future<Output = Result<AccountId, Error>> + Send;
+    fn has_password(&self, id: AccountId) -> impl Future<Output = Result<bool, Error>> + Send;
     fn set_password(
         &self,
         id: AccountId,

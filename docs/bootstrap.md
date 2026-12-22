@@ -56,7 +56,7 @@ If two browsers finish setup together, only one creates an administrator. The ot
 
 1. Verify the stable browser address. The current HTTPS origin becomes the household address. Keep that hostname and port in the configured listener allowlist. A different address will not inherit the session, credentials or local browser storage. The suggested passkey domain is the current hostname; override it only for a compatible parent domain under your control.
 2. Choose passkeys, passwords or both. Either method suffices in mixed mode. If a domain or WebAuthn support is unavailable, choose passwords only. Never proceed through an invalid certificate warning.
-3. Create the initial administrator with one permitted credential. A setup attempt lasts 15 minutes; a passkey challenge lasts five. After success, Today opens with an ordinary session and no connected calendar. A reload or restart cannot reopen setup. Returning sign-in and administration are pending; use synthetic accounts until those routes are complete.
+3. Create the initial administrator with one permitted credential. A setup attempt lasts 15 minutes; a passkey challenge lasts five. After success, Today opens with an ordinary session and no connected calendar. A reload or restart cannot reopen setup. Open `/account` directly to sign out, sign in or manage personal credentials and devices. Administration and recovery are pending; use synthetic accounts.
 
 ## Optional local CA
 

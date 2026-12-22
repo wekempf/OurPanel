@@ -53,7 +53,7 @@ Deliver the in-home Today/calendar page and shared persistent whiteboard describ
 | [ ] | D06f | Password authentication and throttling | D06e | In review | [Policy](access.md#passwords), [adapter verification](../tests/passwords.rs) |
 | [ ] | D06g | Passkey enrollment and authentication | D06e, D06f | In review | [Passkeys](access.md#passkeys), [adapter checks](../tests/passkeys.rs) |
 | [ ] | D06h | First-run setup and initial administrator | D06f, D06g | In review | [Provisioning](bootstrap.md#provision-an-installation), [CLI checks](../tests/installation.rs) |
-| [ ] | D06i | Invitations, accounts and administration | D06h | Not started | — |
+| [ ] | D06i | Invitations, accounts and administration | D06h | In progress | [Personal account boundary](access.md#session-integration-boundary), [HTTP checks](../tests/account_http.rs) |
 | [ ] | D06j | Recovery and operational verification | D06i | Not started | — |
 | [ ] | D07 | Whiteboard storage adapter | D06b, A3, A5 | Not started | — |
 | [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | Not started | — |
@@ -305,6 +305,8 @@ Local evidence: 128 Rust, 43 Node and five Python fast checks, four focused pass
 [Wizard checks](../tests/setup.rs) exercise simultaneous browser claims, missing code, CSRF and missing configuration. A local Chromium pass with disposable HTTPS trust verified password and virtual passkey setup, common-password rejection, resizing, ordinary sign-in and restart. [Remote listener](../tests/listeners.rs) remains liveness-only. Real authenticators and device trust are still physical acceptance tasks.
 
 #### D06i — Invitations, accounts and administration
+
+- [x] Provide `/account` directly on installed LAN HTTPS. Local Chromium verified profile editing, passkey sign-in, fresh personal verification, adding a password, password sign-in, passkey rename and global sign-out. Dashboard navigation remains gated on safe Whiteboard navigation.
 
 - [ ] Verify isolated security and Settings documents exclude custom styles independently of dashboard navigation. Verify expiry hides remote household content and preserves pending work without revealing it to another user.
 

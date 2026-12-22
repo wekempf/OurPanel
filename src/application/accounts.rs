@@ -1,5 +1,5 @@
 //! Identity persistence operations for setup, enrollment and account management.
-//! These are not authorization entry points. No HTTP routes use them yet.
+//! Callers must authorize each operation before invoking persistence.
 use crate::identity::{Account, AccountId, Action, DisplayName, Rejection, Role, Username};
 
 pub enum Registration {

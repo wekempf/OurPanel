@@ -21,7 +21,11 @@ summary { display: list-item; padding: .65rem 0 }
 button { border: 1px solid var(--accent); background: transparent; color: var(--accent); font-weight: 600; border-radius: .9rem; min-height: 3.2rem; padding: .65rem 1.2rem; cursor: pointer }
 button:disabled { opacity: .65; cursor: wait }
 footer { margin-top: 1.5rem }
-#next { background: var(--accent); color: var(--paper); margin-inline-start: auto }
+#next, .primary { background: var(--accent); color: var(--paper); margin-inline-start: auto }
+main > form:not(#setup), #security form, #profile form { margin-block: 1rem }
+main button:not(footer button) { margin: .5rem .4rem .25rem 0 }
+#notice:empty, #error:empty { display: none }
+h2, h3 { margin-bottom: .5rem }
 [role=alert] { color: var(--danger); font-weight: 600 }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
 h1:focus { outline: none }

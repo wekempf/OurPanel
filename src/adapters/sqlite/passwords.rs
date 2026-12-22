@@ -144,6 +144,18 @@ impl Passwords for Database {
         .ok_or(Error::Denied)
     }
 
+    async fn has_password(&self, id: AccountId) -> Result<bool, Error> {
+        self.read(move |db| {
+            db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM passwords WHERE account=?1)",
+                [id.bytes()],
+                |row| row.get(0),
+            )
+        })
+        .await
+        .map_err(storage)
+    }
+
     async fn set_password(&self, id: AccountId, verifier: Verifier) -> Result<(), Error> {
         let changed = self
             .write(move |tx| {

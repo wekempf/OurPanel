@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>My Account · OurPanel</title>
+  <link rel="stylesheet" href="/assets/security.css">
+  <script type="module" src="/assets/account.js"></script>
+</head>
+<body>
+<main>
+  <header><strong>OurPanel</strong><a href="/">Today</a></header>
+  <h1 id="title">My Account</h1>
+  <noscript>Enable JavaScript to sign in.</noscript>
+  <p role="status" id="notice">Loading your account…</p>
+  <p role="alert" id="error" tabindex="-1"></p>
+  <section id="profile" hidden>
+    <p id="identity"></p>
+    <form id="name" method="post">
+      <label>Display name<input id="display" autocomplete="name" required></label>
+      <button>Save display name</button>
+    </form>
+    <button type="button" id="logout">Sign out</button>
+    <h2>Account security</h2>
+    <p id="verify-help">Confirm it’s you before changing sign-in methods or signing out other devices.</p>
+  </section>
+  <form id="verify" method="post" hidden>
+    <button type="button" id="passkey" class="primary">Use a passkey</button>
+    <details id="fallback"><summary>Use your username</summary>
+      <label id="user-label">Username<input id="username" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <button type="button" id="named">Use a passkey for this username</button>
+      <div id="password-fields">
+        <label>Password<input type="password" id="password" autocomplete="current-password"></label>
+        <label><input type="checkbox" data-show="password">Show password</label>
+        <button id="use-password" class="primary">Sign in</button>
+      </div>
+    </details>
+  </form>
+  <div id="security" hidden>
+    <h3>Passkeys</h3>
+    <div id="keys"></div>
+    <form id="add" method="post">
+      <label>Passkey name<input id="label" required></label>
+      <button>Add passkey</button>
+    </form>
+    <form id="change" method="post">
+      <label>New password<input type="password" id="new-password" autocomplete="new-password" required></label>
+      <label><input type="checkbox" data-show="new-password">Show password</label>
+      <p id="minimum"></p><button>Set password</button>
+    </form>
+    <h3>Signed-in devices</h3>
+    <div id="devices"></div>
+    <button id="everywhere">Sign out everywhere</button>
+  </div>
+</main>
+</body>
+</html>
