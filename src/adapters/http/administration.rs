@@ -192,6 +192,7 @@ async fn manage(
             }
         }
         Request::Exit => {
+            state.provider.discard(session.binding());
             let issued = state
                 .sessions
                 .transition(&session, Transition::Exit, at)

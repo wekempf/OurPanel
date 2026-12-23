@@ -117,6 +117,7 @@ impl ICloud {
             Request::Report(xml) => ("REPORT", "1", xml),
         };
         let method = Method::from_bytes(method.as_bytes()).expect("fixed DAV method");
+        let depth = reqwest::header::HeaderValue::from_static(depth);
         let client = self.client.clone();
         let login = credentials.0.clone();
         self.connection
@@ -125,7 +126,7 @@ impl ICloud {
                     .request(method.clone(), endpoint.0.clone())
                     .basic_auth(&login.account, Some(&login.password))
                     .header(CONTENT_TYPE, "application/xml; charset=utf-8")
-                    .header("Depth", depth)
+                    .header("Depth", depth.clone())
                     .body(body.clone());
                 let endpoint = endpoint.clone();
                 let decode = decode.clone();

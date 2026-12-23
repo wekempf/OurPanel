@@ -5,6 +5,7 @@ pub mod connection;
 pub mod panels;
 pub mod passkeys;
 pub mod passwords;
+pub mod provider;
 pub mod release;
 pub(crate) mod sample_calendar;
 pub mod sessions;

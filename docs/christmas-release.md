@@ -60,7 +60,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D09 | Calendar normalization and recurrence | D04, A4 | In review | [Normalizer](../src/adapters/ical.rs), [synthetic checks](../src/adapters/ical/tests.rs) |
 | [ ] | D10 | Private CalDAV discovery/read adapter | D09, D01e, A4 | In review | [XML codec](../src/adapters/caldav.rs), [transport](../src/adapters/caldav/icloud.rs), [loopback checks](../tests/caldav.rs) |
 | [ ] | D11 | Protected calendar configuration storage | D06, A3 | In review | [Service token reader](../src/adapters/openbao.rs), [file checks](../tests/openbao.rs) |
-| [ ] | D12 | Calendar connection settings | D03, D10, D11 | Not started | — |
+| [ ] | D12 | Calendar connection settings | D03, D10, D11 | In review | [Connection UI](../web/assets/connection.ts), [synthetic server](../examples/calendar_fixture.rs) |
 | [ ] | D13 | Refresh/cache and live Today wiring | D04, D09–D12, A3, A4 | Not started | — |
 | [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | Instructions and command wrapper authored; runtime validation pending |
 | [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | Not started | — |
@@ -358,7 +358,7 @@ Local verification used the installed HTTPS executable and its embedded assets, 
 - [x] Build read-only PROPFIND and bounded calendar-query REPORT bodies. Decode namespace-aware multistatus documents, ignore failed optional properties and distinguish empty, partial and invalid results. Nine synthetic XML tests passed with `cargo test --offline --locked --lib adapters::caldav`. No network or credentials used.
 
 - [x] Discover principal/calendar home and calendars; read a selected calendar without writes.
-- [ ] Supply app-specific credentials through orchestration. The adapter accepts explicit credentials; secret retrieval and connection composition depend on D11–D13.
+- [x] Supply app-specific credentials through [connection orchestration](../src/application/provider.rs), including reuse of a stored account without redisplaying credentials.
 - [x] Bound requests/responses and validate authenticated redirect/discovery destinations.
 - [x] Test authentication failures, discovery, event changes/deletions, malformed responses and outages with a local fake server.
 - [x] Apply the approved resilience policy and cancellation behavior. Keep requests inside the shared `Connection::run` future with no detached attempts.
@@ -380,11 +380,13 @@ Five token parsing checks and five [file](../tests/openbao.rs) and [connection](
 
 ### D12 — Connection settings UI
 
-- [ ] Accept Apple Account email and app-specific password without redisplaying saved secrets.
-- [ ] Provide test/discovery/selection/save/replace/disconnect/status actions.
-- [ ] Preserve working configuration after failed candidate validation.
-- [ ] Distinguish successful connection testing from completed event synchronization.
-- [ ] Browser-test success and actionable failures against the fake provider.
+- [x] Accept Apple Account email and app-specific password without redisplaying saved secrets.
+- [x] Provide test/discovery/selection/save/replace/disconnect/status actions.
+- [x] Preserve working configuration after failed candidate validation.
+- [x] Distinguish successful connection testing from completed event synchronization.
+- [x] Browser-test success and actionable failures against the fake provider.
+
+Isolated Chromium with a virtual passkey and the [loopback fixture](development.md#calendar-connection-fixture) verified rejected credentials, cleared fields, discovery, selection, save, failed replacement retaining the original selection, disconnect and exit. No live provider used.
 
 ### D13 — Live Today composition
 

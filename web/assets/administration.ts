@@ -7,7 +7,7 @@ const el = (id: string) => document.getElementById(id)!
 const input = (id: string) => el(id) as HTMLInputElement
 const flags = ['common', 'uppercase', 'lowercase', 'digit', 'special'] as const
 
-export function administration(request: (data: unknown) => Promise<unknown>, run: (work: () => Promise<void>) => Promise<void>, exit: () => void) {
+export function administration(request: (data: unknown) => Promise<unknown>, run: (work: () => Promise<void>) => Promise<void>, exit: () => void, clearCalendar: () => void) {
   let timeout = 0
   let deadline = 0
   let timer = 0
@@ -17,6 +17,7 @@ export function administration(request: (data: unknown) => Promise<unknown>, run
     el('qr').removeAttribute('src')
   }
   function clear() {
+    clearCalendar()
     clearTimeout(timer)
     hideLink()
     el('administration').hidden = true

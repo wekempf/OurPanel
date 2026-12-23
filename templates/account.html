@@ -73,6 +73,27 @@
       <label>Private link<input id="link" readonly></label>
       <button id="copy">Copy link</button><button id="hide-link">Hide link</button>
     </div>
+    <details id="connection"><summary>Family calendar</summary>
+      <p id="calendar-state" role="status"></p>
+      <button id="calendar-status" type="button">Check connection settings</button>
+      <div id="calendar-actions" hidden>
+        <p>OurPanel reads one iCloud calendar. Everyone using the household dashboard can see its events.</p>
+        <button id="calendar-saved" type="button" hidden>Test saved account and choose calendar</button>
+        <form id="calendar-login" method="post" autocomplete="off">
+          <label>Apple Account email<input id="apple-account" type="email" maxlength="512" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+          <label>App-specific password<input id="apple-password" type="password" required maxlength="1024" autocomplete="off"></label>
+          <p>Use a new app-specific password from your Apple Account’s Sign-In and Security settings, not your regular password.</p>
+          <button type="submit" class="primary">Test and find calendars</button>
+        </form>
+        <form id="calendar-choice" method="post" hidden>
+          <label>Calendar<select id="calendar-list" required></select></label>
+          <button class="primary">Save calendar</button>
+          <button id="calendar-cancel" type="button">Cancel</button>
+        </form>
+      </div>
+      <button id="calendar-disconnect" type="button" hidden>Disconnect calendar</button>
+      <button id="calendar-cleanup" type="button" hidden>Retry credential cleanup</button>
+    </details>
     <details id="panels"><summary>Household panels</summary>
       <p>A panel has a local Whiteboard for anyone using this browser, even after sign-out. Only designate a shared household device. Removing a panel hides its board without erasing it.</p>
       <div id="panel-list"></div>
