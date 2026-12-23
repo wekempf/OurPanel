@@ -23,7 +23,7 @@ Ship the account icon and initials with access protection. [Profile pictures](#a
 
 ### Subsequent releases
 
-Extend the same application with personal mobile access, additional calendar sources and editing, tasks/chores, lists, richer shopping lists, meal planning, expanded weather features and an idle photo display. Small-screen layout work does not enable remote access or change the trust model. Detailed behavior will be specified before those features are implemented.
+Extend the same application with personal mobile access, additional calendar sources and editing, lists, richer shopping lists, meal planning, expanded weather features and an idle photo display. Small-screen layout work does not enable remote access or change the trust model. Detailed behavior will be specified before those features are implemented.
 
 These first-party features run in process. Optional specialized integrations, including a Protect camera view, can use out-of-process HTML-island extensions. The core owns layout, navigation, access policy and routing; an extension owns its domain behavior, persistence and external access. The extension protocol is a later deliverable.
 
@@ -101,6 +101,14 @@ Use structs for combinations and enums for alternatives. Put required data insid
 Return typed `Result` errors carrying variants and structured data. Compose different errors through operation-specific sum enums and explicit conversions. Format text at presentation or telemetry boundaries; callers must not parse error messages to make decisions.
 
 Recoverable input and I/O failures produce results, not routine panics. Diagnostics must not expose credentials, private calendar content or raw sensitive upstream responses.
+
+## Tasks and chores
+
+Installed LAN dashboards share one household list at `/tasks`. Anonymous viewers can read the list; signed-in household members and designated panel profiles can make changes without administration. Recheck authorization on every write. Assignees are optional household labels, not account references or proof of who completed a task. Do not expose the account directory. The `tasks` release decision gates navigation, page and data routes under `application_shell`.
+
+Group open tasks by overdue, today, upcoming and undated. Filter by person and show a separate recent completion list. Use civil dates, interpreting today in the completing display's time zone with the server clock. A one-off task may be undated. A daily, weekly or monthly chore requires a date and has just one open occurrence. On completion advance to the first scheduled date after both its due date and today, skipping missed periods. Clamp short months without losing the original day. No midnight background writer or notifications are needed.
+
+SQLite schema 13 keeps up to 250 open items and the latest 100 completions. New opaque revisions guard edits, deletion, completion and undo. Repeating completion and successor creation share one transaction. Undo restores the old task only if any successor is still untouched. Poll visible lists every 30 seconds and on return; never silently retry failed changes or replace an open editor's draft. Shared task content is private household data, including backups.
 
 ## Calendar
 

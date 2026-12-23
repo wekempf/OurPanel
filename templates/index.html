@@ -59,6 +59,8 @@
       {% match page %}
       {% when Page::Today %}
       {% include "calendar.html" %}
+      {% when Page::Tasks %}
+      {% include "tasks.html" %}
       {% when Page::Whiteboard %}
       {% include "whiteboard.html" %}
       {% when Page::Settings %}
@@ -71,6 +73,7 @@
   <nav aria-label="Main" {% if !installed %}hx-boost="true" hx-target="#content" hx-select="#page"
        hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace"{% endif %}>
     <a href="/"{% if page == Page::Today %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe935;</span>Today</a>
+    {% if tasks %}<a href="/tasks"{% if page == Page::Tasks %} aria-current="page"{% endif %}><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 2 2 4-5m3 3h9M3 15l2 2 4-5m3 3h9"/></svg>Tasks</a>{% endif %}
     {% if !installed || panel %}<a href="/whiteboard"{% if page == Page::Whiteboard %} aria-current="page"{% endif %}><span class="icon" aria-hidden="true">&#xe746;</span>Whiteboard</a>{% endif %}
     {% if installed %}<a href="/account#administration" data-administration hidden aria-label="Administration"><span aria-hidden="true">&#xe9e0;</span>Admin</a>{% endif %}
   </nav>

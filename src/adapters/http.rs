@@ -11,6 +11,7 @@ mod enrollment;
 mod picture;
 pub mod sessions;
 mod setup;
+mod tasks;
 pub use setup::{calendar_provider, installed, installed_with_provider};
 mod themes;
 use axum::{
@@ -27,6 +28,7 @@ use axum::{
 struct Index {
     installed: bool,
     weather: bool,
+    tasks: bool,
     panel: bool,
     page: Page,
 }
@@ -34,6 +36,7 @@ struct Index {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
     Today,
+    Tasks,
     Whiteboard,
     Settings,
 }
@@ -42,6 +45,7 @@ impl Page {
     fn title(self) -> &'static str {
         match self {
             Self::Today => "Today",
+            Self::Tasks => "Tasks & Chores",
             Self::Whiteboard => "Whiteboard",
             Self::Settings => "Settings",
         }
@@ -50,6 +54,7 @@ impl Page {
     fn path(self) -> &'static str {
         match self {
             Self::Today => "/",
+            Self::Tasks => "/tasks",
             Self::Whiteboard => "/whiteboard",
             Self::Settings => "/settings",
         }
@@ -142,6 +147,7 @@ fn index(page: Page) -> Result<Html<String>, StatusCode> {
         page,
         installed: false,
         weather: false,
+        tasks: false,
         panel: false,
     }
     .render()

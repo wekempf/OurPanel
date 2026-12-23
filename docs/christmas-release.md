@@ -475,6 +475,13 @@ The weather indicator and detail panel are independent of the deferred animation
 - [ ] With controlled time, verify the proposed 3–4 minute delay, no interruption of active work, immediate cancellation without swallowing the first input, reduced motion and no animation while hidden. Reserve later idle time for photos; photo display is not required here.
 - [ ] Check readability, frame responsiveness and thermal impact on the dashboard. If included, repeat affected D16 checks on the release build; otherwise leave the feature disabled and record remaining work.
 
+### Additional deliverable — Tasks & Chores (in review)
+
+- [x] [Shared list](plan.md#tasks-and-chores), optional assignment, date grouping, repeat schedules, edit/delete, completion and undo.
+- [x] [Schedule checks](../src/tasks/tests.rs) and [SQLite checks](../tests/tasks.rs): missed dates, early completion, leap day, restart, stale edits, competing completion and protected undo.
+- [x] Isolated Chromium exercised create, reload, filters, completion, undo, draft resize, rename and delete. A signed-out ordinary browser could read but received 403 on direct POST with valid CSRF; a designated signed-out panel could write. No horizontal overflow at 320×640, 390×844, 640×320, 1080×1920 and 1920×1080.
+- [ ] Check on the physical installation. This additional page does not block the original two-page release.
+
 ## Milestones
 
 1. **Visible demonstration:** shell, fixture-backed Today and local drawing.
