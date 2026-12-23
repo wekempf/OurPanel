@@ -35,6 +35,7 @@ sudo apt install git build-essential curl ca-certificates dash procps
 | mise and [package-lock.json](package-lock.json) — frontend | Node.js 24.22.2 with npm, Vite 8.4.4, TypeScript 7.0.2, HTMX 2.0.11, Inter 5.3.2, FullCalendar Standard 7.1.5 and temporal-polyfill 1.0.9. See [theme assets and licenses](docs/themes.md#asset-sources). |
 | mise — Git hooks | Lefthook 2.3.2 and cocogitto 7.0.0 for commit validation. |
 | [Acceptance tests](docs/acceptance.md) — npm | Playwright Test 1.66.0, playwright-bdd 9.2.1 and Node types 26.6.12. The pinned Chromium headless shell and its host libraries are only needed to run browser tests. |
+| mise — [interactive exploration](docs/acceptance.md#interactive-exploration) | Task-local Playwright CLI 0.1.27; uses the acceptance Chromium headless shell. |
 | mise — [interactive HTTPS fixture](docs/development.md#secure-development) | Task-local mkcert 1.4.4. Trust installation is manual and optional. |
 | mise — verification | cargo-nextest 0.9.154, cargo-llvm-cov 0.9.4, c8 12.0.0, actionlint 1.7.7 and Gitleaks 8.24.3. |
 | [Python reports](scripts/report-requirements.txt) — uv | coverage 7.18.0, unittest-xml-reporting 4.0.0 and lxml 6.2.1. Only needed for reporting. |

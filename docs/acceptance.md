@@ -57,7 +57,19 @@ Linux may require additional browser system libraries. CI uses Playwright's `ins
 
 [Playwright Test](../playwright.config.ts) runs the [Rust fixture](../examples/fixture.rs) on an OS-assigned IPv4 loopback port. It waits for the bound address on stdout, passes the port to the steps and owns teardown. The fixture uses the real shell router and embedded assets with the shell enabled and no telemetry exporter. It does not read production settings, a toggle file or credentials. The server generates deterministic calendar samples for the visible range and discovers only [synthetic theme packages](../acceptance/themes/). A fresh browser context isolates display preferences. The Spring fixture is scheduled for April 1 in the displayed time zone. Future data fixtures must use synthetic inputs and isolated, automatically cleaned storage. Do not add test routes or fixture switches to the production server.
 
-For adaptive exploration, run `mise run fixture`, use the exact loopback URL printed by that process with **Playwright CLI**, then stop the fixture with Ctrl+C. This is distinct from scripted Playwright Test runs. CLI provisioning and `/explore` runtime validation are tracked under D14.
+## Interactive exploration
+
+Use `/explore <focus and duration>` in Pi or follow the [exploration skill](../.pi/skills/explore/SKILL.md) directly. This is interactive **Playwright CLI**, not Playwright Test or a scripted suite. After normal dependency setup, run `mise run acceptance:install` once and `mise run fixture` in a dedicated terminal. Copy the exact printed loopback URL into `URL` in a second terminal at the repository root. Choose a unique session name.
+
+```sh
+session="ourpanel-$$"
+mise run explore -- --help
+mise run explore -- -s="$session" open "$URL" --config=acceptance/explore.json
+mise run explore -- -s="$session" snapshot
+mise run explore -- -s="$session" screenshot
+```
+
+Follow what you see; use current snapshot references for actions such as `click`. Keep the same `-s` argument. The config requests the pinned Chromium headless shell (empty channel), not a system Chrome or persistent profile. It writes evidence under ignored `.temp/explore/`. Only use synthetic data. When finished, `mise run explore -- -s="$session" close` and stop your fixture with Ctrl+C. Do not close other sessions.
 
 ## Secure browser fixture
 

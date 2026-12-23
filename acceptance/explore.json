@@ -1,0 +1,7 @@
+{
+  "browser": {
+    "browserName": "chromium",
+    "launchOptions": { "channel": "", "headless": true }
+  },
+  "outputDir": "../.temp/explore"
+}

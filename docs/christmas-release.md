@@ -62,7 +62,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D11 | Protected calendar configuration storage | D06, A3 | In review | [Service token reader](../src/adapters/openbao.rs), [file checks](../tests/openbao.rs) |
 | [ ] | D12 | Calendar connection settings | D03, D10, D11 | In review | [Connection UI](../web/assets/connection.ts), [synthetic server](../examples/calendar_fixture.rs) |
 | [ ] | D13 | Refresh/cache and live Today wiring | D04, D09–D12, A3, A4 | In review | [Worker](../src/application/feed.rs), [cache](storage.md#calendar-windows); live verification pending |
-| [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | Instructions and command wrapper authored; runtime validation pending |
+| [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | [CLI dry-run](acceptance.md#interactive-exploration) passed; interactive prompt reload pending |
 | [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | Not started | — |
 | [ ] | D16 | Physical acceptance and release | D01a–D01e, D05c, D08, D13–D15 | Not started | — |
 | [ ] | D16a | Profile pictures with live crop preview (lower priority) | D06, A17 | Not started | [Design](plan.md#account-identity-and-profile-pictures) |
@@ -408,8 +408,9 @@ Isolated Chromium with a virtual passkey and the [loopback fixture](development.
 - [x] Require adaptive observation-driven play, honest elapsed-time reporting and safe evidence.
 - [x] Report findings without automatically editing code or writing regression tests.
 - [x] Protect production credentials and household state.
-- [ ] Select/document actual CLI and fixture-app commands.
-- [ ] Reload/discover the command and perform a documented fixture-backed dry-run.
+- [x] Select/document actual CLI and fixture-app commands.
+- [x] Discover the skill and perform a documented fixture-backed dry-run. Playwright CLI 0.1.27 opened the ephemeral loopback fixture, found Whiteboard from Today, followed its link, resized to 390×844, captured a legible portrait screenshot and closed the named session. The 25-second runtime probe was not a QA assignment.
+- [ ] Confirm `/explore` prompt expansion after reload in an interactive Pi session.
 
 ### D15 — Deployment and kiosk runbook
 
