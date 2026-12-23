@@ -1,8 +1,8 @@
 # OurPanel
 
-OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen. The first release will combine a read-only iCloud family calendar and a persistent whiteboard on each designated household panel in a portrait-friendly layout.
+OurPanel is a self-hosted family dashboard for a wall-mounted touchscreen. It combines a read-only iCloud family calendar with a persistent whiteboard on each designated household panel.
 
-**The development server previews the [touchscreen shell](docs/themes.md)** with a read-only sample calendar on Today, a temporary Whiteboard, day and night modes, and local `/health` checks. Drawings survive in-app navigation but disappear on reload. You can inspect telemetry in a local Aspire Dashboard. A separate [installed mode](docs/bootstrap.md#provision-an-installation) supports first-run setup with SQLite and a passkey or password. Open `/account` directly to sign in, manage credentials or administer household accounts. Board persistence and iCloud sync are still pending. Keep this development build private and use only synthetic data.
+**The development server previews the [touchscreen shell](docs/themes.md)** with a read-only sample calendar on Today, a temporary Whiteboard, day and night modes, and local `/health` checks. Drawings survive in-app navigation but disappear on reload. You can inspect telemetry in a local Aspire Dashboard. The separate [installed mode](docs/hardware/installation.md) adds HTTPS setup, household accounts, browser-local boards and OpenBao-backed calendar sync. Calendar verification has used synthetic services; real iCloud and physical kiosk acceptance are pending. Keep the dashboard on a trusted LAN. See the [household guide](docs/household.md).
 
 ## Required tooling
 

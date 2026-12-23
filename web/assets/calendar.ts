@@ -82,7 +82,7 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
     window.clearTimeout(hideStatus)
     const failed = refresh.hasAttribute('data-failed')
     const when = lastSuccess ? `Samples loaded at ${localTime(lastSuccess, zone)}` : ''
-    status.textContent = live ? label.textContent : failed ? `Couldn’t load samples. ${when}` : when
+    status.textContent = failed ? `Couldn’t load samples. ${when}` : when
     status.hidden = !status.textContent
     hideStatus = window.setTimeout(() => { status.hidden = true }, 4000)
   }
@@ -118,7 +118,6 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
         refresh.toggleAttribute('data-failed', ['failed', 'authentication', 'incomplete', 'stale'].includes(result.status))
         refresh.setAttribute('aria-label', `Refresh calendar. ${label.textContent}`)
         refresh.toggleAttribute('data-pending', result.pending)
-        if (manual) feedback()
         poll(result.pending ? 1500 : 30000)
         return result.events
       }
@@ -207,7 +206,7 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
     }
   }, { signal })
   refresh.addEventListener('focus', () => {
-    if (refresh.matches(':focus-visible')) feedback()
+    if (!live && refresh.matches(':focus-visible')) feedback()
   }, { signal })
   let previousScroll = 0
   const viewport = root.querySelector<HTMLElement>('.calendar-window')!
