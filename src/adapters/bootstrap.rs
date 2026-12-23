@@ -27,6 +27,7 @@ pub enum Error {
     MissingOrigins,
     InvalidOrigin,
     InvalidProxy,
+    InvalidSecretStore,
     Worker,
 }
 
@@ -37,6 +38,7 @@ pub enum Role {
 }
 
 pub struct Bootstrap {
+    pub openbao: Option<OpenBao>,
     pub storage: Option<Storage>,
     pub setup_code_file: Option<PathBuf>,
     pub(crate) lan: Endpoint,
@@ -79,12 +81,51 @@ pub(crate) struct Policy {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File {
+    openbao: Option<OpenBao>,
     storage: Option<Storage>,
     setup: Option<Setup>,
     lan: Listener,
     remote: Option<Listener>,
     #[serde(default)]
     tls: Timing,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OpenBao {
+    pub(crate) address: String,
+    pub(crate) token_file: PathBuf,
+    pub(crate) mount: String,
+    pub(crate) prefix: String,
+    pub(crate) trusted_ca: Option<PathBuf>,
+}
+
+impl OpenBao {
+    fn resolve(mut self, base: &Path) -> Result<Self, Error> {
+        let url = url::Url::parse(&self.address).map_err(|_| Error::InvalidSecretStore)?;
+        if url.scheme() != "https"
+            || url.path() != "/"
+            || url.query().is_some()
+            || url.fragment().is_some()
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || [&self.mount, &self.prefix].into_iter().any(|value| {
+                value.len() > 256
+                    || value.split('/').any(|part| {
+                        part.is_empty()
+                            || !part
+                                .bytes()
+                                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+                    })
+            })
+        {
+            return Err(Error::InvalidSecretStore);
+        }
+        self.address = url.origin().ascii_serialization();
+        self.token_file = path(base, self.token_file)?;
+        self.trusted_ca = self.trusted_ca.map(|p| path(base, p)).transpose()?;
+        Ok(self)
+    }
 }
 
 #[derive(Deserialize)]
@@ -237,6 +278,10 @@ pub fn parse(text: &str, base: &Path) -> Result<Bootstrap, Error> {
         })
         .transpose()?;
     Ok(Bootstrap {
+        openbao: file
+            .openbao
+            .map(|config| config.resolve(base))
+            .transpose()?,
         storage,
         setup_code_file: file.setup.map(|s| path(base, s.code_file)).transpose()?,
         lan: file.lan.resolve(base, Role::Lan)?,

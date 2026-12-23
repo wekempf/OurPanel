@@ -12,6 +12,7 @@ Start with the [project overview and local setup](../README.md) to run the devel
 - [Listener configuration](bootstrap.md): configure LAN and remote endpoints, TLS renewal and trusted proxies.
 - [Setup and access protection](access.md): review planned listener, identity, session and recovery policies.
 - [Release tracker](christmas-release.md): check dependencies, open decisions and verification evidence.
+- [OpenBao for calendar credentials](openbao.md): configure service access, rotate credentials and recover after outages.
 - [SQLite storage and deployment](storage.md): plan writable mounts, permissions, backup rotation and restoration.
 - [Hardware and hosting guide](hardware.md): review community reports or contribute a tested configuration.
 

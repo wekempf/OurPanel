@@ -36,6 +36,7 @@ impl From<sqlite::Error> for Error {
 }
 
 pub struct Installation {
+    pub openbao: Option<super::bootstrap::OpenBao>,
     pub database: std::sync::Arc<Database>,
     pub setup_code: Option<SetupCode>,
     pub throttle: ThrottleKey,
@@ -198,6 +199,7 @@ pub async fn open(settings: &Bootstrap) -> Result<Installation, Error> {
         None
     };
     Ok(Installation {
+        openbao: settings.openbao.clone(),
         database: std::sync::Arc::new(database),
         setup_code,
         throttle,

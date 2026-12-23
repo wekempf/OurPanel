@@ -3,6 +3,7 @@ pub mod caldav;
 pub mod http;
 pub mod ical;
 pub mod installation;
+pub mod openbao;
 pub mod outbound;
 pub mod passkeys;
 pub mod passwords;
