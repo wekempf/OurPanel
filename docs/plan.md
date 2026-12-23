@@ -127,7 +127,8 @@ Remember the choice per browser. Selecting a named IANA zone pins it even if it 
 D04 serves only synthetic events. Its manual refresh reloads samples and shows a temporary sample timestamp. The following synchronization policy applies to live data in D13.
 
 - Connect privately to iCloud using an Apple Account and app-specific password held by the secret manager.
-- Discover available calendars and select one family calendar.
+- Discover the principal and calendar home, list event-capable calendars and select one family calendar. Use read-only CalDAV PROPFIND and calendar-query REPORT requests with exclusive UTC range ends. Treat every returned URL reference as untrusted until the transport validates its destination.
+- Decode UTF-8 multistatus documents using `roxmltree` 0.21.3 with DTDs disabled. Bound a response to 4 MiB, 50,000 XML nodes and 2,048 members. Match namespace URIs and property-specific status rather than prefix spelling. Reject invalid envelopes and ambiguous discovery results. A failed calendar-data member makes the read incomplete, not an empty calendar.
 - Read events on the server; keep provider credentials out of the browser after submission.
 - Fetch outside page-request latency and cache the last successful result. The server refreshes the connected calendar every five minutes, even with no browsers open. Navigation and manual refreshes do not reset the schedule. Share in-flight work across overlapping scheduled and manual requests for the same data.
 - Provide a 48 × 48 CSS pixel refresh button in the calendar toolbar. Indicate progress in place, respecting reduced motion. Keep stale or failed status visible. Show the last successful sync time in a compact status overlay, not in the button or a dedicated toolbar column. Make status accessible by touch and keyboard without relying on hover. Status changes must not move or widen controls.
