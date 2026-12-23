@@ -166,7 +166,7 @@ async fn identity(
         .take(2)
         .collect();
     Ok(Json(
-        json!({"initials": initials, "administrator": account.membership.role == Role::Administrator, "elevated": elevated}),
+        json!({"owner":account.id.url_segment(),"picture":state.installation.database.picture_revision(account.id).await.unwrap_or_default(),"initials": initials, "administrator": account.membership.role == Role::Administrator, "elevated": elevated}),
     ))
 }
 
@@ -191,7 +191,13 @@ async fn details(
         .sessions
         .authorize(&session, Requirement::FreshAccount, None, time()?)
         .is_ok();
+    let elevated = state
+        .sessions
+        .authorize(&session, Requirement::Users, None, time()?)
+        .is_ok();
     result["user"] = json!({
+        "elevated":elevated,
+        "owner":account.id.url_segment(),"picture":db.picture_revision(account.id).await.map_err(|_|BUSY)?,
         "username":account.username.as_str(),"display":account.display_name.as_str(),
         "administrator":account.membership.role==Role::Administrator,"fresh":fresh,
         "password":db.has_password(account.id).await.map_err(|_|BUSY)?,

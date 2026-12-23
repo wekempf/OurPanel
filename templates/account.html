@@ -15,6 +15,28 @@
   <p role="status" id="notice">Loading your account…</p>
   <p role="alert" id="error" tabindex="-1"></p>
   <section id="profile" hidden>
+    <div class="picture-controls">
+      <canvas hidden id="current-picture" width="128" height="128" aria-label="Your profile picture"></canvas>
+      <input type="file" id="photo-file" accept="image/jpeg,image/png,image/webp" hidden>
+      <button type="button" id="choose-picture">Change picture</button>
+      <button type="button" id="remove-picture" hidden>Remove picture</button>
+    </div>
+    <p id="photo-error" role="alert"></p>
+    <dialog id="crop" aria-labelledby="crop-title">
+      <h2 id="crop-title">Adjust picture</h2>
+      <p>Drag or use arrow keys to move. Pinch to zoom.</p>
+      <div class="crop-layout">
+        <canvas tabindex="0" id="position" width="384" height="384" aria-label="Move picture with arrow keys"></canvas>
+        <div class="crop-previews" aria-label="Day and night previews">
+          <span><canvas data-preview width="128" height="128"></canvas></span>
+          <span><canvas data-preview width="128" height="128"></canvas></span>
+        </div>
+      </div>
+      <label>Zoom<input type="range" id="zoom" min="1" max="5" step="0.01" value="1"></label>
+      <p role="alert" id="crop-error"></p>
+      <button type="button" id="cancel-picture">Cancel</button>
+      <button type="button" id="save-picture" class="primary">Save picture</button>
+    </dialog>
     <p id="identity"></p>
     <form id="name" method="post">
       <label>Display name<input id="display" autocomplete="name" required></label>

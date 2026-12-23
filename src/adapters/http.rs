@@ -8,6 +8,7 @@ mod administration;
 mod calendar;
 mod connection;
 mod enrollment;
+mod picture;
 pub mod sessions;
 mod setup;
 pub use setup::{calendar_provider, installed, installed_with_provider};
@@ -126,6 +127,7 @@ async fn asset(Path(name): Path<String>) -> Response {
         "icons.woff2" => "font/woff2",
         "identity.ttf" => "font/ttf",
         "session.js" => "text/javascript; charset=utf-8",
+        "picture.js" => "text/javascript; charset=utf-8",
         "inter-license.txt" => "text/plain; charset=utf-8",
         "material-license.txt" => "text/plain; charset=utf-8",
         "calendar-licenses.txt" => "text/plain; charset=utf-8",

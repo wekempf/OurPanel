@@ -166,6 +166,7 @@ pub async fn installed_with_provider(
         .route("/assets/{name}", get(asset))
         .merge(actions)
         .merge(super::account::routes(manager.clone()))
+        .merge(super::picture::routes(manager.clone()))
         .merge(super::administration::routes(manager.clone()))
         .merge(super::connection::routes(manager.clone()))
         .merge(super::enrollment::routes(manager.clone()))

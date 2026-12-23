@@ -65,7 +65,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | [CLI dry-run](acceptance.md#interactive-exploration) passed; interactive prompt reload pending |
 | [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | In review | [Runbook](hardware/installation.md); host checks pending |
 | [ ] | D16 | Physical acceptance and release | D01a–D01e, D05c, D08, D13–D15 | In progress | [Household guide](household.md); synthetic checks only |
-| [ ] | D16a | Profile pictures with live crop preview (lower priority) | D06, A17 | Not started | [Design](plan.md#account-identity-and-profile-pictures) |
+| [ ] | D16a | Profile pictures with live crop preview | D06, A17 | In review | [Design and limits](plan.md#account-identity-and-profile-pictures), [editor](../web/assets/crop.ts) |
 | [ ] | D17 | Weather indicator, detail panel and idle animation (final stretch) | D05c, D08, D13, A16 | Not started | [Design](plan.md#weather-and-idle-display) |
 
 ## Implementation decisions to resolve
@@ -90,7 +90,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A14 | [Outbound policy](plan.md#resilience): Tower Resilience, Tokio deadlines and capacity, one breaker per connection counting logical operations | Resolved for D01e. Paused Tokio time and zero-duration recovery tests; separate loopback HTTP verification. |
 | A15 | Resolved: [trusted CSS packages](themes.md), metadata-only TOML, local assets, stable IDs, month and annual day containers, event-driven discovery. Browser-local preference overrides the day and month schedule on the selection date. Use the effective display zone independently of day/night. | D05c supplies three optional packages. Future executable themes and multi-package scheduling need separate decisions. |
 | A16 | Compact header weather beside the clock, no navigation item; weather-responsive CSS only during inactivity | Approve source, location privacy, units, refresh and stale policy, panel contents, versioned theme state and idle timing before implementation. Apply A14 to external calls. |
-| A17 | Browser-local crop, live header-size preview, transparent 128 × 128 PNG, private SQLite storage | Choose server image library, supported input formats, source and upload limits, bounded decoding and cache invalidation before D16a. |
+| A17 | Browser-local crop, live header-size preview, transparent 128 × 128 PNG, private SQLite storage | `png` 0.18.1, two bounded workers, 64 KiB upload, account-specific revision reads. See [limits](plan.md#account-identity-and-profile-pictures). |
 
 ## Definition of done for every PR
 
@@ -454,11 +454,13 @@ The optimized loopback preview in Chromium with a synthetic clock loaded Christm
 
 ### D16a — Profile pictures
 
-- [ ] Add optional photo selection, replacement and removal in My Account. Verify initials fallback, including when a picture fails to load.
+- [x] Add optional photo selection, replacement and removal in My Account. Verify initials fallback, including when a picture fails to load.
 - [ ] Use synthetic portrait and landscape images to check orientation, circular selection, drag, pinch, keyboard controls and zoom limits. Keep live light and dark previews visible at header size during adjustments, including on narrow screens.
 - [ ] Compare the preview with the saved header avatar for framing, downsampling, transparency and badge overlap. Confirm no original photo or filename is uploaded, no upload occurs before Save, and Cancel or failed Save preserves the current picture.
 - [ ] Enforce account ownership, HTTPS and CSRF protections. Reject invalid or oversized payloads before costly processing. Verify normalized 128 × 128 PNG storage, cleared corners, smooth edges, metadata removal and persistence across restart.
 - [ ] Check replacement, removal and sign-out on a shared display. Ensure no previous user's image appears. Repeat affected D16 checks if included; otherwise keep photo support disabled.
+
+Synthetic Chromium with a virtual passkey covered portrait and landscape selections, cancel without upload, arrow positioning, pinch, failure and retry, header display, initials fallback on a failed read, removal and sign-out. PNG checks cover cleared corners, hidden colors, metadata stripping, partial alpha and wrong dimensions. Physical touch and camera orientation remain installation checks.
 
 ### D17 — Weather and idle animation (Christmas stretch)
 
