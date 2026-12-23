@@ -1,0 +1,7 @@
+# Build only from a private staging directory containing the target Linux
+# executable and the reviewed theme packages, never from an installation.
+FROM gcr.io/distroless/cc-debian13@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
+COPY ourpanel /app/ourpanel
+COPY themes/ /app/themes/
+USER 65532:65532
+ENTRYPOINT ["/app/ourpanel"]

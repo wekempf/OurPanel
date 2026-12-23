@@ -143,6 +143,29 @@ fn key_recovery_requires_a_missing_key_and_preserves_the_database() {
     );
 }
 
+#[test]
+fn initial_and_renewed_certificates_identify_the_issuing_authority_for_strict_clients() {
+    use x509_parser::{extensions::ParsedExtension, pem::parse_x509_pem, prelude::*};
+    let dir = home(CONFIG);
+    let path = dir.path();
+    assert!(init(path).status.success());
+    let read_leaf = || fs::read(path.join("leaf.pem")).unwrap();
+    let initial = read_leaf();
+
+    let renewal = command(path)
+        .args(["renew-cert", "--local-ca", "operator.key"])
+        .output()
+        .unwrap();
+    let renewed = read_leaf();
+
+    assert!(renewal.status.success());
+    for bytes in [initial, renewed] {
+        let (_, pem) = parse_x509_pem(&bytes).unwrap();
+        let (_, cert) = X509Certificate::from_der(&pem.contents).unwrap();
+        assert!(cert.extensions().iter().any(|ext| matches!(ext.parsed_extension(), ParsedExtension::AuthorityKeyIdentifier(id) if id.key_identifier.is_some())));
+    }
+}
+
 #[tokio::test]
 async fn renewed_leaf_is_accepted_without_the_signing_key_available_to_the_service() {
     let dir = home(CONFIG);

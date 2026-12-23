@@ -57,6 +57,8 @@ For Android/tablets, verify a current browser/WebView, kiosk startup, sustained 
 
 ## Hosting options
 
+For the standalone and rootless Podman reference layouts, startup, updates and display configuration see the [installation and kiosk runbook](hardware/installation.md). A successful loopback rehearsal is not a compatibility claim for a specific host or touchscreen.
+
 These are deployment paths to evaluate and document, **not currently verified support claims**. No specific hypervisor or NAS brand is required by the application architecture.
 
 | Environment | Deployment path | What a contribution should verify |
