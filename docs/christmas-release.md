@@ -59,7 +59,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D08 | Whiteboard save/restore | D05, D06, D07 | In review | [Save coordinator](../web/assets/board-save.ts), [tests](../web/tests/board-save.test.ts), [panel access](../tests/panel_http.rs) |
 | [ ] | D09 | Calendar normalization and recurrence | D04, A4 | In review | [Normalizer](../src/adapters/ical.rs), [synthetic checks](../src/adapters/ical/tests.rs) |
 | [ ] | D10 | Private CalDAV discovery/read adapter | D09, D01e, A4 | In review | [XML codec](../src/adapters/caldav.rs), [transport](../src/adapters/caldav/icloud.rs), [loopback checks](../tests/caldav.rs) |
-| [ ] | D11 | Protected calendar configuration storage | D06, A3 | Not started | — |
+| [ ] | D11 | Protected calendar configuration storage | D06, A3 | In review | [Service token reader](../src/adapters/openbao.rs), [file checks](../tests/openbao.rs) |
 | [ ] | D12 | Calendar connection settings | D03, D10, D11 | Not started | — |
 | [ ] | D13 | Refresh/cache and live Today wiring | D04, D09–D12, A3, A4 | Not started | — |
 | [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | Instructions and command wrapper authored; runtime validation pending |
@@ -368,13 +368,15 @@ Eleven focused unit checks and four HTTPS loopback tests passed with `cargo test
 
 ### D11 — Configuration and secret integration
 
-- [ ] Persist selected calendar and connection metadata with explicit configured/unconfigured states.
-- [ ] Store integration credentials through the OpenBao adapter and opaque secret references.
-- [ ] Use scoped runtime identity and document initialization/unseal/backup responsibilities.
-- [ ] Provide existing-manager and dedicated-instance onboarding for separate app/manager containers.
-- [ ] Handle unavailable manager and partial cross-store failures without falsely reporting success.
-- [ ] Keep secrets out of public views/diagnostics; preserve working configuration on replacement failure.
-- [ ] Verify restart behavior and document reset, disconnect and external revocation semantics.
+- [x] Persist selected calendar and connection metadata with explicit configured/unconfigured states.
+- [x] Store integration credentials through the OpenBao adapter and opaque secret references.
+- [x] Use scoped runtime identity and document initialization/unseal/backup responsibilities.
+- [x] Provide [existing-manager and dedicated-instance onboarding](openbao.md) for separate app/manager containers.
+- [x] Handle unavailable manager and partial cross-store failures without falsely reporting success.
+- [x] Keep secrets out of public views/diagnostics; preserve working configuration on replacement failure.
+- [x] Verify restart behavior and document reset, disconnect and external revocation semantics.
+
+Five token parsing checks and five [file](../tests/openbao.rs) and [connection](../tests/calendar_connection.rs) integrations passed, including a loopback HTTPS KV v2 fixture, replacement failure, stale revision refusal and cleanup after reopen. No live OpenBao deployment was used. UI and supervised cleanup are integrated separately.
 
 ### D12 — Connection settings UI
 

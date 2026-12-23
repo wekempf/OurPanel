@@ -1,6 +1,7 @@
 pub mod accounts;
 pub mod administration;
 pub mod configuration;
+pub mod connection;
 pub mod panels;
 pub mod passkeys;
 pub mod passwords;

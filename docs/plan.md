@@ -196,12 +196,12 @@ Use OpenBao as the initial secret-manager integration, behind a narrow secret-st
 Run OpenBao separately from the application. Support both connecting to an existing shared manager and provisioning a dedicated instance through clear setup documentation/tooling.
 
 - Store opaque secret references and connection metadata in application configuration.
-- Give the app a scoped service identity, not a retained root token.
+- Authenticate with a scoped service token supplied by the operator in a read-only file. Never retain a root token or copy service tokens into SQLite. Read the file anew for each access; a missing or invalid replacement must not fall back to an old token. The operator owns issuance, renewal, rotation and revocation.
 - Define replace/delete/unavailable behavior and handle partial cross-store updates honestly.
 - Document initialization, seal/unseal, persistent storage, restart behavior, identity rotation and backup responsibilities.
 - Keep integration credentials out of logs, traces, images, browser storage and example configuration.
 
-OpenBao authentication, policies, seal strategy and setup tooling remain design gates. Secret-manager availability must not be mistaken for application initialization state.
+Use [OpenBao KV v2](openbao.md) with a dedicated installation prefix, fresh UUID references, create-only writes and read-back verification. Publish a replacement with a SQLite revision check; queue old and abandoned secrets for removal. Dedicated managers use operator-managed unseal; existing managers retain their established seal policy. Secret-manager availability must not be mistaken for application initialization state.
 
 ### Passkeys and installed dashboards
 
