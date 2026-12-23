@@ -2,6 +2,7 @@
 pub mod accounts;
 mod administration;
 mod backup;
+mod cache;
 mod connection;
 mod migrations;
 mod panels;

@@ -158,7 +158,7 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
     if !args.is_empty() {
         return operator(&args, &telemetry).await;
     }
-    let (network, router, shutdown, installed) = telemetry
+    let (network, router, shutdown, installed, provider) = telemetry
         .startup(async {
             let bootstrap = bootstrap::load().await.map_err(StartupError::Bootstrap)?;
             let configured = match env::var("OURPANEL_LISTEN") {
@@ -196,11 +196,20 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
             };
             let shutdown = server::shutdown_signal().map_err(StartupError::SignalRegistration)?;
 
+            let mut provider = None;
             let router = if let Some(installation) = &installed {
-                http::installed(
+                let calendar = http::calendar_provider(installation, telemetry.clone()).await;
+                if matches!(
+                    decisions.application_shell,
+                    ourpanel::application::release::Release::Enabled(_)
+                ) {
+                    provider = Some(calendar.clone());
+                }
+                http::installed_with_provider(
                     installation.clone(),
                     decisions.application_shell,
                     telemetry.clone(),
+                    calendar,
                 )
                 .await
             } else {
@@ -216,23 +225,33 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
                     Err(_) => http::router(decisions.application_shell, telemetry.clone()),
                 }
             };
-            Ok((network, router, shutdown, installed))
+            Ok((network, router, shutdown, installed, provider))
         })
         .await?;
 
     let grace = Duration::from_secs(10);
-    let result = match network {
-        Network::Development(listener, address) => {
-            println!("OurPanel listening on http://{address}");
-            let router = server::development_router(address, router);
-            server::serve(listener, router, shutdown, grace).await
+    let serving = async {
+        match network {
+            Network::Development(listener, address) => {
+                println!("OurPanel listening on http://{address}");
+                let router = server::development_router(address, router);
+                server::serve(listener, router, shutdown, grace).await
+            }
+            Network::Configured(listeners) => {
+                listeners.announce();
+                listeners.serve(router, telemetry, shutdown, grace).await
+            }
         }
-        Network::Configured(listeners) => {
-            listeners.announce();
-            listeners.serve(router, telemetry, shutdown, grace).await
+        .map_err(StartupError::Serve)
+    };
+    let result = if let Some(provider) = provider {
+        tokio::select! {
+            result = serving => result,
+            () = provider.supervise() => unreachable!("continuous calendar worker"),
         }
-    }
-    .map_err(StartupError::Serve);
+    } else {
+        serving.await
+    };
     if let Some(installation) = installed {
         installation
             .database

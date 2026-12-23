@@ -176,7 +176,7 @@ async fn main() {
         state,
         Release::Enabled(ApplicationShell),
         Telemetry::default(),
-        provider,
+        provider.clone(),
     )
     .await;
     let listeners = Listeners::bind(settings()).await.unwrap();
@@ -185,6 +185,7 @@ async fn main() {
         home.join("root.pem").display()
     );
     tokio::select! {
+        ()=provider.supervise()=>unreachable!(),
         result=upstream=>panic!("fake provider stopped: {result:?}"),
         result=listeners.serve(app,Telemetry::default(),server::shutdown_signal().unwrap(),Duration::from_secs(3))=>result.unwrap(),
     }

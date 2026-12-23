@@ -140,7 +140,7 @@ D04 serves only synthetic events. Its manual refresh reloads samples and shows a
 
 Connection settings provide credential entry/replacement, connection testing, calendar selection, sync status, retry and disconnect. Never redisplay a stored app-specific password. Local disconnection and password revocation at Apple are distinct operations.
 
-Calendar parsing libraries and cache policy remain implementation gates in the release tracker. Use the shared [outbound policy](#resilience) for calendar requests.
+Installed Today reads [cached event windows](storage.md#calendar-windows), not the provider directly. A single worker shares queued and active work for the same range and display zone. Keep at most 16 waiting windows. First visits also request the preceding and following equal-length date ranges. Every five minutes refresh the four most recently viewed ranges and the current UTC day, starting immediately and resuming from recent cached ranges after restart. Skip missed ticks rather than replaying them. Use the shared [outbound policy](#resilience) for calendar requests. Visible browsers check local state every 30 seconds, more frequently during a refresh. Manual refresh uses a protected POST; ordinary navigation never changes the server timer.
 
 ## Whiteboard
 

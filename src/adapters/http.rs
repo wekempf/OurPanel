@@ -10,7 +10,7 @@ mod connection;
 mod enrollment;
 pub mod sessions;
 mod setup;
-pub use setup::{installed, installed_with_provider};
+pub use setup::{calendar_provider, installed, installed_with_provider};
 mod themes;
 use axum::{
     Router,
