@@ -7,20 +7,27 @@ use jiff::{
 use std::ops::Range;
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum When {
+pub enum When {
     AllDay(Range<Date>),
     Timed(Range<Timestamp>),
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Recurrence {
+pub enum Recurrence {
     Single,
+    Series {
+        schedule: String,
+        change: Option<String>,
+    },
     Weekly(Weekday),
-    ModifiedWeekly { weekday: Weekday, change: String },
+    ModifiedWeekly {
+        weekday: Weekday,
+        change: String,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct Event {
+pub struct Event {
     pub recurrence: Recurrence,
     pub title: String,
     pub location: String,
@@ -29,14 +36,14 @@ pub(crate) struct Event {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum InvalidWindow {
+pub enum InvalidWindow {
     Empty,
     TooLong,
     Unrepresentable,
 }
 
 #[derive(Debug)]
-pub(crate) struct Window {
+pub struct Window {
     dates: Range<Date>,
     instants: Range<Timestamp>,
     zone: TimeZone,
@@ -61,6 +68,14 @@ impl Window {
             instants,
             zone: zone.clone(),
         })
+    }
+
+    pub(crate) fn instants(&self) -> Range<Timestamp> {
+        self.instants.clone()
+    }
+
+    pub(crate) fn zone(&self) -> &TimeZone {
+        &self.zone
     }
 
     pub fn dates(&self) -> Range<Date> {
