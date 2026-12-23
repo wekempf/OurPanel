@@ -16,6 +16,7 @@ unimplemented = "deny"
 
 [dependencies]
 occur = "0.2.1"
+roxmltree = { version = "0.21.3", default-features = false, features = ["std"] }
 vparser = "1.2.2"
 argon2 = { version = "0.6.0", features = ["zeroize"] }
 icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }

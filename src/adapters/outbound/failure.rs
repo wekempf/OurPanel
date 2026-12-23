@@ -7,7 +7,11 @@ use std::{
 
 /// No hidden retries or redirect replays. Adapters must validate redirects explicitly.
 pub fn client() -> Result<Client, reqwest::Error> {
-    Client::builder()
+    client_with(Client::builder())
+}
+
+pub(crate) fn client_with(builder: reqwest::ClientBuilder) -> Result<Client, reqwest::Error> {
+    builder
         .retry(reqwest::retry::never())
         .redirect(reqwest::redirect::Policy::none())
         .build()

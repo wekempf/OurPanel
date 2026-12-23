@@ -15,7 +15,7 @@ mod schedule;
 #[cfg(test)]
 mod tests;
 
-const MAX_BYTES: usize = 1_048_576;
+pub(super) const MAX_BYTES: usize = 1_048_576;
 const MAX_COMPONENTS: usize = 512;
 const MAX_INSTANCES: usize = 512;
 const MAX_TEXT: usize = 8192;

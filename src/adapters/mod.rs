@@ -1,4 +1,5 @@
 pub mod bootstrap;
+pub mod caldav;
 pub mod http;
 pub mod ical;
 pub mod installation;
