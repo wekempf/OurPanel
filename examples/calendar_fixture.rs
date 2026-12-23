@@ -51,20 +51,44 @@ async fn calendar(method: Method, uri: axum::http::Uri, headers: HeaderMap) -> R
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let path = uri.path();
-    let today = jiff::tz::TimeZone::UTC
-        .to_datetime(jiff::Timestamp::now())
-        .date()
-        .strftime("%Y%m%d")
-        .to_string();
+    if method.as_str() == "REPORT" && path == "/events/" {
+        return sample_events();
+    }
     let properties = match (method.as_str(), path) {
         ("PROPFIND","/")=>"<current-user-principal><href>/principal/</href></current-user-principal>".to_owned(),
         ("PROPFIND","/principal/")=>"<c:calendar-home-set><href>/home/</href></c:calendar-home-set>".to_owned(),
         ("PROPFIND","/home/")=>return (StatusCode::MULTI_STATUS,r#"<multistatus xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><response><href>/events/</href><propstat><prop><resourcetype><c:calendar/></resourcetype><displayname>Family &amp; friends</displayname></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/unavailable/</href><propstat><prop><resourcetype><c:calendar/></resourcetype><displayname>Unavailable</displayname></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"#).into_response(),
-        ("REPORT","/events/")=>format!("<c:calendar-data>BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:fixture\nDTSTART;VALUE=DATE:{today}\nSUMMARY:Family picnic\nEND:VEVENT\nEND:VCALENDAR</c:calendar-data>"),
         ("REPORT","/unavailable/")=>return StatusCode::FORBIDDEN.into_response(),
         _=>return StatusCode::NOT_FOUND.into_response(),
     };
     (StatusCode::MULTI_STATUS,format!(r#"<multistatus xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><response><href>{path}</href><propstat><prop>{properties}</prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"#)).into_response()
+}
+
+fn sample_events() -> Response {
+    let today = jiff::tz::TimeZone::UTC
+        .to_datetime(jiff::Timestamp::now())
+        .date();
+    let mut xml =
+        String::from(r#"<multistatus xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">"#);
+    for (id, title, offset, time) in [
+        ("picnic", "Family picnic", 0, None),
+        ("music", "Piano lesson", -15, Some((16, 17))),
+        ("garden", "Community garden", -14, Some((9, 11))),
+        ("games", "Board game night", -13, Some((18, 20))),
+        ("books", "Library club", -11, Some((14, 15))),
+    ] {
+        let date = today.checked_add(jiff::Span::new().days(offset)).unwrap();
+        let day = date.strftime("%Y%m%d");
+        let schedule = match time {
+            Some((start, end)) => format!(
+                "DTSTART:{day}T{start:02}0000\nDTEND:{day}T{end:02}0000\nRRULE:FREQ=WEEKLY;COUNT=6"
+            ),
+            None => format!("DTSTART;VALUE=DATE:{day}"),
+        };
+        xml.push_str(&format!("<response><href>/events/{id}.ics</href><propstat><prop><c:calendar-data>BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:{id}\n{schedule}\nSUMMARY:{title}\nEND:VEVENT\nEND:VCALENDAR</c:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response>"));
+    }
+    xml.push_str("</multistatus>");
+    (StatusCode::MULTI_STATUS, xml).into_response()
 }
 
 #[tokio::main(flavor = "current_thread")]
