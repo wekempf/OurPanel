@@ -41,7 +41,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D03 | Fixture browser-test harness | D02a, A1 | In progress | [Acceptance guide](acceptance.md), [verification](#d03--harness-verification) |
 | [ ] | D04 | Today page with synthetic events | D02 | In progress | [PR #17 merged](https://github.com/wekempf/OurPanel/pull/17), [verification](#d04--calendar-verification); remaining acceptance checks below |
 | [x] | D05 | Local whiteboard interaction | D02, D03, A5 | Done | [PR #18](https://github.com/wekempf/OurPanel/pull/18), [Local verification](#d05--drawing-verification) |
-| [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | Not started | — |
+| [ ] | D05a | Adaptive shell and landscape layouts (stretch) | D03–D05 | In review | [Shell layout](../web/assets/shell.css); physical checks pending |
 | [x] | D05b | Theme system and appearance settings | D02, D03, A15 | Done | [PR #23](https://github.com/wekempf/OurPanel/pull/23), [verification](#d05b--theme-verification) |
 | [x] | D05c | Christmas, New Year’s and birthday packages | D05b | Done | [PR #23](https://github.com/wekempf/OurPanel/pull/23), [verification](#d05c--seasonal-verification) |
 | [ ] | D06 | Setup and access protection | D06a–D06j | In progress | [Design](access.md), [acceptance](#d06--setup-and-access-protection) |
@@ -232,10 +232,12 @@ Developer-workflow follow-up to D01, separate from application functionality.
 
 ### D05a — Adaptive shell and landscape layouts (Christmas stretch)
 
-- [ ] Use the populated Today and Whiteboard pages to tune spacing, header height and content density. Move default navigation between a portrait bottom bar and a landscape left rail without reloading.
+- [x] Use the populated Today and Whiteboard pages to tune spacing, header height and content density. Move default navigation between a portrait bottom bar and a landscape left rail without reloading.
 - [ ] Verify day and night in both orientations, including background crops, transitions, reduced motion and dynamic resize. Preserve the selected scheme, active page, focus and unfinished work.
 - [ ] Check large dashboards, narrow phones, short landscape viewports and split windows. Avoid clipped controls and horizontal page scrolling; keep touch targets usable.
 - [ ] Apply the same checks to setup, settings and other later screens as they land. Record remaining limitations for D16; shell navigation alone does not establish full landscape support.
+
+Chromium resized the same document between 1080×1920, 1920×1080, 640×320, 320×640, 768×1024 and 1024×768. Month, Week, a marked Whiteboard and appearance settings switched navigation without horizontal page overflow. Calendar and pen focus survived resizing with reduced motion; the board retained undo and expanded without a rail. Long settings pages still require scrolling. These synthetic day and night checks do not establish physical touch mapping or complete account-screen coverage.
 
 ### D05b — Theme system and appearance settings (required)
 

@@ -174,14 +174,7 @@ body:has(.expanded) main { grid-row: 1 / -1; padding: 0; }
   .calendar.expanded { height: 100%; }
 }
 @media (height < 36rem) and (width >= 35rem) {
-  body:has(.calendar:not(.expanded) [data-kind^='timeGrid']) {
-    grid-template-areas: 'header header' 'nav page';
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto minmax(14rem, 1fr);
-    height: 100dvh;
-    nav { flex-flow: column nowrap; padding: .25rem; }
-    nav a { flex-basis: auto; width: 6rem; }
-  }
+  body:has(.calendar:not(.expanded) [data-kind^='timeGrid']) { height: 100dvh; }
   .calendar:has([data-kind^='timeGrid']) {
     height: 100%;
     grid-template-columns: 12.5rem minmax(0, 1fr);

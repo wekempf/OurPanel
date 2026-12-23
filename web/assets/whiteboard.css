@@ -159,15 +159,6 @@ main:has(.board) { min-height: 0; grid-template-rows: minmax(0, 1fr); padding: .
   [data-widths] { grid-column: 3; }
 }
 }
-@media (height < 36rem) and (width >= 38rem) {
-  body:has(.board:not(.expanded)) {
-    grid-template-areas: 'header header' 'nav page';
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    nav { flex-flow: column nowrap; padding: .25rem; }
-    nav a { flex-basis: auto; width: 6rem; }
-  }
-}
 @container (height < 23rem) and (width >= 30rem) {
   .board {
     min-height: 13.25rem;

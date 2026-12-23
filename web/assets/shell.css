@@ -197,6 +197,33 @@
   }
 }
 
+@layer theme {
+  /* Keep the header full width. Expansion takes back both grid tracks. */
+  @media (orientation: landscape) and (width >= 35rem) {
+    body:has(nav):not(:has(.expanded)) {
+      grid-template-areas: 'header header' 'nav page';
+      grid-template-columns: auto minmax(0, 1fr);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+    body:has(nav):not(:has(.expanded)) nav {
+      flex-flow: column nowrap;
+      padding: .25rem;
+      padding-left: max(.25rem, env(safe-area-inset-left));
+      gap: .25rem;
+      justify-content: safe center;
+      max-height: 100dvh;
+      overflow-y: auto;
+      position: sticky;
+      inset-block: 0 auto;
+    }
+    nav a { flex: 0 0 auto; width: 6rem; }
+    @media (height < 26rem) {
+      nav a { min-height: 3.75rem; font-size: .8rem; padding-block: .2rem; }
+      nav .icon, nav [data-administration] > span { font-size: 1.5rem; }
+    }
+  }
+}
+
 @layer motion {
   ::view-transition-group(root), ::view-transition-group(page) { animation: none; }
   ::view-transition-old(root) { display: none; }
