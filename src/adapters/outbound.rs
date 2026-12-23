@@ -15,6 +15,7 @@ use tower_resilience_retry::{ExponentialRandomBackoff, FnInterval, IntervalFunct
 use crate::telemetry::Telemetry;
 
 mod failure;
+pub(crate) use failure::client_with;
 pub use failure::{Failure, client};
 
 #[derive(Clone, Copy, Debug)]

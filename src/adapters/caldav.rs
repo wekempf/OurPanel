@@ -4,6 +4,9 @@ use crate::calendar::Window;
 use roxmltree::{Document, Node, ParsingOptions};
 use std::collections::HashSet;
 
+mod icloud;
+pub use icloud::{Collection, Credentials, ICloud};
+
 #[cfg(test)]
 mod tests;
 

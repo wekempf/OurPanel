@@ -8,6 +8,16 @@ Today requires JavaScript for the interactive calendar. `GET /calendar/samples?s
 
 The default preview is independent of [installed LAN setup and accounts](bootstrap.md#complete-setup). It uses synthetic calendar data, not a live provider. The preview Whiteboard keeps strokes in memory during HTMX page swaps. Reloading, closing the tab or opening another tab does not restore a drawing. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
+## Optional iCloud verification
+
+The read-only CalDAV adapter is not a connection UI. Run `mise exec -- cargo test --locked --offline --test caldav` for a self-contained loopback check. Never substitute live credentials or enable production DNS in this fixture.
+
+After protected connection settings and Today integration are available, live verification requires explicit operator approval. Use a trusted HTTPS installation with private access, a dedicated test account, a new app-specific password and only synthetic calendar entries. Disable browser recording, traces, screenshots, request logging and diagnostic payload collection. Enter credentials only in protected settings, never in commands or configuration examples.
+
+1. Discover calendars, select the synthetic calendar and confirm the expected timed, all-day and recurring entries for a known week. Check an occurrence moved across the window boundary.
+2. Edit and remove synthetic entries in the provider's client. Verify changes after refresh without OurPanel making calendar writes. Confirm the dashboard remains usable during a temporary outage and recovers after connectivity returns.
+3. Disconnect in OurPanel, revoke the app-specific password separately at Apple and remove the synthetic data. Record only the build, pass/fail categories and remaining limitations. Never publish account identifiers, calendar URLs, event data or credentials.
+
 ## Repository layout
 
 OurPanel uses one Rust package. `Cargo.toml`, `Cargo.lock` and `rust-toolchain.toml` at the root define the package, dependency versions and toolchain.
