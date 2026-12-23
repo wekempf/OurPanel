@@ -113,7 +113,10 @@ Use flat, stable `snake_case` keys under `[release]`. For example:
 [release]
 application_shell = true
 weather = true
+tasks = true
 ```
+
+`tasks` enables the shared Tasks & Chores page, navigation and API on installed dashboards only. It is suppressed when `application_shell` is off. Remove the gate after household acceptance. The SQLite migration runs regardless of the toggle.
 
 `weather` gates the installed header button, `/weather` and scheduled outbound work, subordinate to the shell. Without a [configured location](bootstrap.md#optional-weather) it is inert. Remove this release toggle after installed verification; retain the location opt-in.
 

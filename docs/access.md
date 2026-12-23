@@ -40,6 +40,8 @@ Without storage serve the synthetic dashboard only on the LAN listener, subject 
 | --- | --- | --- | --- |
 | Read household calendar, change device appearance | Yes | Yes | Yes |
 | Use Whiteboard on a designated LAN browser profile only | Yes | Yes | Yes |
+| Read shared tasks and recent completions on LAN | Yes | Yes | Yes |
+| Change shared tasks on LAN | Designated panel only | Yes | Yes |
 | Manage own profile, credentials and sessions | No | Yes | Yes |
 | Manage users, invitations, installation policy, integrations and calendar connections | No | No | Yes |
 

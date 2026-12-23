@@ -1,0 +1,52 @@
+body:has(.tasks) { height: 100dvh; grid-template-rows: auto minmax(0, 1fr) auto; }
+main:has(.tasks) { min-height: 0; grid-template-rows: minmax(0, 1fr); padding: clamp(.4rem, 1.4vmin, 1rem); }
+#page:has(.tasks) { min-height: 0; min-width: 0; padding: clamp(.7rem, 2.4vmin, 2rem); overflow: auto; }
+#page:has(.tasks) h1 { font-size: clamp(1.4rem, 3vmin, 2.25rem); border: 0; padding: 0; }
+.tasks { display: flex; flex-direction: column; min-height: 0; gap: .6rem; color: var(--ink); }
+.tasks :is(button, select, input) { font: inherit; min-height: 48px; color: inherit; border-radius: 1rem; padding: .5rem .85rem; }
+.tasks :is(select, input) { min-width: 0; border: 1px solid var(--line); background: var(--surface); }
+.tasks button { font-weight: 600; color: var(--accent); }
+.tasks button:disabled { opacity: .6; cursor: wait; }
+.tasks :is([data-task-new], .task-save, [aria-pressed=true]) { background: var(--accent); color: var(--on-accent); }
+.task-top, .task-filters, .task-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem; }
+.task-top p, .task-feedback, [data-task-readonly], .tasks small { color: var(--quiet); }
+.task-top p { font-size: .95em; }
+.task-filters > div { display: flex; background: var(--tint); border-radius: 1.1rem; padding: 3px; }
+.task-filters select { max-width: 100%; }
+.task-feedback:not(:has(button:not([hidden]))):has(span:empty) { display: none; }
+.tasks [data-task-rows] { min-height: 8rem; overflow-y: auto; padding: .3rem .15rem; }
+[data-task-rows] > p { text-align: center; margin-block: 2rem; color: var(--quiet); }
+[data-task-rows] h2 { color: var(--quiet); font: 650 1rem/1.4 var(--font-body); letter-spacing: .015em; margin: .25rem 0 .45rem; }
+[data-task-rows] .task-card + h2 { margin-top: 1.35rem; }
+.task-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .85rem .75rem; background: var(--surface); border-radius: 1.2rem; border: 1px solid var(--line); margin-bottom: .45rem; overflow-wrap: anywhere; }
+.task-card > span { text-align: center; width: 2rem; color: var(--accent); }
+.task-card strong { font-size: 1.07em; }
+.task-card > div div { display: flex; align-items: center; gap: .25rem .7rem; flex-wrap: wrap; font-size: .88em; margin-top: .25rem; color: var(--quiet); }
+.task-owner { background: var(--tint); color: var(--accent); border-radius: 1rem; padding: .12rem .6rem; }
+.tasks .task-check { width: 48px; padding: 0; border-radius: 50%; border: 2px solid var(--accent); font-size: 1.35rem; color: transparent; }
+.tasks .task-check:is(:hover, :focus-visible) { color: var(--on-accent); background: var(--accent); }
+.tasks :is(.task-late, [data-task-delete], [role=alert]) { color: #a53129; font-weight: 650; }
+[data-mode=night] .tasks :is(.task-late, [data-task-delete], [role=alert]) { color: #ffb8aa; }
+.tasks dialog label { display: grid; gap: .25rem; margin-block: .65rem; font-weight: 600; }
+.tasks dialog form { display: block; }
+.tasks dialog :is(input, select) { width: 100%; font-weight: 450; }
+.task-actions { margin-top: .9rem; justify-content: end; }
+.task-actions [data-task-delete] { margin-right: auto; }
+@media (width < 32rem) {
+  .tasks { font-size: .9rem; gap: .35rem; }
+  .task-filters > *, .task-filters button { flex: 1 0 auto; }
+  .task-filters select { flex-basis: 100%; }
+  .tasks button { padding-inline: .6rem; }
+  .task-card { padding: .6rem .3rem; gap: .45rem; }
+  .task-card > div div { gap: .2rem .4rem; }
+}
+@media (height < 32rem) and (width >= 35rem) {
+  #page:has(.tasks) { padding: .4rem; }
+  #page:has(.tasks) h1 { font-size: 1.1rem; }
+  .tasks { display: grid; grid-template-columns: 12rem minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; font-size: .85rem; gap: .25rem .7rem; }
+  .tasks [data-task-rows] { grid-area: 1 / 2 / -1 / 3; min-height: 10rem; }
+  .task-top, .task-filters { gap: .25rem; }
+  .tasks :is(.task-top button,.task-filters > *) { width: 100%; }
+  .task-filters button { flex: 1; padding-inline: .3rem; }
+  .task-card { padding: .4rem; gap: .4rem; }
+}

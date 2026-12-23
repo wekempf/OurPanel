@@ -195,6 +195,7 @@ async fn main() {
         Telemetry::default(),
         provider.clone(),
         Some(weather.clone()),
+        Release::Enabled(ourpanel::application::release::HouseholdTasks),
     )
     .await;
     let listeners = Listeners::bind(settings()).await.unwrap();

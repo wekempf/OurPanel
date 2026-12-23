@@ -7,6 +7,7 @@ import { mountWhiteboard } from './whiteboard.ts'
 import { mountThemes, themeDay } from './themes.ts'
 import { mountIdentity } from './identity.ts'
 import { mountWeather } from './weather.ts'
+import { mountTasks } from './tasks.ts'
 
 const key = 'ourpanel.display.mode'
 let choice = preference(null)
@@ -15,6 +16,7 @@ const date = document.querySelector<HTMLTimeElement>('[data-date]')!
 let zone: string
 let today: string
 const weatherZone = mountWeather()
+let updateTasks: ((zone: string, today: string) => void) | undefined
 let updateCalendar: ((zone: string, today: string) => void) | undefined
 let timer: number
 
@@ -34,6 +36,7 @@ function refresh() {
     timeZone: zone, weekday: 'long', month: 'long', day: 'numeric',
   }).format(now)
   updateCalendar?.(zone, today)
+  updateTasks?.(zone, today)
   clock.dateTime = date.dateTime = now.toISOString()
   window.clearTimeout(timer)
   timer = window.setTimeout(refresh, untilNextMinute(now))
@@ -186,6 +189,8 @@ function mountPage() {
       status.hidden = false
     }
   }
+  const tasks = page.querySelector<HTMLElement>('[data-tasks]')
+  updateTasks = tasks ? mountTasks(tasks, zone, today, lifetime.signal) : undefined
   const calendar = page.querySelector<HTMLElement>('.calendar')
   updateCalendar = calendar ? mountCalendar(calendar, zone, today, lifetime.signal) : undefined
   return page

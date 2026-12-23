@@ -5,6 +5,7 @@
 @import './calendar.css' layer(theme);
 @import './whiteboard.css' layer(theme);
 @import './settings.css' layer(theme);
+@import './tasks.css' layer(theme);
 
 @font-face {
   font-family: Inter;
@@ -187,9 +188,9 @@
   nav a[aria-current] { background: var(--accent); color: var(--on-accent); }
   nav .icon { font-size: 1.875rem; }
   [data-administration] > span { font: 1.875rem/1 'OurPanel Identity'; }
-  @media (width < 24rem) {
+  @media (width < 29rem) {
     [data-installed] nav { padding-inline: .25rem; gap: .125rem; }
-    [data-installed] nav a { flex: 1 1 0; min-width: 0; font-size: .8rem; }
+    [data-installed] nav a { flex: 1 1 auto; min-width: 0; font-size: clamp(.72rem, 3.4vw, .85rem); }
   }
   @media (forced-colors: active) {
     nav a[aria-current='page'], .views button[aria-pressed='true'] {

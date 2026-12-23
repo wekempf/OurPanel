@@ -16,6 +16,15 @@ The server checks for updates every five minutes. Use the circular arrow for an 
 | Check calendar account | Ask an administrator to test the connection. Don't enter an Apple password on the dashboard. |
 | Update failed, out of date or calendar unavailable | Check Wi-Fi, then try refresh. If it continues, tell the person running the server. An empty view with a warning doesn't mean the day is free. |
 
+## Tasks & Chores
+
+Open **Tasks** to see the shared list. **Today** includes anything overdue. Pick a name to see one person's tasks, or **Everyone** to see them all. Sign in or use a designated household panel to make changes.
+
+- **Add task** needs just a title. Leave **Who?** blank for anyone. Type a name or pick one already used on the list. Clear the date if there is no deadline.
+- Choose daily, weekly or monthly for a repeating chore. Tap the circle to finish it. The next occurrence appears automatically, skipping missed dates. A monthly task due on the 31st uses the last day of shorter months and returns to the 31st when possible.
+- **Done** shows the last 100 completions. **Undo** restores a task unless its next occurrence has already changed. **Edit → Delete** removes the open task and stops repeats. Changes are shared, not private to this screen.
+- Other screens refresh within about 30 seconds. If a change isn't confirmed, reload the list before trying it again. Don't put passwords or private reminders on the shared list.
+
 ## Check the weather
 
 If weather is enabled, tap the temperature beside the clock for conditions, feels-like temperature, humidity, wind and the time the reading represents. Close the panel to continue where you left off. **Out of date** means the reading may no longer reflect current conditions. **Unavailable** means there is no recent reading. Neither warning affects your calendar or board.

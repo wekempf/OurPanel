@@ -1,0 +1,33 @@
+<section class="tasks" aria-label="Household tasks" data-tasks>
+  <div class="task-top">
+    <p data-task-count>Checking your list…</p>
+    <button data-task-new hidden>＋ Add task</button>
+  </div>
+  <p data-task-readonly hidden><a href="/account">Sign in</a> or use a household panel to make changes.</p>
+  <div class="task-filters">
+    <div role="group" aria-label="Show tasks">
+      <button data-list="open" aria-pressed="true">Open</button>
+      <button data-list="today" aria-pressed="false">Today</button>
+      <button data-list="done" aria-pressed="false">Done</button>
+    </div>
+    <select data-task-person aria-label="Filter by person"><option value="">Everyone</option></select>
+  </div>
+  <div class="task-feedback" role="status"><span data-task-message></span><button data-task-retry hidden>Reload list</button></div>
+  <div data-task-rows tabindex="0" aria-label="Task list"></div>
+  <dialog data-task-editor aria-labelledby="task-editor-title">
+    <form>
+      <h2 id="task-editor-title">Add task</h2>
+      <label>What needs doing?<input name="title" required maxlength="120" placeholder="Take out the recycling" autofocus></label>
+      <label>Who?<input name="assignee" maxlength="40" placeholder="Anyone" list="task-names" autocomplete="off"></label>
+      <datalist id="task-names"></datalist>
+      <label>Due date<input name="due" type="date" min="0001-01-01" max="9999-12-31"></label>
+      <label>Repeat<select name="repeat">
+        <option value="once">Doesn’t repeat</option><option value="daily">Daily</option>
+        <option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+      </select></label>
+      <small data-repeat-hint hidden>Choose the first due date. Checking it off schedules the next one, skipping missed dates.</small>
+      <p role="alert" data-edit-error></p>
+      <div class="task-actions"><button type="button" data-task-delete hidden>Delete</button><button type="button" data-task-cancel>Cancel</button><button class="task-save">Save</button></div>
+    </form>
+  </dialog>
+</section>

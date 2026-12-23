@@ -11,6 +11,7 @@ mod passwords;
 mod pictures;
 mod sessions;
 mod setup;
+mod tasks;
 
 use std::{
     io,

@@ -13,6 +13,7 @@ async fn missing_file_enables_the_shell() {
         (
             Source::ImplicitDefaults,
             ReleaseDecisions {
+                tasks: Release::Enabled(HouseholdTasks),
                 weather: Release::Enabled(Weather),
                 application_shell: Release::Enabled(ApplicationShell)
             }
@@ -30,6 +31,7 @@ async fn present_file_with_no_toggle_disables_the_shell() {
             (
                 Source::File,
                 ReleaseDecisions {
+                    tasks: Release::Disabled,
                     weather: Release::Disabled,
                     application_shell: Release::Disabled
                 }
@@ -50,6 +52,7 @@ async fn upcoming_profile_enables_the_shell() {
         (
             Source::File,
             ReleaseDecisions {
+                tasks: Release::Disabled,
                 weather: Release::Disabled,
                 application_shell: Release::Enabled(ApplicationShell)
             }
@@ -68,6 +71,7 @@ async fn safe_profile_disables_the_shell() {
         (
             Source::File,
             ReleaseDecisions {
+                tasks: Release::Disabled,
                 weather: Release::Disabled,
                 application_shell: Release::Disabled
             }
