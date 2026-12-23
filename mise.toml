@@ -36,6 +36,10 @@ exec cargo run --locked
 description = "Build and start OurPanel, the Collector and Aspire; verify telemetry"
 run = "python3 scripts/dev.py up"
 
+[tasks.demo]
+description = "Open a disposable signed-in household in a separate Chromium window"
+run = ["cargo build --locked --offline --example calendar_fixture", "node acceptance/demo.ts"]
+
 [tasks."dev:secure"]
 description = "Serve synthetic loopback HTTPS dashboards without installing trust"
 tools = { mkcert = "1.4.4" }

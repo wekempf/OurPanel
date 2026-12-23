@@ -482,6 +482,10 @@ The weather indicator and detail panel are independent of the deferred animation
 - [x] Isolated Chromium exercised create, reload, filters, completion, undo, draft resize, rename and delete. A signed-out ordinary browser could read but received 403 on direct POST with valid CSRF; a designated signed-out panel could write. No horizontal overflow at 320×640, 390×844, 640×320, 1080×1920 and 1920×1080.
 - [ ] Check on the physical installation. This additional page does not block the original two-page release.
 
+### Developer preview — disposable household
+
+- [x] [One-command signed-in demo](development.md#signed-in-household-demo): headed Chromium reached Ready and stopped on interrupt; headless check exercised setup, panel designation, synthetic calendar selection, task creation, drawing surface access and weekly event rendering. No production bypass or system trust change.
+
 ## Milestones
 
 1. **Visible demonstration:** shell, fixture-backed Today and local drawing.

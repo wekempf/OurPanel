@@ -8,6 +8,19 @@ Today requires JavaScript for the interactive calendar. `GET /calendar/samples?s
 
 The default preview is independent of [installed LAN setup and accounts](bootstrap.md#complete-setup). It uses synthetic calendar data, not a live provider. The preview Whiteboard keeps strokes in memory during HTMX page swaps. Reloading, closing the tab or opening another tab does not restore a drawing. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
+## Signed-in household demo
+
+Use a graphical desktop (including WSLg) with the locked build dependencies and Playwright Chromium. The regular acceptance installation includes only the headless shell. To add the matching browser window and launch the demo:
+
+```sh
+mise exec -- npm exec --offline -- playwright install --no-shell chromium
+mise run demo
+```
+
+Wait for **Ready** before interacting. Use the opened tab, not another browser. This is a disposable installation with an administrator, designated Whiteboard, sample calendar, weather and four tasks. Try My Account, Admin and Settings. Choose the passkey option if asked to authenticate: a virtual authenticator in this tab handles it. No personal passkey, Apple ID, real location or operator configuration is needed. **Never enter real data.** Close the window or press Ctrl+C to stop. Restarting creates a new household.
+
+The launcher drives normal setup and administration against the loopback fixture below. Only the temporary Chromium process accepts its ephemeral leaf key. The browser context restricts requests to the fixture origin. No system trust change, production switch or alternate authentication endpoint is involved. `mise run demo -- --check` exercises setup and sample-data loading headlessly and exits.
+
 ## Calendar connection fixture
 
 Run `mise exec -- cargo run --locked --offline --example calendar_fixture` after installing the locked build dependencies. The disposable server prints its loopback HTTPS URL and temporary public CA path. Trust only that CA in an isolated browser profile, never system-wide. Complete setup, open Administration → Family calendar, enter `demo@example.test` with an invented password and select **Test and find calendars**. Any other email simulates denied access. Choose **Family & friends** for a working read or **Unavailable** for a failed replacement. No real account, token or provider is needed. The fake manager is in memory and the client resolver sends all requests only to the loopback TLS fixture. Its weather endpoint supplies synthetic light snow. Check the clock-side weather button after setup without configuring a real location. Stop with Ctrl+C and discard the browser profile.
