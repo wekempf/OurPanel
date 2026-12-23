@@ -1,5 +1,6 @@
 import { browserSession } from './session.ts'
 import { administration } from './administration.ts'
+import { connection } from './connection.ts'
 
 type Passkey = { id: string; label: string; created: number; used: number | null }
 type Device = { id: string; current: boolean; created: number; used: number }
@@ -44,7 +45,7 @@ async function send(path: string, data?: unknown) {
     if ((response.status === 401 || response.status === 403) && path !== 'verify') {
       el('security').hidden = true
       el('verify').hidden = false
-      if (path === 'administration') {
+      if (path === 'administration' || path === 'calendar') {
         admin.clear()
         promptAdmin()
       }
@@ -146,7 +147,8 @@ async function verify(method: 'password' | 'passkey', username?: string) {
   await load()
   notice.textContent = purpose === 'login' ? 'Signed in.' : 'Identity confirmed.'
 }
-const admin = administration(data => send('administration', data), run, () => location.replace('/account'))
+const clearCalendar = connection(data => send('calendar', data), run)
+const admin = administration(data => send('administration', data), run, () => location.replace('/account'), clearCalendar)
 function promptAdmin() {
   elevating = true
   el('title').textContent = 'Confirm administrator access'

@@ -84,6 +84,7 @@ impl Attempt {
     }
 }
 pub(super) struct State {
+    pub(super) provider: Arc<crate::application::provider::Provider>,
     pub(super) installation: Arc<Installation>,
     pub(super) telemetry: Telemetry,
     pub(super) sessions: Arc<Sessions<crate::adapters::sqlite::Database>>,
@@ -98,6 +99,26 @@ pub async fn installed(
     shell: Release<ApplicationShell>,
     telemetry: Telemetry,
 ) -> Router {
+    let cloud =
+        crate::application::provider::client(telemetry.clone(), reqwest::Client::builder()).ok();
+    let provider = Arc::new(
+        crate::application::provider::Provider::new(
+            installation.database.clone(),
+            installation.openbao.as_ref(),
+            cloud,
+            telemetry.clone(),
+        )
+        .await,
+    );
+    installed_with_provider(installation, shell, telemetry, provider).await
+}
+
+pub async fn installed_with_provider(
+    installation: Arc<Installation>,
+    shell: Release<ApplicationShell>,
+    telemetry: Telemetry,
+    provider: Arc<crate::application::provider::Provider>,
+) -> Router {
     let health = super::router(Release::Disabled, telemetry.clone());
     if matches!(shell, Release::Disabled) {
         return health;
@@ -107,6 +128,7 @@ pub async fn installed(
         ElevationPolicy::default(),
     ));
     let state = Arc::new(State {
+        provider,
         installation,
         telemetry,
         sessions: manager.clone(),
@@ -136,6 +158,7 @@ pub async fn installed(
         .merge(actions)
         .merge(super::account::routes(manager.clone()))
         .merge(super::administration::routes(manager.clone()))
+        .merge(super::connection::routes(manager.clone()))
         .merge(super::enrollment::routes(manager.clone()))
         .merge(sessions::routes(manager))
         .layer(middleware::from_fn(boundary))

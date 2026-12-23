@@ -121,6 +121,11 @@ async fn profile_changes_need_an_ordinary_session_but_credentials_need_fresh_ver
         .send()
         .await
         .unwrap();
+    let calendar = post("account/calendar")
+        .body(r#"{"action":"status"}"#)
+        .send()
+        .await
+        .unwrap();
     let logout = post("account/sign-out").send().await.unwrap();
     let replay = request("account/details", reqwest::Method::GET)
         .send()
@@ -133,11 +138,13 @@ async fn profile_changes_need_an_ordinary_session_but_credentials_need_fresh_ver
         (
             profile.status(),
             saved.display_name.as_str(),
-            security.status()
+            security.status(),
+            calendar.status()
         ),
         (
             StatusCode::NO_CONTENT,
             display.as_str(),
+            StatusCode::FORBIDDEN,
             StatusCode::FORBIDDEN
         )
     );

@@ -6,10 +6,11 @@ use askama::Template;
 mod account;
 mod administration;
 mod calendar;
+mod connection;
 mod enrollment;
 pub mod sessions;
 mod setup;
-pub use setup::installed;
+pub use setup::{installed, installed_with_provider};
 mod themes;
 use axum::{
     Router,

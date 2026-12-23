@@ -8,9 +8,13 @@ Today requires JavaScript for the interactive calendar. `GET /calendar/samples?s
 
 The default preview is independent of [installed LAN setup and accounts](bootstrap.md#complete-setup). It uses synthetic calendar data, not a live provider. The preview Whiteboard keeps strokes in memory during HTMX page swaps. Reloading, closing the tab or opening another tab does not restore a drawing. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
+## Calendar connection fixture
+
+Run `mise exec -- cargo run --locked --offline --example calendar_fixture` after installing the locked build dependencies. The disposable server prints its loopback HTTPS URL and temporary public CA path. Trust only that CA in an isolated browser profile, never system-wide. Complete setup, open Administration → Family calendar, enter `demo@example.test` with an invented password and select **Test and find calendars**. Any other email simulates denied access. Choose **Family & friends** for a working read or **Unavailable** for a failed replacement. No real account, token or provider is needed. The fake manager is in memory and the client resolver sends all requests only to the loopback TLS fixture. Stop with Ctrl+C and discard the browser profile.
+
 ## Optional iCloud verification
 
-The read-only CalDAV adapter is not a connection UI. Run `mise exec -- cargo test --locked --offline --test caldav` for a self-contained loopback check. Never substitute live credentials or enable production DNS in this fixture.
+Run `mise exec -- cargo test --locked --offline --test caldav` for a self-contained loopback check. Never substitute live credentials or enable production DNS in this fixture.
 
 After protected connection settings and Today integration are available, live verification requires explicit operator approval. Use a trusted HTTPS installation with private access, a dedicated test account, a new app-specific password and only synthetic calendar entries. Disable browser recording, traces, screenshots, request logging and diagnostic payload collection. Enter credentials only in protected settings, never in commands or configuration examples.
 
