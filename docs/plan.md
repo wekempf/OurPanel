@@ -23,7 +23,7 @@ Ship the account icon and initials with access protection. [Profile pictures](#a
 
 ### Subsequent releases
 
-Extend the same application with personal mobile access, additional calendar sources and editing, lists, richer shopping lists, meal planning, expanded weather features and an idle photo display. Small-screen layout work does not enable remote access or change the trust model. Detailed behavior will be specified before those features are implemented.
+Extend the same application with personal mobile access, [personal and shared calendars, holidays, icons and editing](calendar-roadmap.md), lists, richer shopping lists, meal planning, expanded weather features and an idle photo display. Small-screen layout work does not enable remote access or change the trust model. Detailed behavior will be specified before those features are implemented.
 
 These first-party features run in process. Optional specialized integrations, including a Protect camera view, can use out-of-process HTML-island extensions. The core owns layout, navigation, access policy and routing; an extension owns its domain behavior, persistence and external access. The extension protocol is a later deliverable.
 
@@ -66,11 +66,11 @@ Follow ports and adapters without adding abstractions that have no immediate pur
 
 ### Application shell and themes
 
-Today (`/`) is a dashboard, not just a calendar. Keep the clock in the shared header, leaving the calendar its full working area. Aim to show current weather alongside the clock rather than duplicating either in the grid. Whiteboard (`/whiteboard`) hosts the local drawing surface. The header and navigation persist across enhanced navigation. Keep document links usable without JavaScript. The default shell places navigation at the bottom in portrait and moves it to a left rail in landscape at widths of at least 35rem. Narrower split windows retain the bottom bar to preserve working width. Expanding the calendar or drawing surface reclaims the navigation space.
+Today (`/`) is a dashboard, not just a calendar. Keep the clock in the shared header, leaving the calendar its full working area. Group time, time zone and date on the left. Center weather independently in the header when space permits, wrapping the date on narrower screens. Whiteboard (`/whiteboard`) hosts the local drawing surface. The header and navigation persist across enhanced navigation. Keep document links usable without JavaScript. The default shell places navigation at the bottom in portrait and moves it to a left rail in landscape at widths of at least 35rem. Center the main pages and place Admin separately at the right end of the bottom bar or the bottom of the rail. Narrower split windows retain the bottom bar to preserve working width. Expanding the calendar or drawing surface reclaims the navigation space.
 
 Treat theme identity, day/night choice and orientation as independent. Let themes override layout, typography and background imagery for any combination without requiring four complete designs. Use viewport media queries for the shell and container queries where individual components need to adapt. A short landscape phone and a large landscape dashboard need not use the same content density. Changes in layout must preserve the active page, focus, form values and unsaved drawings.
 
-The [default theme](themes.md) uses native CSS grid, component typography variables, local fonts and a separate background layer. HTMX swaps the page region; native transitions reveal the image and wordmark without delaying the request. Respect reduced motion. Vite and TypeScript run during development and compilation only. The built-in theme is embedded in the binary.
+The [default theme](themes.md) uses native CSS grid, component typography variables, local fonts and a separate background layer. The preview swaps the page region with HTMX. Installed dashboard pages use same-origin cross-document transitions. Both reveal the image and wordmark without delaying the request. Respect reduced motion. Vite and TypeScript run during development and compilation only. The built-in theme is embedded in the binary.
 
 Non-sensitive display preferences belong to each browser, not shared application settings. Day/night selection is independent of theme selection. Automatic mode uses the effective display timezone; future inputs may include sunset calculations, external services or a light sensor. Themes may use no photograph, one shared image or distinct day and night images.
 
@@ -80,7 +80,7 @@ A manual choice takes precedence for the rest of that displayed date and becomes
 
 ### Weather and idle display
 
-An optional [Open-Meteo configuration](bootstrap.md#optional-weather) pairs the existing clock with a compact weather button, for example **☂ 12° · Light rain**. Keep the touch target generous even when space requires a shorter label. Give it an accessible name including the condition, temperature and unit. This is the sole entry to weather details; do not add a navigation item. Closing the panel restores focus and leaves the calendar position or drawing intact. Distinguish stale or unavailable observations from current conditions.
+An optional [Open-Meteo configuration](bootstrap.md#optional-weather) adds a compact weather button to the header, for example **☂ 12° · Light rain**. Keep the touch target generous even when space requires a shorter label. Give it an accessible name including the condition, temperature and unit. This is the sole entry to weather details; do not add a navigation item. Closing the panel restores focus and leaves the calendar position or drawing intact. Distinguish stale or unavailable observations from current conditions.
 
 **Deferred: idle animation.** Prove that a theme can respond to changing conditions without executable theme code. Give CSS only the display state it needs, not coordinates, credentials or provider responses. Examples include wind-blown snow drifting in from an edge, raindrops tracing the margins or a leaf crossing the display in a gust. Keep text legible and the clock, calendar and drawing usable without effects.
 

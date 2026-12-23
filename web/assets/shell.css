@@ -97,6 +97,7 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: -.015em;
   }
+  .date-time { display: contents; }
   [data-date] { grid-row: 2; color: var(--quiet); }
   .settings-link, .device-links { grid-column: 2; grid-row: 1 / 3; }
   .device-links { display: flex; gap: .35rem; }
@@ -188,9 +189,22 @@
   nav a[aria-current] { background: var(--accent); color: var(--on-accent); }
   nav .icon { font-size: 1.875rem; }
   [data-administration] > span { font: 1.875rem/1 'OurPanel Identity'; }
+  /* Mirror Admin's footprint to center the pages. Yield that space first on small screens. */
+  nav:has([data-administration]:not([hidden])) {
+    flex-wrap: nowrap;
+    &::before { content: ''; flex: 0 1 6rem; margin-inline-end: auto; }
+    [data-administration] { margin-inline-start: auto; }
+  }
   @media (width < 29rem) {
     [data-installed] nav { padding-inline: .25rem; gap: .125rem; }
     [data-installed] nav a { flex: 1 1 auto; min-width: 0; font-size: clamp(.72rem, 3.4vw, .85rem); }
+  }
+  @media (width < 35rem) {
+    [data-installed] nav:has([data-administration]:not([hidden])) {
+      --slot: max(3rem, 16vw);
+      &::before { flex-basis: var(--slot); }
+      a { flex: 0 0 auto; min-width: var(--slot); }
+    }
   }
   @media (forced-colors: active) {
     nav a[aria-current='page'], .views button[aria-pressed='true'] {
@@ -205,17 +219,31 @@
   #weather [data-conditions] { font-size: 1.45em; font-weight: 600; }
   #weather :is([data-observed], small) { color: var(--quiet); }
   @media (width < 66rem) { [data-summary] { display: none; } }
+  header:has([data-weather]) {
+    grid-template-columns: 1fr auto 1fr;
+    .date-time { display: flex; align-items: center; flex-wrap: wrap; column-gap: 1em; }
+    .clock-line { flex-wrap: nowrap; }
+    [data-clock], [data-date] { white-space: nowrap; }
+    .device-links { grid-area: 1 / 3; justify-self: end; }
+  }
   @media (width < 35rem) {
     header:has([data-weather]) {
-      grid-template-columns: minmax(0, 1fr) auto auto;
       gap: 0 .25rem;
-      padding-block: env(safe-area-inset-top) 0;
-      .clock-line { display: contents; }
+      .date-time { display: contents; }
+      .clock-line { min-width: min(12rem, 48vw); }
       [data-clock] { font-size: 1rem; }
+      [data-zone] { min-width: 0; min-height: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      [data-date] { grid-area: 2 / 1 / 3 / 3; font-size: .85rem; white-space: normal; }
       [data-weather] { grid-area: 1 / 2; font-size: .8rem; padding-inline: .35rem; }
-      .device-links { grid-area: 1 / 3; }
-      [data-date] { grid-area: 2 / 1 / 3 / 3; font-size: .85rem; }
-      [data-zone] { grid-area: 2 / 3; min-height: 44px; max-width: 6.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .device-links { grid-row: 1 / 3; }
+    }
+  }
+  @media (width < 25rem) {
+    header:has([data-weather]) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      .device-links { grid-area: 1 / 2; }
+      [data-weather] { grid-area: 2 / 2; justify-self: center; }
+      [data-date] { grid-column: 1; }
     }
   }
   /* Keep the header full width. Expansion takes back both grid tracks. */
@@ -237,8 +265,13 @@
       inset-block: 0 auto;
     }
     nav a { flex: 0 0 auto; width: 6rem; }
+    nav:has([data-administration]:not([hidden])) {
+      &::before { flex-basis: 4.5rem; margin: 0 0 auto; }
+      [data-administration] { margin: auto 0 0; }
+    }
     @media (height < 26rem) {
-      nav a { min-height: 3.75rem; font-size: .8rem; padding-block: .2rem; }
+      nav a { min-height: clamp(3rem, 15dvh, 3.75rem); font-size: .8rem; padding-block: .2rem; gap: .1rem; }
+      nav:has([data-administration]:not([hidden]))::before { flex-basis: clamp(3rem, 15dvh, 3.75rem); }
       nav .icon, nav [data-administration] > span { font-size: 1.5rem; }
     }
   }
