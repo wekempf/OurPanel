@@ -27,7 +27,7 @@ Open **Tasks** to see the shared list. **Today** includes anything overdue. Pick
 
 ## Check the weather
 
-If weather is enabled, tap the temperature beside the clock for conditions, feels-like temperature, humidity, wind and the time the reading represents. Close the panel to continue where you left off. **Out of date** means the reading may no longer reflect current conditions. **Unavailable** means there is no recent reading. Neither warning affects your calendar or board.
+If weather is enabled, tap the temperature in the header for conditions, feels-like temperature, humidity, wind and the time the reading represents. Close the panel to continue where you left off. **Out of date** means the reading may no longer reflect current conditions. **Unavailable** means there is no recent reading. Neither warning affects your calendar or board.
 
 ## Leave a note
 

@@ -6,22 +6,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="htmx-config" content='{"allowEval":false,"allowScriptTags":false,"historyCacheSize":0,"refreshOnHistoryMiss":false,"timeout":10000}'>
   <title>{{ page.title() }} · OurPanel</title>
+  {% if installed %}
+  <style>@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }</style>
+  {% endif %}
   <link rel="stylesheet" href="/assets/shell.css">
-  <script type="module" src="/assets/app.js"></script>
+  <script type="module" src="/assets/app.js"{% if installed %} blocking="render"{% endif %}></script>
 </head>
 <body{% if installed %} data-installed{% if page == Page::Settings %} data-built-in{% endif %}{% endif %}>
   <div class="scenery" aria-hidden="true"><span>OurPanel</span></div>
   <header hidden data-header>
-    <div class="clock-line">
-      <time data-clock></time>
-      {% if weather %}
-      <button type="button" data-weather aria-haspopup="dialog" aria-controls="weather" aria-label="Weather unavailable">
-        <span data-temperature>☁ —</span><span data-summary>Unavailable</span>
-      </button>
-      {% endif %}
-      <button type="button" data-zone aria-haspopup="dialog"></button>
+    <div class="date-time">
+      <div class="clock-line">
+        <time data-clock></time>
+        <button type="button" data-zone aria-haspopup="dialog"></button>
+      </div>
+      <time data-date></time>
     </div>
-    <time data-date></time>
+    {% if weather %}
+    <button type="button" data-weather aria-haspopup="dialog" aria-controls="weather" aria-label="Weather unavailable">
+      <span data-temperature>☁ —</span><span data-summary>Unavailable</span>
+    </button>
+    {% endif %}
     {% if installed %}
     <div class="device-links">
       <a class="account-link" href="/account" aria-label="Sign in" title="Sign in">

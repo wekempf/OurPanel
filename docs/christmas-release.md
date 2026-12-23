@@ -89,7 +89,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A13 | Rust 1.97.1 pinned for D01; locked dependencies and reproducible application builds; MIT project license recorded in `LICENSE` and Cargo metadata | Broader support policy, dependency/asset checks and release artifact policy |
 | A14 | [Outbound policy](plan.md#resilience): Tower Resilience, Tokio deadlines and capacity, one breaker per connection counting logical operations | Resolved for D01e. Paused Tokio time and zero-duration recovery tests; separate loopback HTTP verification. |
 | A15 | Resolved: [trusted CSS packages](themes.md), metadata-only TOML, local assets, stable IDs, month and annual day containers, event-driven discovery. Browser-local preference overrides the day and month schedule on the selection date. Use the effective display zone independently of day/night. | D05c supplies three optional packages. Future executable themes and multi-package scheduling need separate decisions. |
-| A16 | Compact header weather beside the clock, no navigation item; weather-responsive CSS only during inactivity | Open-Meteo, operator-supplied approximate location and units, shared 15-minute refresh with A14. Theme state and idle timing deferred. |
+| A16 | Centered header weather separate from the time and date, no navigation item; weather-responsive CSS only during inactivity | Open-Meteo, operator-supplied approximate location and units, shared 15-minute refresh with A14. Theme state and idle timing deferred. |
 | A17 | Browser-local crop, live header-size preview, transparent 128 × 128 PNG, private SQLite storage | `png` 0.18.1, two bounded workers, 64 KiB upload, account-specific revision reads. See [limits](plan.md#account-identity-and-profile-pictures). |
 
 ## Definition of done for every PR
@@ -485,6 +485,11 @@ The weather indicator and detail panel are independent of the deferred animation
 ### Developer preview — disposable household
 
 - [x] [One-command signed-in demo](development.md#signed-in-household-demo): headed Chromium reached Ready and stopped on interrupt; headless check exercised setup, panel designation, synthetic calendar selection, task creation, drawing surface access and weekly event rendering. No production bypass or system trust change.
+
+### Dashboard review — installed navigation
+
+- [x] Chromium: time, zone and date stay grouped with separate weather across ten sizes. Weather dismissal returns focus. Main pages remain centered with Admin at the end of the bottom bar or rail at nine sizes from 320×640 to 1920×1080.
+- [x] Chromium: installed page turns reveal the background and wordmark in portrait and landscape; reduced motion skips the effect. The headless household demo reached Ready.
 
 ## Milestones
 
