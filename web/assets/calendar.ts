@@ -37,6 +37,8 @@ function enableSwipe(grid: HTMLElement, calendar: Calendar, signal: AbortSignal)
   }, { signal, passive: true })
 }
 
+import { loadToken } from './session.ts'
+
 export function mountCalendar(root: HTMLElement, zone: string, today: string, signal: AbortSignal) {
   const grid = root.querySelector<HTMLElement>('[data-grid]')!
   const title = root.querySelector<HTMLElement>('[data-period]')!
@@ -64,23 +66,62 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
   let hideStatus: number | undefined
   let pending: AbortController | undefined
   let lastSuccess: Date | undefined
+  const live = root.hasAttribute('data-live')
+  const label = root.querySelector<HTMLElement>('.sample-label')!
+  let timer: number | undefined
+  let revision: number | undefined
   let manual = false
+  function poll(delay: number) {
+    window.clearTimeout(timer)
+    timer = window.setTimeout(() => {
+      if (!pending && !document.hidden) calendar.refetchEvents()
+      else poll(15000)
+    }, delay)
+  }
   function feedback() {
     window.clearTimeout(hideStatus)
     const failed = refresh.hasAttribute('data-failed')
     const when = lastSuccess ? `Samples loaded at ${localTime(lastSuccess, zone)}` : ''
-    status.textContent = failed ? `Couldn’t load samples. ${when}` : when
+    status.textContent = live ? label.textContent : failed ? `Couldn’t load samples. ${when}` : when
     status.hidden = !status.textContent
     hideStatus = window.setTimeout(() => { status.hidden = true }, 4000)
   }
   async function load(range: EventSourceFuncInfo) {
-    if (root.hasAttribute('data-unconnected')) return []
+    window.clearTimeout(timer)
     pending?.abort()
     const request = new AbortController()
     pending = request
     const params = new URLSearchParams({ start: range.startStr.slice(0, 10), end: range.endStr.slice(0, 10), zone })
     refresh.setAttribute('aria-busy', 'true')
     try {
+      if (live) {
+        const headers: Record<string, string> = { 'X-OurPanel-Calendar': '1' }
+        if (manual) headers['X-CSRF-Token'] = await loadToken()
+        const response = await fetch(`/calendar/${manual ? 'refresh' : 'events'}?${params}`, {
+          headers, method: manual ? 'POST' : 'GET', cache: 'no-store', mode: 'same-origin', redirect: 'error',
+          signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)]),
+        })
+        if (!response.ok) throw new Error('Calendar unavailable')
+        const result = await response.json()
+        if (request.signal.aborted) return []
+        if (revision !== result.revision) details.close()
+        revision = result.revision
+        const labels: Record<string, string> = {
+          unconnected: 'No calendar connected', loading: 'Loading events…', fresh: '', stale: 'Out of date',
+          incomplete: 'Incomplete update', failed: 'Update failed', authentication: 'Check calendar account',
+        }
+        lastSuccess = result.successful == null ? undefined : new Date(result.successful * 1000)
+        const stamp = lastSuccess?.toLocaleString(undefined, { timeZone: zone, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        const message = result.pending ? 'Refreshing…' : labels[result.status]
+        label.textContent = [message, stamp && `Synced ${stamp}`].filter(Boolean).join(' · ')
+        refresh.hidden = result.status === 'unconnected'
+        refresh.toggleAttribute('data-failed', ['failed', 'authentication', 'incomplete', 'stale'].includes(result.status))
+        refresh.setAttribute('aria-label', `Refresh calendar. ${label.textContent}`)
+        refresh.toggleAttribute('data-pending', result.pending)
+        if (manual) feedback()
+        poll(result.pending ? 1500 : 30000)
+        return result.events
+      }
       const response = await fetch(`/calendar/samples?${params}`, {
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(10000)]),
       })
@@ -95,6 +136,13 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
     } catch {
       if (request.signal.aborted) return []
       refresh.dataset.failed = ''
+      if (live) {
+        label.textContent = 'Calendar unavailable. Retry refresh.'
+        refresh.removeAttribute('data-pending')
+        refresh.setAttribute('aria-label', label.textContent)
+        poll(15000)
+        throw new Error('Calendar unavailable')
+      }
       refresh.setAttribute('aria-label', 'Sample events unavailable. Retry refresh')
       feedback()
       throw new Error('Sample events unavailable')
@@ -102,7 +150,7 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
       if (pending === request) {
         pending = undefined
         manual = false
-        refresh.removeAttribute('aria-busy')
+        if (!refresh.hasAttribute('data-pending')) refresh.removeAttribute('aria-busy')
       }
     }
   }
@@ -177,6 +225,7 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
   }, { signal })
   signal.addEventListener('abort', () => {
     pending?.abort()
+    window.clearTimeout(timer)
     window.clearTimeout(hideStatus)
     const selected = localDay(calendar.getDate(), zone)
     returnPosition = `${calendar.view.type}:${selected === today ? '' : selected}`

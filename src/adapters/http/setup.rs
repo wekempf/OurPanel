@@ -99,9 +99,17 @@ pub async fn installed(
     shell: Release<ApplicationShell>,
     telemetry: Telemetry,
 ) -> Router {
+    let provider = calendar_provider(&installation, telemetry.clone()).await;
+    installed_with_provider(installation, shell, telemetry, provider).await
+}
+
+pub async fn calendar_provider(
+    installation: &Installation,
+    telemetry: Telemetry,
+) -> Arc<crate::application::provider::Provider> {
     let cloud =
         crate::application::provider::client(telemetry.clone(), reqwest::Client::builder()).ok();
-    let provider = Arc::new(
+    Arc::new(
         crate::application::provider::Provider::new(
             installation.database.clone(),
             installation.openbao.as_ref(),
@@ -109,8 +117,7 @@ pub async fn installed(
             telemetry.clone(),
         )
         .await,
-    );
-    installed_with_provider(installation, shell, telemetry, provider).await
+    )
 }
 
 pub async fn installed_with_provider(
@@ -138,6 +145,7 @@ pub async fn installed_with_provider(
         passkeys: Default::default(),
     });
     let actions = Router::new()
+        .route("/calendar/refresh", post(feed))
         .route("/setup/start", post(start))
         .route("/setup/claim", post(claim))
         .layer(DefaultBodyLimit::max(64 * 1024));
@@ -151,6 +159,7 @@ pub async fn installed_with_provider(
         .route("/settings", dashboard(Page::Settings))
         .route("/whiteboard", dashboard(Page::Whiteboard))
         .route("/panel", get(panel))
+        .route("/calendar/events", get(feed))
         .merge(themes::routes(themes))
         .route("/setup", get(wizard))
         .route("/setup/ca.crt", get(certificate))
@@ -165,6 +174,32 @@ pub async fn installed_with_provider(
         .layer(Extension(state));
     health.merge(app)
 }
+#[derive(Deserialize)]
+struct Range {
+    start: String,
+    end: String,
+    zone: String,
+}
+
+async fn feed(
+    Extension(state): Extension<Arc<State>>,
+    method: axum::http::Method,
+    headers: axum::http::HeaderMap,
+    axum::extract::Query(range): axum::extract::Query<Range>,
+) -> Result<Response, StatusCode> {
+    if !headers.contains_key("x-ourpanel-calendar") {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let key = crate::application::feed::Period::parse(&range.start, &range.end, range.zone)
+        .ok_or(StatusCode::BAD_REQUEST)?;
+    let view = state
+        .provider
+        .view(key, method == axum::http::Method::POST)
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(view)).into_response())
+}
+
 async fn designation(
     state: &State,
     headers: &axum::http::HeaderMap,

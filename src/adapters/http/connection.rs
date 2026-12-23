@@ -130,5 +130,6 @@ async fn manage(
     {
         return Err(failure(Error::Stale));
     }
+    service.changed();
     Ok(Json(json!({"changed":true})))
 }

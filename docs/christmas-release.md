@@ -61,7 +61,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D10 | Private CalDAV discovery/read adapter | D09, D01e, A4 | In review | [XML codec](../src/adapters/caldav.rs), [transport](../src/adapters/caldav/icloud.rs), [loopback checks](../tests/caldav.rs) |
 | [ ] | D11 | Protected calendar configuration storage | D06, A3 | In review | [Service token reader](../src/adapters/openbao.rs), [file checks](../tests/openbao.rs) |
 | [ ] | D12 | Calendar connection settings | D03, D10, D11 | In review | [Connection UI](../web/assets/connection.ts), [synthetic server](../examples/calendar_fixture.rs) |
-| [ ] | D13 | Refresh/cache and live Today wiring | D04, D09–D12, A3, A4 | Not started | — |
+| [ ] | D13 | Refresh/cache and live Today wiring | D04, D09–D12, A3, A4 | In review | [Worker](../src/application/feed.rs), [cache](storage.md#calendar-windows); live verification pending |
 | [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | Instructions and command wrapper authored; runtime validation pending |
 | [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | Not started | — |
 | [ ] | D16 | Physical acceptance and release | D01a–D01e, D05c, D08, D13–D15 | Not started | — |
@@ -77,7 +77,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A1 | D01 resolved: standard Cargo/rustfmt/Clippy commands, cargo-llvm-cov 0.9.4, separate hosted Linux check/coverage jobs; no percentage gate. D01f: Lefthook 2.3.2, cocogitto 7.0.0, shared Python-standard-library policy/check scripts, explicit mise-based installation | D02: mise-managed Node.js, npm lockfile, Vite and TypeScript; [embedded default theme](themes.md). D02a: Nextest, unittest-xml-reporting and Node JUnit, LLVM, coverage.py and V8 line coverage, GitHub summaries, isolated test comments and Codecov. D03 resolved: Playwright Test, playwright-bdd, a standalone Rust fixture and a separate Chromium CI job. Acceptance tests are a required branch check. |
 | A2 | [Access design](access.md): separate LAN and remote listeners, HTTPS authentication, WebAuthn and Argon2id policy, persistent sessions, elevation, CSRF and authorized recovery | Resolve the implementation questions in each [D06 slice](#d06--setup-and-access-protection) before starting that work. |
 | A3 | [Bundled SQLite via tokio-rusqlite](plan.md#persistence-and-configuration), one writer and two readers, bounded admission, WAL and full synchronous durability. [Native transactional migrations](plan.md#sqlite-migrations) with embedded SQL and validated history. [Verified pre-upgrade backup and restore to a fresh path](storage.md). UI-owned settings, OpenBao adapter, alternate-store boundary. | Stroke layout before D07, manager authentication/policies, bootstrap schema and coordinated secret-store recovery |
-| A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence. D04: Jiff for server-side time calculations and FullCalendar 7.1.5 Standard for display. [Device timezone by default, optional per-browser pin](plan.md#display-timezone). [Unrestricted browsing with bounded queries](plan.md#calendar-browsing). Server-owned [five-minute and manual refresh](plan.md#calendar-connection-and-refresh) in D13. D09: `vparser` 1.2.2, `occur` 0.2.1 and [bounded partial reads](plan.md#calendar-connection-and-refresh). D10: `roxmltree` 0.21.3 for bounded XML. [Validated HTTPS destinations](plan.md#calendar-connection-and-refresh) with automatic redirects disabled. | Cache and refresh policy |
+| A4 | Private read-only CalDAV, normalized events, bounded queries/recurrence. D04: Jiff for server-side time calculations and FullCalendar 7.1.5 Standard for display. [Device timezone by default, optional per-browser pin](plan.md#display-timezone). [Unrestricted browsing with bounded queries](plan.md#calendar-browsing). Server-owned [five-minute and manual refresh](plan.md#calendar-connection-and-refresh) in D13. D09: `vparser` 1.2.2, `occur` 0.2.1 and [bounded partial reads](plan.md#calendar-connection-and-refresh). D10: `roxmltree` 0.21.3 for bounded XML. [Validated HTTPS destinations](plan.md#calendar-connection-and-refresh) with automatic redirects disabled. | [Bounded projections](storage.md#calendar-windows), five-minute server schedule |
 | A5 | D05 resolved: [ordered strokes on adaptive white paper](plan.md#whiteboard), eight colors, three widths, flip-to-erase pen, bounded ink, undo/redo, confirmed clear, expansion and in-memory navigation. [Panel storage](plan.md#panel-persistence-d07d08): bounded versioned JSON in IndexedDB, atomic revision checks, Web Locks, immediate saves and five-second checkpoints. | D08: verify storage failures, persistence and secondary-tab behavior. |
 | A6 | Adaptive Playwright CLI exploration through `/explore` | CLI/package/version, fixture launch commands and runtime verification |
 | A7 | Portable executable/OCI deployment; rootless development containers with a read-only non-root app; reference Podman/Quadlet tooling | D15: production permissions, LAN hostname/TLS, startup, kiosk management and reference-host details |
@@ -390,14 +390,17 @@ Isolated Chromium with a virtual passkey and the [loopback fixture](development.
 
 ### D13 — Live Today composition
 
-- [ ] Wire configuration, secret access, CalDAV, normalization, cache and Today rendering.
-- [ ] Refresh on the server every five minutes independently of browser count, with bounded retries and cancellation. Verify concurrent manual and scheduled requests share work and neither manual refresh nor navigation resets the schedule.
-- [ ] Show the last successful sync time without shifting controls. A failed refresh must not advance that time.
-- [ ] Verify bounded visible-range queries and background prefetch of neighboring periods without loading the full calendar history.
-- [ ] Preserve cached events over restart/upstream failure and expose accurate freshness/error state.
-- [ ] Handle expired credentials, changed/deleted events and calendar switching/disconnection.
-- [ ] Update date projections independently of upstream changes.
-- [ ] Verify full fake-provider flow and opt-in real iCloud synchronization.
+- [x] Wire configuration, secret access, CalDAV, normalization, cache and Today rendering.
+- [x] Refresh on the server every five minutes independently of browser count, with bounded retries and cancellation. Verify concurrent manual and scheduled requests share work and neither manual refresh nor navigation resets the schedule.
+- [ ] Verify last successful sync time without shifting controls at all target widths. A failed refresh must not advance that time.
+- [x] Verify bounded visible-range queries and background prefetch of neighboring periods without loading the full calendar history.
+- [x] Preserve cached events over restart/upstream failure and expose accurate freshness/error state.
+- [x] Handle expired credentials, changed/deleted events and calendar switching/disconnection.
+- [x] Update date projections independently of upstream changes.
+- [x] Verify full fake-provider flow.
+- [ ] Opt-in real iCloud synchronization.
+
+[Worker checks](../src/application/feed/tests.rs) cover the independent clock, shared queued/active refresh and neighboring weeks over DST. [SQLite checks](../tests/calendar_cache.rs) cover restart, partial and failed attempts, deletion, replacement and disconnect. Chromium with the loopback HTTPS fixture displayed an all-day event, refreshed manually and retained it on resize from portrait to landscape. No live account used.
 
 ### D14 — Exploratory testing skill
 

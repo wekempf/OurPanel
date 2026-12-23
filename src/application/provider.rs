@@ -58,6 +58,7 @@ pub struct Provider {
     pub(crate) db: Arc<Database>,
     pub(crate) cloud: Option<ICloud>,
     pub(crate) store: Option<Store>,
+    pub(crate) feed: super::feed::Feed,
     drafts: Mutex<HashMap<Key, Draft>>,
 }
 
@@ -81,6 +82,7 @@ impl Provider {
             db,
             store,
             cloud,
+            feed: Default::default(),
             drafts: Mutex::default(),
         }
     }

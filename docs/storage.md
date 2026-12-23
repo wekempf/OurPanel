@@ -54,6 +54,12 @@ Schema 8 stores one enrollment record per account, with a unique token hash, pur
 
 Schema 9 stores only an opaque listing ID, a unique hash of the independently random browser token, optional display name and registration time. The listing ID cannot be used as a device cookie. There is no account foreign key and no drawing data. Restoring an old backup can revive revoked registrations. Review or remove registrations before reopening access.
 
+## Calendar windows
+
+Schema 11 retains up to 12 recent date-range and timezone projections in SQLite, each limited to 2,048 events and 1 MiB of display JSON. Treat the database, sidecars and every snapshot as private calendar data. They contain event text, not raw CalDAV resources or Apple credentials. Disconnect and replacement clear the current cache transactionally and reject late writes from a retired revision. This is not secure erasure of earlier backups.
+
+A complete read replaces its window, including deletions. Failure and incomplete reads record their own attempt and outcome without advancing the successful sync time or discarding the last complete result. Before the first complete read, usable partial events may be shown with an incomplete warning. Cache age is evaluated on each read. Offline browsing is limited to available windows and still requires a reachable OurPanel server.
+
 ## Upgrade and backup behavior
 
 Provision an unused database path explicitly. Opening an existing installation never creates a missing file or initializes an empty one. The caller may supply a separate backup root; otherwise the adapter uses `backups/` alongside the database. The [bootstrap configuration](bootstrap.md) accepts `storage.backups`; the server does not yet open the database.

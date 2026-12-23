@@ -14,7 +14,7 @@ export function notificationDue(previous: number | undefined, now: number) {
   return previous === undefined || now - previous >= 15_000
 }
 
-async function loadToken() {
+export async function loadToken() {
   const response = await fetch('/session/csrf', { mode: 'same-origin', redirect: 'error', cache: 'no-store' })
   if (!response.ok) throw new Error('Session unavailable')
   const csrf = await response.text()

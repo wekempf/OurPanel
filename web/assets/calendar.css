@@ -39,6 +39,11 @@ main:has(.calendar) { min-height: 0; grid-template-rows: minmax(0, 1fr); padding
   gap: .3rem;
 }
 .calendar-title { position: relative; flex-wrap: wrap; }
+[data-live] .calendar-title { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 0; }
+[data-live] .calendar-title .sample-label { grid-column: 1; font-size: .8rem; line-height: 1.2; min-height: 2.4em; }
+[data-live] .calendar-title button { grid-row: 1 / 3; }
+[data-live] [data-refresh] { grid-column: 2; }
+[data-live] [data-expand] { grid-column: 3; }
 .calendar-title h2 { margin-right: auto; font-size: clamp(1.25rem, 3.2cqi, 1.85rem); }
 .calendar-title span, dialog form span { color: var(--quiet); font-size: .88em; }
 .calendar-title button, dialog form button { display: grid; place-items: center; color: var(--accent); }
