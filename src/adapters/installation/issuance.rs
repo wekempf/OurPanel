@@ -100,6 +100,7 @@ fn leaf(
         .distinguished_name
         .push(DnType::CommonName, "OurPanel");
     params.extended_key_usages = vec![ExtendedKeyUsagePurpose::ServerAuth];
+    params.use_authority_key_identifier_extension = true;
     Ok(params.signed_by(key, issuer).map_err(crypto)?.pem())
 }
 

@@ -14,6 +14,7 @@ Start with the [project overview and local setup](../README.md) to run the devel
 - [Release tracker](christmas-release.md): check dependencies, open decisions and verification evidence.
 - [OpenBao for calendar credentials](openbao.md): configure service access, rotate credentials and recover after outages.
 - [SQLite storage and deployment](storage.md): plan writable mounts, permissions, backup rotation and restoration.
+- [Installation and kiosk runbook](hardware/installation.md): stage, provision, verify and roll back a LAN installation.
 - [Hardware and hosting guide](hardware.md): review community reports or contribute a tested configuration.
 
 ## Contribute

@@ -63,7 +63,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D12 | Calendar connection settings | D03, D10, D11 | In review | [Connection UI](../web/assets/connection.ts), [synthetic server](../examples/calendar_fixture.rs) |
 | [ ] | D13 | Refresh/cache and live Today wiring | D04, D09–D12, A3, A4 | In review | [Worker](../src/application/feed.rs), [cache](storage.md#calendar-windows); live verification pending |
 | [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | [CLI dry-run](acceptance.md#interactive-exploration) passed; interactive prompt reload pending |
-| [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | Not started | — |
+| [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | In review | [Runbook](hardware/installation.md); host checks pending |
 | [ ] | D16 | Physical acceptance and release | D01a–D01e, D05c, D08, D13–D15 | Not started | — |
 | [ ] | D16a | Profile pictures with live crop preview (lower priority) | D06, A17 | Not started | [Design](plan.md#account-identity-and-profile-pictures) |
 | [ ] | D17 | Weather indicator, detail panel and idle animation (final stretch) | D05c, D08, D13, A16 | Not started | [Design](plan.md#weather-and-idle-display) |
@@ -83,7 +83,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A7 | Portable executable/OCI deployment; rootless development containers with a read-only non-root app; reference Podman/Quadlet tooling | D15: production permissions, LAN hostname/TLS, startup, kiosk management and reference-host details |
 | A8 | Native OpenTelemetry Rust 0.33.x; [typed scopes](development.md#typed-telemetry) and [opt-in OTLP/HTTP protobuf export](development.md#otlp-export) | D01a and D01b decisions resolved |
 | A9 | [Local stack](development.md#local-development-stack): mise, podman-compose 1.6.0, Collector and in-memory Aspire Dashboard | Production backend configuration, resource limits and retention |
-| A10 | GitHub Actions builds and OCI deployment support | Registry/publication policy, deployment trigger/authority, execution and rollback flow |
+| A10 | GitHub Actions builds and OCI deployment support | Operator-controlled local builds and rollback; no registry publication or automatic deployment |
 | A11 | [Release profiles](development.md#release-toggles): OpenFeature, startup-only TOML beside the executable, missing file enables all, omitted keys disabled, parent wins, invalid input fails startup | Resolved for D01d. Future deployment tooling must require the safe profile. |
 | A12 | D01 resolved: Tokio, loopback default, typed startup/serve errors, SIGINT/SIGTERM with 10-second graceful drain; no application jobs | Job supervision, integration cancellation, blocking execution and broader error boundaries deferred to affected operations |
 | A13 | Rust 1.97.1 pinned for D01; locked dependencies and reproducible application builds; MIT project license recorded in `LICENSE` and Cargo metadata | Broader support policy, dependency/asset checks and release artifact policy |
@@ -414,11 +414,14 @@ Isolated Chromium with a virtual passkey and the [loopback fixture](development.
 
 ### D15 — Deployment and kiosk runbook
 
-- [ ] Verify standalone and container bootstrap examples with the same executable. Test non-root operation with a read-only container root, mounted configuration, certificate directory renewal, and isolation of LAN and remote listeners from unintended container peers and host interfaces.
-- [ ] Document portable executable/OCI requirements and the reference Podman/Quadlet deployment. Put host-specific permissions, persistence, LAN/TLS and startup instructions in the hardware/hosting guide or linked recipes.
-- [ ] Maintain PR-friendly compatibility-report guidance for display clients and Proxmox/NAS/other container hosting. Label untested paths honestly; no requirement to certify all listed platforms for Christmas.
+- [x] Verify the [LAN bootstrap](../deploy/bootstrap/lan.toml) with the same executable standalone and in a non-root container with a read-only root, mounted configuration and certificate directory renewal.
+- [ ] Verify isolation from unintended peers and host interfaces on the target network.
+
+A disposable loopback rehearsal used the same debug binary on the host and in the [runtime image](../deploy/Containerfile) with rootless Podman 4.9.3, UID 65532, `keep-id`, dropped capabilities and no new privileges. Python 3.13 strict HTTPS exposed a missing authority key identifier; after correction, liveness and setup redirects passed before and after container replacement, WAL creation and certificate hot reload passed. Seven installation integrations passed. The [Quadlet](../deploy/ourpanel.container) generated a user service in dry-run mode only. No deployment, registry push or system trust change.
+- [x] Document portable executable/OCI requirements and the reference Podman/Quadlet deployment. Put host-specific permissions, persistence, LAN/TLS and startup instructions in the hardware/hosting guide or linked recipes.
+- [x] Maintain PR-friendly compatibility-report guidance for display clients and Proxmox/NAS/other container hosting. Label untested paths honestly; no requirement to certify all listed platforms for Christmas.
 - [ ] Resolve A10 and verify approved image/update/health/rollback flow. Split publication/deployment work into focused PRs as needed.
-- [ ] Document the executable/data layout, bounded shutdown, readiness and migration rollback window needed for [future administrator-initiated updates](plan.md#administrator-initiated-updates-post-christmas). Self-update is not required for Christmas.
+- [x] Document the executable/data layout, bounded shutdown, readiness and migration rollback window needed for [future administrator-initiated updates](plan.md#administrator-initiated-updates-post-christmas). Self-update is not required for Christmas.
 - [ ] Deploy local persistent telemetry with explicit retention/resources and protected endpoints.
 - [ ] Configure automatic Chromium startup and ordinary Wi-Fi/server restart recovery.
 - [ ] Configure portrait display/touch mapping; document safe shutdown and power-on. Check landscape mapping too when targeting both orientations.

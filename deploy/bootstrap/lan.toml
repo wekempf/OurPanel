@@ -1,0 +1,18 @@
+# LAN-only reference. Replace the origin with your permanent HTTPS name.
+# In a container publish only to the trusted LAN interface. For standalone
+# replace the wildcard listen address with the actual LAN interface IP.
+[lan]
+listen = "0.0.0.0:3443"
+transport = "https"
+bootstrap_origins = ["https://panel.example.test:3443"]
+certificate = "certs/chain.pem"
+private_key = "certs/key.pem"
+trusted_ca = "certs/ca.pem"
+
+[storage]
+database = "data/ourpanel.sqlite3"
+backups = "backups"
+
+# Optional before first claim: set [setup].code_file to an operator-only
+# provisioned file readable by the service. See docs/bootstrap.md.
+# Add [openbao] per docs/openbao.md before connecting a calendar.
