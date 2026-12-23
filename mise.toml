@@ -62,6 +62,11 @@ run = "python3 scripts/guardrails.py check"
 description = "Run shared checks with all Rust targets and doctests"
 run = "python3 scripts/guardrails.py check --integration"
 
+[tasks.explore]
+description = "Run Playwright CLI for interactive exploration (pass arguments after --)"
+tools = { "npm:@playwright/cli" = "0.1.27" }
+run = "playwright-cli"
+
 [tasks.fixture]
 description = "Serve the isolated shell for exploratory testing on an ephemeral loopback port"
 run = "cargo run --locked --offline --example fixture"

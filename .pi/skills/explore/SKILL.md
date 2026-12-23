@@ -15,6 +15,7 @@ Read the project's instructions and enough product context to understand intende
 
 ## Establish a safe browser session
 
+- In OurPanel follow `docs/acceptance.md#interactive-exploration`: `mise run fixture`, `mise run explore -- --help`, then a unique named session with `--config=acceptance/explore.json` on open. Use the exact printed loopback URL. Store only synthetic evidence under `.temp/explore/`.
 - Use the project's approved Playwright CLI and inspect its installed help/documentation before issuing commands. Do not assume that the Playwright test runner, a different browser CLI, and an MCP server share commands.
 - Discover the documented app launch and fixture mode. Do not invent flags, install packages, change configuration, or choose a new browser automation integration without approval. If the required CLI/app does not exist yet, explain the prerequisite instead of pretending to test.
 - Prefer an isolated local instance with synthetic data and a fresh browser session. The user may explicitly supply another environment; determine what can safely be modified before destructive actions.
