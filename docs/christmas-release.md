@@ -64,7 +64,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D13 | Refresh/cache and live Today wiring | D04, D09–D12, A3, A4 | In review | [Worker](../src/application/feed.rs), [cache](storage.md#calendar-windows); live verification pending |
 | [ ] | D14 | Exploratory testing skill | D03, A6 | In progress | [CLI dry-run](acceptance.md#interactive-exploration) passed; interactive prompt reload pending |
 | [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | In review | [Runbook](hardware/installation.md); host checks pending |
-| [ ] | D16 | Physical acceptance and release | D01a–D01e, D05c, D08, D13–D15 | Not started | — |
+| [ ] | D16 | Physical acceptance and release | D01a–D01e, D05c, D08, D13–D15 | In progress | [Household guide](household.md); synthetic checks only |
 | [ ] | D16a | Profile pictures with live crop preview (lower priority) | D06, A17 | Not started | [Design](plan.md#account-identity-and-profile-pictures) |
 | [ ] | D17 | Weather indicator, detail panel and idle animation (final stretch) | D05c, D08, D13, A16 | Not started | [Design](plan.md#weather-and-idle-display) |
 
@@ -392,7 +392,9 @@ Isolated Chromium with a virtual passkey and the [loopback fixture](development.
 
 - [x] Wire configuration, secret access, CalDAV, normalization, cache and Today rendering.
 - [x] Refresh on the server every five minutes independently of browser count, with bounded retries and cancellation. Verify concurrent manual and scheduled requests share work and neither manual refresh nor navigation resets the schedule.
-- [ ] Verify last successful sync time without shifting controls at all target widths. A failed refresh must not advance that time.
+- [x] Verify last successful sync time without shifting controls at all target widths. A failed refresh must not advance that time.
+
+The installed fixture retained its synthetic event and sync time across an unavailable manager token and browser reload. Restoring access allowed refresh again. During manual refresh the 48×48 control remained in position at 320×640, 390×844, 1080×1920, 1920×1080 and 640×320. The short landscape layout reserves space for the status rather than wrapping the button or covering the date.
 - [x] Verify bounded visible-range queries and background prefetch of neighboring periods without loading the full calendar history.
 - [x] Preserve cached events over restart/upstream failure and expose accurate freshness/error state.
 - [x] Handle expired credentials, changed/deleted events and calendar switching/disconnection.
@@ -430,7 +432,9 @@ A disposable loopback rehearsal used the same debug binary on the host and in th
 
 ### D16 — Release acceptance
 
-- [ ] Verify all three scheduled themes on the release build using simulated dates. Confirm the birthday override and return to the monthly theme without publishing private details.
+- [x] Verify all three scheduled themes on the release build using simulated dates. Confirm the birthday override and return to the monthly theme without publishing private details.
+
+The optimized loopback preview in Chromium with a synthetic clock loaded Christmas by day, Birthday on a synthetic date, Christmas again at night and New Year’s in January. Resizing without reload at 1080×1920, 1920×1080, 320×640 and 640×320 produced no horizontal document overflow. This is not physical acceptance.
 
 - [ ] Record landscape readiness separately. Before claiming full support, verify the complete household flow on physical hardware in both orientations, including touch mapping, rotation during use, readability, setup, settings and drawing. Track unfinished work without blocking portrait acceptance.
 
@@ -440,7 +444,8 @@ A disposable loopback rehearsal used the same debug binary on the host and in th
 - [ ] Exercise reload, client/server restart, network failure and iCloud outage without losing saved state or misreporting status.
 - [ ] Verify private calendar synchronization and protected credential replacement.
 - [ ] Measure representative performance/thermals and check for excessive polling/uploads/listeners.
-- [ ] Rehearse backup/restore and authorized credential reset; provide a short operating guide.
+- [x] Provide a short [household operating guide](household.md).
+- [ ] Rehearse backup/restore and authorized credential reset on the installation.
 - [ ] Resolve A13 before public distribution.
 - [ ] Obtain release acceptance for the actual Today/whiteboard experience.
 - [ ] Record release revision/deployment evidence; repository publication actions require explicit authorization.

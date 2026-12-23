@@ -1,10 +1,10 @@
 # Development
 
-## Current foundation
+## Development preview
 
 OurPanel serves Today (`/`) with a synthetic calendar, a [temporary drawing surface](plan.md#whiteboard) (`/whiteboard`) and [appearance settings](themes.md) (`/settings`) when the application shell is enabled and a plain-text liveness response (`ok` followed by a newline) at `/health` regardless of release state. HEAD requests are supported. Unsupported methods on registered routes return 405; absent routes return 404.
 
-Today requires JavaScript for the interactive calendar. `GET /calendar/samples?start=2026-03-09&end=2026-03-10&zone=America%2FChicago` returns only synthetic events. Supply ISO civil dates (start inclusive, end exclusive) for up to 42 days and an IANA time zone. The server projects fixed Chicago appointments into the requested window, leaving all-day dates unchanged. Jiff bundles its zone database so the runtime image needs no host zone files. Invalid queries return 400. Refresh reloads sample data, not iCloud; there is no periodic provider job.
+Today requires JavaScript for the interactive calendar. `GET /calendar/samples?start=2026-03-09&end=2026-03-10&zone=America%2FChicago` returns only synthetic events. Supply ISO civil dates (start inclusive, end exclusive) for up to 42 days and an IANA time zone. The server projects fixed Chicago appointments into the requested window, leaving all-day dates unchanged. Jiff bundles its zone database so the runtime image needs no host zone files. Invalid queries return 400. Preview refresh reloads sample data, not iCloud. Only the installed shell starts the [server refresh worker](plan.md#calendar-connection-and-refresh).
 
 The default preview is independent of [installed LAN setup and accounts](bootstrap.md#complete-setup). It uses synthetic calendar data, not a live provider. The preview Whiteboard keeps strokes in memory during HTMX page swaps. Reloading, closing the tab or opening another tab does not restore a drawing. Do not publish this server externally or supply household credentials/data yet. `/health` reports only HTTP process liveness, not provider connectivity or application readiness.
 
@@ -16,7 +16,7 @@ Run `mise exec -- cargo run --locked --offline --example calendar_fixture` after
 
 Run `mise exec -- cargo test --locked --offline --test caldav` for a self-contained loopback check. Never substitute live credentials or enable production DNS in this fixture.
 
-After protected connection settings and Today integration are available, live verification requires explicit operator approval. Use a trusted HTTPS installation with private access, a dedicated test account, a new app-specific password and only synthetic calendar entries. Disable browser recording, traces, screenshots, request logging and diagnostic payload collection. Enter credentials only in protected settings, never in commands or configuration examples.
+Live verification requires explicit operator approval. Use a trusted HTTPS installation with private access, a dedicated test account, a new app-specific password and only synthetic calendar entries. Disable browser recording, traces, screenshots, request logging and diagnostic payload collection. Enter credentials only in protected settings, never in commands or configuration examples.
 
 1. Discover calendars, select the synthetic calendar and confirm the expected timed, all-day and recurring entries for a known week. Check an occurrence moved across the window boundary.
 2. Edit and remove synthetic entries in the provider's client. Verify changes after refresh without OurPanel making calendar writes. Confirm the dashboard remains usable during a temporary outage and recovers after connectivity returns.
@@ -72,7 +72,7 @@ Without that file, `OURPANEL_LISTEN` accepts a numeric socket address, including
 
 For [theme development](themes.md), keep `mise run run` on its default port. In another terminal run `mise run web:dev` and open `http://127.0.0.1:5173`. Vite serves source assets with hot updates and proxies the two pages and liveness route to Axum. Restart the Rust process for template or server changes. Use the direct server on port 3000 to check the embedded build. The Vite source server is for trusted local development only; it does not enforce release toggles on source files.
 
-The release binary is built with `mise exec -- cargo build --locked --release` and runs directly as `target/release/ourpanel`. No Node runtime, database, secret manager or container stack is needed for this foundation. Linux is the current automated validation target; other platforms are not yet verified.
+The release binary is built with `mise exec -- cargo build --locked --release` and runs directly as `target/release/ourpanel`. No Node runtime, database, secret manager or container stack is needed for the preview. Linux is the current automated validation target; other platforms are not yet verified.
 
 ### Secure development
 
@@ -125,7 +125,7 @@ When telemetry is enabled, inspect the startup span for `ourpanel.release.resolv
 
 ## SQLite adapter
 
-The [adapter](../src/adapters/sqlite.rs) is not yet wired into server startup. The bundled build needs a C compiler, not a system SQLite installation. Use `SCHEMA.create` only for explicit provisioning, `SCHEMA.open` for existing state and `SCHEMA.restore` for recovery to a fresh path. See the [storage checklist](storage.md) for mount permissions and backup policy. `mise exec -- cargo test --locked --offline --test sqlite` exercises isolated file-backed databases.
+Installed startup opens the [SQLite adapter](../src/adapters/sqlite.rs) when `[storage]` is configured. The bundled build needs a C compiler, not a system SQLite installation. Use `SCHEMA.create` only for explicit provisioning, `SCHEMA.open` for existing state and `SCHEMA.restore` for recovery to a fresh path. See the [storage checklist](storage.md) for mount permissions and backup policy. `mise exec -- cargo test --locked --offline --test sqlite` exercises isolated file-backed databases.
 
 Add migrations as numbered SQL files in `src/adapters/sqlite/migrations/` and append the corresponding `include_str!` entry to `SCHEMA`. Version 1 records history. Never edit, delete or reorder released scripts. Use transactional SQL only: the adapter owns transaction boundaries, `user_version` and history. Do not issue transaction control statements, change journaling or modify history inside scripts. Test upgrades from a previous version, preservation of existing data and rollback of the complete batch.
 

@@ -2,6 +2,10 @@
 
 Start with the [project overview and local setup](../README.md) to run the development server.
 
+## Use OurPanel
+
+- [Household guide](household.md): check the calendar, leave a note and handle warnings.
+
 ## Develop OurPanel
 
 - [Development guide](development.md): configure the server, run tests, measure coverage and understand CI.

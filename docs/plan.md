@@ -124,7 +124,7 @@ Remember the choice per browser. Selecting a named IANA zone pins it even if it 
 
 ### Calendar connection and refresh
 
-D04 serves only synthetic events. Its manual refresh reloads samples and shows a temporary sample timestamp. The following synchronization policy applies to live data in D13.
+The development preview serves only synthetic events. Its manual refresh reloads samples and shows a temporary sample timestamp. The following synchronization policy applies to installed Today.
 
 - Connect privately to iCloud using an Apple Account and app-specific password held by the secret manager.
 - Discover the principal and calendar home, list event-capable calendars and select one family calendar. Use read-only CalDAV PROPFIND and calendar-query REPORT requests with exclusive UTC range ends. Resolve relative hrefs against the responding endpoint. Before authenticating any request, including a read from saved metadata, require HTTPS on effective port 443 and exactly `caldav.icloud.com` or `p` followed by ASCII digits and `-caldav.icloud.com`. Reject user information, queries and fragments. Do not follow HTTP redirects. Apply the shared read-only outbound policy separately to each PROPFIND and REPORT, including the response body. Never log URLs, credentials or provider text.
@@ -169,7 +169,7 @@ Application settings have one async-safe, UI-writable source of truth. Resolve s
 
 Release toggles have a separate configuration/provider boundary and need not be stored with application settings. Each value has one authoritative owner, not competing file and UI definitions.
 
-First-run setup initializes settings through a browser while the server remains headless. Minimal startup defaults or inputs establish the data location, optional backup root, listener and bootstrap connectivity. The [listener configuration](bootstrap.md) defines file precedence, origin rules and TLS operations. Storage and setup paths are parsed but do not yet activate provisioning.
+First-run setup initializes settings through a browser while the server remains headless. Minimal startup defaults or inputs establish the data location, optional backup root, listener and bootstrap connectivity. The [listener configuration](bootstrap.md) defines file precedence, origin rules and TLS operations. The operator runs `ourpanel init` once before serving a storage-backed installation. Normal startup never provisions a missing database.
 
 The [SQLite adapter](../src/adapters/sqlite.rs) uses `tokio-rusqlite` 0.11.0 with its `rusqlite` 0.44.0 re-export, bundled SQLite and native backup support. Keep the database and WAL on a local filesystem, including for persistent container volumes. Use one writer and two reader connections, each with a dedicated worker thread. Enable WAL journaling and full synchronous durability. Run each transaction on one worker without awaiting external operations.
 

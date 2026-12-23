@@ -1,7 +1,7 @@
 <section class="calendar" {% if installed %}data-live aria-label="Calendar"{% else %}aria-label="Sample calendar"{% endif %}>
   <div class="calendar-title">
     <h2 data-period aria-live="polite"></h2>
-    <span class="sample-label">{% if installed %}Checking calendar…{% else %}Sample events{% endif %}</span>
+    <span class="sample-label"{% if installed %} role="status"{% endif %}>{% if installed %}Checking calendar…{% else %}Sample events{% endif %}</span>
     <button data-refresh aria-label="{% if installed %}Refresh calendar{% else %}Refresh sample events{% endif %}" aria-describedby="sample-status">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg>
     </button>
