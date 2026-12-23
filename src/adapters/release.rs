@@ -7,7 +7,9 @@ use open_feature::{
     provider::{FeatureProvider, ProviderMetadata, ResolutionDetails},
 };
 
-use crate::application::release::{APPLICATION_SHELL, ApplicationShell, Release, ReleaseDecisions};
+use crate::application::release::{
+    APPLICATION_SHELL, ApplicationShell, Release, ReleaseDecisions, WEATHER, Weather,
+};
 
 pub const PROVIDER: &str = "toml";
 const FILE: &str = "toggles.toml";
@@ -71,13 +73,14 @@ async fn load_file(path: &Path) -> Result<(Source, ReleaseDecisions), LoadError>
 }
 
 async fn resolve(contents: Option<&str>) -> Result<(Source, ReleaseDecisions), LoadError> {
-    let (source, application_shell) = match contents {
-        None => (Source::ImplicitDefaults, true),
-        Some(text) => (Source::File, parse_shell(text)?),
+    let (source, (application_shell, weather)) = match contents {
+        None => (Source::ImplicitDefaults, (true, true)),
+        Some(text) => (Source::File, parse_flags(text)?),
     };
     let provider = TomlProvider {
         metadata: ProviderMetadata::new(PROVIDER),
         application_shell,
+        weather,
     };
     Ok((source, evaluate(provider).await?))
 }
@@ -90,12 +93,18 @@ async fn evaluate(provider: impl FeatureProvider) -> Result<ReleaseDecisions, Lo
         .get_bool_value(APPLICATION_SHELL, None, None)
         .await
         .map_err(|_| LoadError::Evaluation)?;
+    let weather = api
+        .create_client()
+        .get_bool_value(WEATHER, None, None)
+        .await
+        .map_err(|_| LoadError::Evaluation)?;
     Ok(ReleaseDecisions {
         application_shell: Release::resolve(enabled, ApplicationShell),
+        weather: Release::resolve(enabled && weather, Weather),
     })
 }
 
-fn parse_shell(text: &str) -> Result<bool, LoadError> {
+fn parse_flags(text: &str) -> Result<(bool, bool), LoadError> {
     let document = text
         .parse::<toml::Table>()
         .map_err(|_| LoadError::InvalidToml)?;
@@ -103,24 +112,31 @@ fn parse_shell(text: &str) -> Result<bool, LoadError> {
         return Err(LoadError::UnknownSection);
     }
     let Some(section) = document.get("release") else {
-        return Ok(false);
+        return Ok((false, false));
     };
     let flags = section.as_table().ok_or(LoadError::InvalidSection)?;
-    if flags.keys().any(|key| key != APPLICATION_SHELL) {
+    if flags
+        .keys()
+        .any(|key| key != APPLICATION_SHELL && key != WEATHER)
+    {
         return Err(LoadError::UnknownToggle);
     }
-    flags.get(APPLICATION_SHELL).map_or(Ok(false), |value| {
-        value.as_bool().ok_or(LoadError::ExpectedBoolean)
-    })
+    let flag = |key: &str| {
+        flags.get(key).map_or(Ok(false), |value| {
+            value.as_bool().ok_or(LoadError::ExpectedBoolean)
+        })
+    };
+    Ok((flag(APPLICATION_SHELL)?, flag(WEATHER)?))
 }
 
 struct TomlProvider {
     metadata: ProviderMetadata,
     application_shell: bool,
+    weather: bool,
 }
 
 fn unsupported<T>(key: &str) -> EvaluationResult<ResolutionDetails<T>> {
-    let code = if key == APPLICATION_SHELL {
+    let code = if key == APPLICATION_SHELL || key == WEATHER {
         EvaluationErrorCode::TypeMismatch
     } else {
         EvaluationErrorCode::FlagNotFound
@@ -144,6 +160,7 @@ impl FeatureProvider for TomlProvider {
     ) -> EvaluationResult<ResolutionDetails<bool>> {
         match key {
             APPLICATION_SHELL => Ok(ResolutionDetails::new(self.application_shell)),
+            WEATHER => Ok(ResolutionDetails::new(self.weather)),
             _ => unsupported(key),
         }
     }

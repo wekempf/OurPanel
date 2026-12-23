@@ -10,7 +10,7 @@ The default preview is independent of [installed LAN setup and accounts](bootstr
 
 ## Calendar connection fixture
 
-Run `mise exec -- cargo run --locked --offline --example calendar_fixture` after installing the locked build dependencies. The disposable server prints its loopback HTTPS URL and temporary public CA path. Trust only that CA in an isolated browser profile, never system-wide. Complete setup, open Administration → Family calendar, enter `demo@example.test` with an invented password and select **Test and find calendars**. Any other email simulates denied access. Choose **Family & friends** for a working read or **Unavailable** for a failed replacement. No real account, token or provider is needed. The fake manager is in memory and the client resolver sends all requests only to the loopback TLS fixture. Stop with Ctrl+C and discard the browser profile.
+Run `mise exec -- cargo run --locked --offline --example calendar_fixture` after installing the locked build dependencies. The disposable server prints its loopback HTTPS URL and temporary public CA path. Trust only that CA in an isolated browser profile, never system-wide. Complete setup, open Administration → Family calendar, enter `demo@example.test` with an invented password and select **Test and find calendars**. Any other email simulates denied access. Choose **Family & friends** for a working read or **Unavailable** for a failed replacement. No real account, token or provider is needed. The fake manager is in memory and the client resolver sends all requests only to the loopback TLS fixture. Its weather endpoint supplies synthetic light snow. Check the clock-side weather button after setup without configuring a real location. Stop with Ctrl+C and discard the browser profile.
 
 ## Optional iCloud verification
 
@@ -112,7 +112,10 @@ Use flat, stable `snake_case` keys under `[release]`. For example:
 ```toml
 [release]
 application_shell = true
+weather = true
 ```
+
+`weather` gates the installed header button, `/weather` and scheduled outbound work, subordinate to the shell. Without a [configured location](bootstrap.md#optional-weather) it is inert. Remove this release toggle after installed verification; retain the location opt-in.
 
 `application_shell` is a top-level gate for the touch shell. Disabled means `/`, `/whiteboard`, `/calendar/samples` and `/assets/{name}` are not registered, even for direct requests. `/health` is always registered. Remove this gate and both profile entries when the shell ships unconditionally. Replace the sample endpoint when live calendar wiring ships. Gate future actions and background jobs at the server boundary. Release toggles are not access controls.
 

@@ -164,6 +164,7 @@ async fn resolved_release_event_reports_effective_state_in_the_startup_span() {
     let telemetry = capture.telemetry();
     let decisions = ReleaseDecisions {
         application_shell: Release::Disabled,
+        weather: Release::Disabled,
     };
 
     telemetry
@@ -206,7 +207,7 @@ async fn resolved_release_event_reports_effective_state_in_the_startup_span() {
             ),
             verify_that!(
                 fields.get("release.disabled_count"),
-                eq(Some(&AnyValue::Int(1)))
+                eq(Some(&AnyValue::Int(2)))
             ),
             verify_that!(
                 fields.get("release.application_shell"),

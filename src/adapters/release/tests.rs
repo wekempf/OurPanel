@@ -13,6 +13,7 @@ async fn missing_file_enables_the_shell() {
         (
             Source::ImplicitDefaults,
             ReleaseDecisions {
+                weather: Release::Enabled(Weather),
                 application_shell: Release::Enabled(ApplicationShell)
             }
         )
@@ -29,6 +30,7 @@ async fn present_file_with_no_toggle_disables_the_shell() {
             (
                 Source::File,
                 ReleaseDecisions {
+                    weather: Release::Disabled,
                     application_shell: Release::Disabled
                 }
             ),
@@ -48,6 +50,7 @@ async fn upcoming_profile_enables_the_shell() {
         (
             Source::File,
             ReleaseDecisions {
+                weather: Release::Disabled,
                 application_shell: Release::Enabled(ApplicationShell)
             }
         )
@@ -65,10 +68,20 @@ async fn safe_profile_disables_the_shell() {
         (
             Source::File,
             ReleaseDecisions {
+                weather: Release::Disabled,
                 application_shell: Release::Disabled
             }
         )
     );
+}
+
+#[tokio::test]
+async fn disabling_the_shell_also_disables_weather() {
+    let config = "[release]\nweather=true\napplication_shell=false";
+
+    let (_, decisions) = resolve(Some(config)).await.unwrap();
+
+    assert_eq!(decisions.weather, Release::Disabled);
 }
 
 #[test]
@@ -93,7 +106,7 @@ fn invalid_documents_reject_the_entire_configuration() {
     ];
 
     for (document, expected) in cases {
-        let result = parse_shell(document);
+        let result = parse_flags(document);
 
         assert_eq!(result, Err(expected));
     }

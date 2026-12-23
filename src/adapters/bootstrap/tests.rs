@@ -17,6 +17,24 @@ fn documented_examples_are_valid_bootstrap_files() {
 }
 
 #[test]
+fn weather_rejects_non_finite_and_out_of_range_coordinates() {
+    for (latitude, longitude) in [
+        ("nan", "0.0"),
+        ("0.0", "inf"),
+        ("90.1", "0.0"),
+        ("0.0", "-180.1"),
+    ] {
+        let text = format!(
+            "[lan]\nlisten='127.0.0.1:0'\ntransport='http'\n[weather]\nlatitude={latitude}\nlongitude={longitude}\nunits='metric'"
+        );
+
+        let parsed = parse(&text, Path::new("."));
+
+        assert!(matches!(parsed, Err(Error::InvalidWeather)));
+    }
+}
+
+#[test]
 fn omitted_remote_and_tls_settings_do_not_expose_another_listener() {
     let text = "[lan]\nlisten='127.0.0.1:0'\ntransport='http'";
 

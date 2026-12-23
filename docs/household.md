@@ -16,6 +16,10 @@ The server checks for updates every five minutes. Use the circular arrow for an 
 | Check calendar account | Ask an administrator to test the connection. Don't enter an Apple password on the dashboard. |
 | Update failed, out of date or calendar unavailable | Check Wi-Fi, then try refresh. If it continues, tell the person running the server. An empty view with a warning doesn't mean the day is free. |
 
+## Check the weather
+
+If weather is enabled, tap the temperature beside the clock for conditions, feels-like temperature, humidity, wind and the time the reading represents. Close the panel to continue where you left off. **Out of date** means the reading may no longer reflect current conditions. **Unavailable** means there is no recent reading. Neither warning affects your calendar or board.
+
 ## Leave a note
 
 **Whiteboard** appears only in a browser designated as a household panel. Everyone using that browser shares the same board, even after signing out. It isn't a private place for passwords or personal reminders.

@@ -6,6 +6,7 @@ import { mountCalendar } from './calendar.ts'
 import { mountWhiteboard } from './whiteboard.ts'
 import { mountThemes, themeDay } from './themes.ts'
 import { mountIdentity } from './identity.ts'
+import { mountWeather } from './weather.ts'
 
 const key = 'ourpanel.display.mode'
 let choice = preference(null)
@@ -13,12 +14,14 @@ const clock = document.querySelector<HTMLTimeElement>('[data-clock]')!
 const date = document.querySelector<HTMLTimeElement>('[data-date]')!
 let zone: string
 let today: string
+const weatherZone = mountWeather()
 let updateCalendar: ((zone: string, today: string) => void) | undefined
 let timer: number
 
 function refresh() {
   const now = new Date()
   zone = displayZone(now)
+  weatherZone?.(zone)
   today = localDay(now, zone)
   const hour = new Intl.DateTimeFormat('en', { timeZone: zone, hourCycle: 'h23', hour: 'numeric' })
   document.documentElement.dataset.mode = effectiveMode(choice, Number(hour.format(now)))

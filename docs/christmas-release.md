@@ -66,7 +66,7 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 | [ ] | D15 | Deployment and kiosk runbook | D06, A2, A7 | In review | [Runbook](hardware/installation.md); host checks pending |
 | [ ] | D16 | Physical acceptance and release | D01a–D01e, D05c, D08, D13–D15 | In progress | [Household guide](household.md); synthetic checks only |
 | [ ] | D16a | Profile pictures with live crop preview | D06, A17 | In review | [Design and limits](plan.md#account-identity-and-profile-pictures), [editor](../web/assets/crop.ts) |
-| [ ] | D17 | Weather indicator, detail panel and idle animation (final stretch) | D05c, D08, D13, A16 | Not started | [Design](plan.md#weather-and-idle-display) |
+| [ ] | D17 | Weather indicator and details | D05c, D08, D13, A16 | In review | [Optional weather](bootstrap.md#optional-weather); idle effects deferred |
 
 ## Implementation decisions to resolve
 
@@ -89,7 +89,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A13 | Rust 1.97.1 pinned for D01; locked dependencies and reproducible application builds; MIT project license recorded in `LICENSE` and Cargo metadata | Broader support policy, dependency/asset checks and release artifact policy |
 | A14 | [Outbound policy](plan.md#resilience): Tower Resilience, Tokio deadlines and capacity, one breaker per connection counting logical operations | Resolved for D01e. Paused Tokio time and zero-duration recovery tests; separate loopback HTTP verification. |
 | A15 | Resolved: [trusted CSS packages](themes.md), metadata-only TOML, local assets, stable IDs, month and annual day containers, event-driven discovery. Browser-local preference overrides the day and month schedule on the selection date. Use the effective display zone independently of day/night. | D05c supplies three optional packages. Future executable themes and multi-package scheduling need separate decisions. |
-| A16 | Compact header weather beside the clock, no navigation item; weather-responsive CSS only during inactivity | Approve source, location privacy, units, refresh and stale policy, panel contents, versioned theme state and idle timing before implementation. Apply A14 to external calls. |
+| A16 | Compact header weather beside the clock, no navigation item; weather-responsive CSS only during inactivity | Open-Meteo, operator-supplied approximate location and units, shared 15-minute refresh with A14. Theme state and idle timing deferred. |
 | A17 | Browser-local crop, live header-size preview, transparent 128 × 128 PNG, private SQLite storage | `png` 0.18.1, two bounded workers, 64 KiB upload, account-specific revision reads. See [limits](plan.md#account-identity-and-profile-pictures). |
 
 ## Definition of done for every PR
@@ -464,9 +464,13 @@ Synthetic Chromium with a virtual passkey covered portrait and landscape selecti
 
 ### D17 — Weather and idle animation (Christmas stretch)
 
-- [ ] Keep unfinished behavior behind a release toggle, including background work. Confirm the dashboard remains usable without a weather source.
+The weather indicator and detail panel are independent of the deferred animation work. A loopback HTTPS substitute supplied light snow. Chromium checked six sizes from 320×640 through 1920×1080, including 640×320, without horizontal page overflow. Touch opened details, Escape restored focus and the Week position was unchanged. Injected stale and unavailable responses were distinguished. With an IndexedDB quota failure, a pending stroke survived opening and dismissing the weather panel and saved on retry. [Unit checks](../src/adapters/weather/tests.rs) cover units, unknown codes, expiry, failed refresh and query precision. No real location or live provider was used.
+
+- [x] Keep unfinished behavior behind a release toggle, including background work. Confirm the dashboard remains usable without a weather source.
 - [ ] Fit current conditions beside the existing clock without shrinking the calendar or crowding controls. Verify portrait and narrow layouts, touch and keyboard access, and an accessible compact label.
-- [ ] Open weather details only from the indicator. Show freshness and unavailable states honestly. Dismiss without losing focus, calendar position or unsaved ink.
+- [x] Open weather details only from the indicator. Show freshness and unavailable states honestly. Dismiss without losing focus, calendar position or unsaved ink.
+**Deferred — idle animations**
+
 - [ ] Demonstrate distinct CSS effects for changing weather, such as drifting snow and rain along the edges, without reloading the dashboard or running theme scripts. Verify at least one seasonal package; distinguish synthetic demonstrations from live observations.
 - [ ] With controlled time, verify the proposed 3–4 minute delay, no interruption of active work, immediate cancellation without swallowing the first input, reduced motion and no animation while hidden. Reserve later idle time for photos; photo display is not required here.
 - [ ] Check readability, frame responsiveness and thermal impact on the dashboard. If included, repeat affected D16 checks on the release build; otherwise leave the feature disabled and record remaining work.

@@ -27,6 +27,21 @@ With no file, `OURPANEL_LISTEN` still selects the legacy synthetic HTTP binding,
 - On a proxy listener, allow only immediate peers in `trusted_proxies`, using literal IPs or network CIDRs with no host bits set. Unrestricted `/0` ranges are invalid. Never trust a shared bridge subnet by default. If NAT makes unrelated clients look like the proxy, isolate the backend network before using this mode.
 - Configure the proxy to discard client forwarding metadata, send a single `X-Forwarded-Proto: https` and a single `X-Forwarded-Host` containing the original authority including any nondefault port. The backend `Host` can differ. Omit `Forwarded`; if `X-Forwarded-Port` is set it must agree. Request targets must use origin form (`/path`). For password throttling, replace rather than append `X-Forwarded-For` with a single client IP (no port or list). A missing or ambiguous IP leaves password authentication unavailable, not other login methods. The forwarded client address is not evidence of proxy trust.
 
+## Optional weather
+
+Weather is **off without a location**. For a private, noncommercial installation, review [Open-Meteo's terms](https://open-meteo.com/en/terms) and [attribution requirements](https://open-meteo.com/en/licence) before enabling. The server contacts `api.open-meteo.com` over HTTPS. That service sees the server's outbound IP and coordinates rounded to one decimal place. Use the approximate center of a nearby town, not a street address. No browser location permission, external scripts, API key or direct browser request to the provider is needed. Do not commit your coordinates.
+
+In the installed server's private `bootstrap.toml` add the following section, replacing the synthetic decimal coordinates. Choose `metric` (°C, km/h) or `imperial` (°F, mph). Restart after edits.
+
+```toml
+[weather]
+latitude = 0.0
+longitude = 0.0
+units = "metric"
+```
+
+If using `toggles.toml`, enable **both** `application_shell` and `weather` in its `[release]` table. Omit `[weather]` from bootstrap or disable the release toggle to stop all weather requests on restart. The ordinary preview never contacts a weather service. Installed clients see only conditions and time, not the configured coordinates. The server checks every 15 minutes and keeps the most recent reading in memory. A failed check or a reading 45 minutes old shows an out-of-date warning; after three hours or a restart without a successful check it shows unavailable. Calendar and drawing do not depend on weather.
+
 ## Native certificates
 
 Supply a PEM chain with the leaf first and its intermediates, and one matching unencrypted PEM private key. Keep private keys out of source control and restrict access to the service identity. Use system trust roots or supply the listener's `trusted_ca` PEM bundle. Each input must be a regular file no larger than 4 MiB. The server verifies the chain, time validity and every configured hostname/IP before accepting it. Clients still need their own trust configuration. Use managed certificates or the [optional local CA](#optional-local-ca). OurPanel never changes client trust.

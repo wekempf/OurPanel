@@ -1,5 +1,9 @@
 /// Top-level gate for the shell at `/`. Remove once the shell ships unconditionally.
 pub const APPLICATION_SHELL: &str = "application_shell";
+pub const WEATHER: &str = "weather";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Weather;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ApplicationShell;
@@ -23,14 +27,18 @@ impl<T> Release<T> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ReleaseDecisions {
     pub application_shell: Release<ApplicationShell>,
+    pub weather: Release<Weather>,
 }
 
 impl ReleaseDecisions {
-    pub fn states(self) -> [(&'static str, bool); 1] {
-        [(
-            APPLICATION_SHELL,
-            matches!(self.application_shell, Release::Enabled(_)),
-        )]
+    pub fn states(self) -> [(&'static str, bool); 2] {
+        [
+            (
+                APPLICATION_SHELL,
+                matches!(self.application_shell, Release::Enabled(_)),
+            ),
+            (WEATHER, matches!(self.weather, Release::Enabled(_))),
+        ]
     }
 }
 
