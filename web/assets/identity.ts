@@ -1,16 +1,20 @@
 import { browserSession } from './session.ts'
 
-type Identity = { initials: string; administrator: boolean; elevated: boolean }
+import { changes, pictureView, type Picture } from './picture.ts'
+
+type Identity = Picture & { initials: string; administrator: boolean; elevated: boolean }
 
 export function mountIdentity() {
   const link = document.querySelector<HTMLAnchorElement>('.account-link')!
   const settings = document.querySelector<HTMLElement>('[data-household]')
+  const picture = pictureView(link.querySelector<HTMLCanvasElement>('[data-picture]')!)
   const lifetime = new AbortController()
   const { signal } = lifetime
   let session: Awaited<ReturnType<typeof browserSession>> | undefined
   let pending = false
   let timer = 0
   function show(user?: Identity) {
+    void picture(user)
     link.title = user ? 'My Account' : 'Sign in'
     link.setAttribute('aria-label', user?.elevated ? 'My Account · Administrator access active' : link.title)
     link.querySelector<HTMLElement>('[data-person]')!.hidden = !!user?.initials
@@ -27,8 +31,9 @@ export function mountIdentity() {
       session ??= await browserSession(signal)
       const response = await session.request('/account/identity', { method: 'GET' })
       const identity: Identity | null = response.ok ? await response.json() : null
+      if (signal.aborted) return
       show(identity ?? undefined)
-      if (identity?.elevated) timer = window.setTimeout(refresh, 15000)
+      if (identity) timer = window.setTimeout(refresh, identity.elevated ? 15000 : 60000)
     } catch { show() } finally { pending = false }
   }
   for (const name of ['pointerdown', 'keydown']) document.addEventListener(name, () => {
@@ -37,10 +42,12 @@ export function mountIdentity() {
       if (response && !response.ok) void refresh()
     }).catch(() => show())
   }, { signal })
+  changes?.addEventListener('message', () => { show(); void refresh() })
   window.addEventListener('focus', refresh, { signal })
   document.addEventListener('visibilitychange', refresh, { signal })
   window.addEventListener('pagehide', () => {
     clearTimeout(timer)
+    changes?.close()
     lifetime.abort()
     show()
   }, { once: true })

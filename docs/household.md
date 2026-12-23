@@ -24,6 +24,10 @@ The server checks for updates every five minutes. Use the circular arrow for an 
 - If another tab is editing, close that tab after its changes are saved. If saving fails, **keep this tab open**, check free storage and retry. Don't reload, clear browser data or restart while a save is pending.
 - The drawing lives in this browser, not on the server or other screens. Use the same address and profile every time. Removing a panel hides its board without erasing it. A server backup cannot recover a lost drawing.
 
+## Change your picture
+
+In **My Account**, select **Change picture**. Choose a JPEG, PNG or WebP. Drag or use the arrow keys to position it, then pinch or adjust Zoom. Check the two small previews and choose **Save picture**. Only the cropped circle is uploaded. **Cancel** keeps your old picture. **Remove picture** returns to initials. Anyone at a shared display can see your picture while you are signed in.
+
 ## Household administrators
 
 Open **My Account**, sign in, choose **Administration** and confirm your identity. On a shared screen, exit administration and **sign out** when you're done. Signing out doesn't hide the household calendar or designated board.

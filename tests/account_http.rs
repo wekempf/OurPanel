@@ -126,6 +126,26 @@ async fn profile_changes_need_an_ordinary_session_but_credentials_need_fresh_ver
         .send()
         .await
         .unwrap();
+    let upload =
+        || request("account/picture", reqwest::Method::POST).header("content-type", "image/png");
+    let no_proof = upload()
+        .header("x-picture-owner", id.url_segment())
+        .send()
+        .await
+        .unwrap();
+    let wrong_user = upload()
+        .header("x-csrf-token", &csrf)
+        .header("x-picture-owner", "another-account")
+        .send()
+        .await
+        .unwrap();
+    let too_large = upload()
+        .header("x-csrf-token", &csrf)
+        .header("x-picture-owner", id.url_segment())
+        .body(vec![0; 65537])
+        .send()
+        .await
+        .unwrap();
     let logout = post("account/sign-out").send().await.unwrap();
     let replay = request("account/details", reqwest::Method::GET)
         .send()
@@ -146,6 +166,14 @@ async fn profile_changes_need_an_ordinary_session_but_credentials_need_fresh_ver
             display.as_str(),
             StatusCode::FORBIDDEN,
             StatusCode::FORBIDDEN
+        )
+    );
+    assert_eq!(
+        (no_proof.status(), wrong_user.status(), too_large.status()),
+        (
+            StatusCode::FORBIDDEN,
+            StatusCode::FORBIDDEN,
+            StatusCode::PAYLOAD_TOO_LARGE
         )
     );
     assert_eq!(

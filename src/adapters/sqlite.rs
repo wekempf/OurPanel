@@ -8,6 +8,7 @@ mod migrations;
 mod panels;
 mod passkeys;
 mod passwords;
+mod pictures;
 mod sessions;
 mod setup;
 

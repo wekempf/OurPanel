@@ -1,10 +1,12 @@
 import { browserSession } from './session.ts'
 import { administration } from './administration.ts'
 import { connection } from './connection.ts'
+import { pictureEditor } from './crop.ts'
+import { changes, identityChanged, type Picture } from './picture.ts'
 
 type Passkey = { id: string; label: string; created: number; used: number | null }
 type Device = { id: string; current: boolean; created: number; used: number }
-type User = { username: string; display: string; administrator: boolean; fresh: boolean; password: boolean; keys: Passkey[]; suggestion: string; devices: Device[] }
+type User = Picture & { elevated: boolean; username: string; display: string; administrator: boolean; fresh: boolean; password: boolean; keys: Passkey[]; suggestion: string; devices: Device[] }
 type Details = { user?: User; passkeys: boolean; passwords: boolean; minimum: number }
 const el = (id: string) => document.getElementById(id)!
 const field = (id: string) => el(id) as HTMLInputElement
@@ -93,10 +95,20 @@ function deviceCard(device: Device) {
   if (!device.current) card.append(button('Sign out this device', () => change({ action: 'revoke', device: device.id }, 'Device signed out.')))
   return card
 }
+const picture = pictureEditor(async (owner, png) => {
+  const response = await session.request('/account/picture', {
+    method: png ? 'POST' : 'DELETE', body: png,
+    headers: { 'X-Picture-Owner': owner, 'Content-Type': 'image/png' },
+  })
+  if (!response.ok) throw new Failure()
+  await load()
+  notice.textContent = png ? 'Picture saved.' : 'Picture removed.'
+})
 async function load() {
   const details: Details = await send('details')
   const { user } = details
   signedIn = !!user
+  picture(user)
   el('title').textContent = user ? 'My Account' : 'Sign in'
   el('profile').hidden = !user
   el('admin').hidden = !user?.administrator
@@ -199,16 +211,19 @@ submit('add', async () => {
   if (!(key instanceof PublicKeyCredential)) throw new Failure('Passkey creation cancelled.')
   await change({ action: 'finish', label, ticket, response: key.toJSON() }, 'Passkey added.')
 })
-el('logout').onclick = () => void run(async () => { await send('sign-out', {}); location.replace('/account') })
+el('logout').onclick = () => void run(async () => { await send('sign-out', {}); identityChanged(); location.replace('/account') })
 el('everywhere').onclick = () => void run(async () => {
   if (confirm('Sign out on every device, including this one?')) {
     await send('security', { action: 'everywhere' })
+    identityChanged()
     location.replace('/account')
   }
 })
 for (const checkbox of document.querySelectorAll<HTMLInputElement>('[data-show]')) {
   checkbox.onchange = () => { field(checkbox.dataset.show!).type = checkbox.checked ? 'text' : 'password' }
 }
+changes?.addEventListener('message', () => { picture(); location.replace('/account') })
+window.addEventListener('pagehide', () => changes?.close())
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
 void run(async () => {
   session = await browserSession(abort.signal)

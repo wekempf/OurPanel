@@ -3,6 +3,25 @@
 :root[data-mode='night'] { color-scheme: dark; --paper: #1d2b31; --ground: #101b23; --ink: #f3f5ea; --accent: #98dfbe; --soft: #253a42; --line: #8fa9af; --danger: #ffad99 }
 * { box-sizing: border-box }
 [hidden] { display: none !important }
+.picture-controls, .crop-layout, .crop-previews { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; justify-content: center }
+#crop { color: inherit; background: var(--paper); border: 1px solid var(--line); padding: .9rem; border-radius: 1rem; width: min(96vw, 30rem); max-height: 96dvh; text-align: center }
+#crop::backdrop { background: #071810b0 }
+#crop :is(h2,p,label) { margin: .3rem 0 }
+#crop button { padding: .45rem .65rem; margin: .25rem 0 }
+#position { width: min(100%, 46dvh, 22rem); aspect-ratio: 1; touch-action: none; background: #263834; border-radius: .8rem; cursor: grab }
+.crop-previews span { background: #faf7ef; padding: .5rem; border-radius: .75rem; position: relative }
+.crop-previews span + span { background: #142521 }
+@font-face { font-family: 'OurPanel Identity'; src: url('/assets/identity.ttf') format('truetype') }
+#crop[data-elevated] .crop-previews span::after { content: '\e9e0'; font: 1rem 'OurPanel Identity'; position: absolute; inset: auto .4rem .4rem auto; padding: .17rem; border-radius: 50%; color: var(--paper); background: var(--accent) }
+[data-preview], #current-picture { width: 3rem; height: 3rem; display: block }
+#crop #zoom { padding: 0; height: 2.75rem; margin: 0 }
+@media (height < 29rem) and (orientation: landscape) {
+  #crop { width: 97vw; padding: .4rem }
+  #crop[open] { display: grid; grid-template-columns: 42% 1fr 1fr; align-items: center }
+  #crop :is(h2,p,label) { grid-column: 2 / -1; font-size: .9rem }
+  .crop-layout { grid-column: 1; grid-row: 1 / 6 }
+  #position { width: min(90%, 60dvh) }
+}
 body { margin: 0; color: var(--ink); background: var(--ground); font: 1.05rem/1.5 Inter, system-ui, sans-serif; display: grid; min-height: 100dvh; padding: clamp(.5rem, 3vw, 3rem) }
 main { width: min(100%, 36rem); min-width: 0; margin: auto; padding: clamp(1rem, 5vw, 2.5rem); background: var(--paper); border-radius: 1.5rem; box-shadow: 0 1rem 4rem #142f2414; overflow-wrap: anywhere }
 header, footer { display: flex; justify-content: space-between; align-items: center; gap: .75rem; flex-wrap: wrap }
