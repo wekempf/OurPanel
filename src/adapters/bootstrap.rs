@@ -28,6 +28,7 @@ pub enum Error {
     InvalidOrigin,
     InvalidProxy,
     InvalidSecretStore,
+    InvalidWeather,
     Worker,
 }
 
@@ -39,6 +40,7 @@ pub enum Role {
 
 pub struct Bootstrap {
     pub openbao: Option<OpenBao>,
+    pub weather: Option<Weather>,
     pub storage: Option<Storage>,
     pub setup_code_file: Option<PathBuf>,
     pub(crate) lan: Endpoint,
@@ -81,6 +83,7 @@ pub(crate) struct Policy {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File {
+    weather: Option<Weather>,
     openbao: Option<OpenBao>,
     storage: Option<Storage>,
     setup: Option<Setup>,
@@ -88,6 +91,21 @@ struct File {
     remote: Option<Listener>,
     #[serde(default)]
     tls: Timing,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Units {
+    Metric,
+    Imperial,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Weather {
+    pub(crate) latitude: f64,
+    pub(crate) longitude: f64,
+    pub(crate) units: Units,
 }
 
 #[derive(Clone, Deserialize)]
@@ -277,7 +295,14 @@ pub fn parse(text: &str, base: &Path) -> Result<Bootstrap, Error> {
             })
         })
         .transpose()?;
+    if let Some(weather) = file.weather
+        && (!(-90.0..=90.0).contains(&weather.latitude)
+            || !(-180.0..=180.0).contains(&weather.longitude))
+    {
+        return Err(Error::InvalidWeather);
+    }
     Ok(Bootstrap {
+        weather: file.weather,
         openbao: file
             .openbao
             .map(|config| config.resolve(base))

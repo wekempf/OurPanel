@@ -158,7 +158,7 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
     if !args.is_empty() {
         return operator(&args, &telemetry).await;
     }
-    let (network, router, shutdown, installed, provider) = telemetry
+    let (network, router, shutdown, installed, provider, weather) = telemetry
         .startup(async {
             let bootstrap = bootstrap::load().await.map_err(StartupError::Bootstrap)?;
             let configured = match env::var("OURPANEL_LISTEN") {
@@ -177,6 +177,22 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
                         .await
                         .map_err(StartupError::Installation)?,
                 )),
+                _ => None,
+            };
+            let weather = match (
+                &installed,
+                decisions.weather,
+                bootstrap.as_ref().and_then(|settings| settings.weather),
+            ) {
+                (Some(_), ourpanel::application::release::Release::Enabled(_), Some(config)) => {
+                    Some(std::sync::Arc::new(
+                        ourpanel::adapters::weather::Forecast::new(
+                            config,
+                            telemetry.clone(),
+                            reqwest::Client::builder(),
+                        ),
+                    ))
+                }
                 _ => None,
             };
             let network = if let Some(settings) = bootstrap {
@@ -210,6 +226,7 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
                     decisions.application_shell,
                     telemetry.clone(),
                     calendar,
+                    weather.clone(),
                 )
                 .await
             } else {
@@ -225,7 +242,7 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
                     Err(_) => http::router(decisions.application_shell, telemetry.clone()),
                 }
             };
-            Ok((network, router, shutdown, installed, provider))
+            Ok((network, router, shutdown, installed, provider, weather))
         })
         .await?;
 
@@ -245,9 +262,17 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
         .map_err(StartupError::Serve)
     };
     let result = if let Some(provider) = provider {
+        let weather_worker = async {
+            if let Some(source) = weather {
+                source.supervise().await;
+            } else {
+                std::future::pending::<()>().await;
+            }
+        };
         tokio::select! {
             result = serving => result,
             () = provider.supervise() => unreachable!("continuous calendar worker"),
+            () = weather_worker => unreachable!("continuous weather worker"),
         }
     } else {
         serving.await

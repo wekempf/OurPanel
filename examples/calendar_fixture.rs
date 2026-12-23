@@ -74,9 +74,12 @@ async fn main() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     listener.set_nonblocking(true).unwrap();
     let endpoint = listener.local_addr().unwrap();
-    let tls =
-        rcgen::generate_simple_self_signed(vec!["127.0.0.1".into(), "caldav.icloud.com".into()])
-            .unwrap();
+    let tls = rcgen::generate_simple_self_signed(vec![
+        "127.0.0.1".into(),
+        "caldav.icloud.com".into(),
+        "api.open-meteo.com".into(),
+    ])
+    .unwrap();
     fs::write(home.join("manager.pem"), tls.cert.pem()).unwrap();
     let token = uuid::Uuid::new_v4().to_string();
     fs::write(home.join("service"), &token).unwrap();
@@ -114,6 +117,9 @@ async fn main() {
                 },
             ),
         )
+        .route("/v1/forecast", axum::routing::get(|| async {
+            Json(json!({"current":{"time":jiff::Timestamp::now().as_second(),"temperature_2m":-2.0,"apparent_temperature":-5.0,"relative_humidity_2m":78,"wind_speed_10m":16.0,"weather_code":71,"is_day":1}}))
+        }))
         .fallback(calendar);
     let config = RustlsConfig::from_der(
         vec![tls.cert.der().to_vec()],
@@ -142,6 +148,10 @@ async fn main() {
         certificate='cert.pem'
         private_key='leaf.key'
         trusted_ca='root.pem'
+        [weather]
+        latitude=0.0
+        longitude=0.0
+        units='imperial'
         [openbao]
         address='https://{endpoint}'
         mount='kv'
@@ -158,11 +168,18 @@ async fn main() {
         .await
         .unwrap();
     let state = Arc::new(installation::open(&settings()).await.unwrap());
-    let builder = reqwest::Client::builder()
-        .no_proxy()
-        .dns_resolver(Arc::new(Loopback(endpoint)))
-        .tls_certs_only([reqwest::Certificate::from_der(tls.cert.der()).unwrap()]);
-    let cloud = provider::client(Telemetry::default(), builder).unwrap();
+    let builder = || {
+        reqwest::Client::builder()
+            .no_proxy()
+            .dns_resolver(Arc::new(Loopback(endpoint)))
+            .tls_certs_only([reqwest::Certificate::from_der(tls.cert.der()).unwrap()])
+    };
+    let weather = Arc::new(ourpanel::adapters::weather::Forecast::new(
+        settings().weather.unwrap(),
+        Telemetry::default(),
+        builder(),
+    ));
+    let cloud = provider::client(Telemetry::default(), builder()).unwrap();
     let provider = Arc::new(
         Provider::new(
             state.database.clone(),
@@ -177,6 +194,7 @@ async fn main() {
         Release::Enabled(ApplicationShell),
         Telemetry::default(),
         provider.clone(),
+        Some(weather.clone()),
     )
     .await;
     let listeners = Listeners::bind(settings()).await.unwrap();
@@ -186,6 +204,7 @@ async fn main() {
     );
     tokio::select! {
         ()=provider.supervise()=>unreachable!(),
+        ()=weather.supervise()=>unreachable!(),
         result=upstream=>panic!("fake provider stopped: {result:?}"),
         result=listeners.serve(app,Telemetry::default(),server::shutdown_signal().unwrap(),Duration::from_secs(3))=>result.unwrap(),
     }

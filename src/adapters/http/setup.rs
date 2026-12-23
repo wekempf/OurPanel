@@ -100,7 +100,7 @@ pub async fn installed(
     telemetry: Telemetry,
 ) -> Router {
     let provider = calendar_provider(&installation, telemetry.clone()).await;
-    installed_with_provider(installation, shell, telemetry, provider).await
+    installed_with_provider(installation, shell, telemetry, provider, None).await
 }
 
 pub async fn calendar_provider(
@@ -125,6 +125,7 @@ pub async fn installed_with_provider(
     shell: Release<ApplicationShell>,
     telemetry: Telemetry,
     provider: Arc<crate::application::provider::Provider>,
+    weather: Option<Arc<crate::adapters::weather::Forecast>>,
 ) -> Router {
     let health = super::router(Release::Disabled, telemetry.clone());
     if matches!(shell, Release::Disabled) {
@@ -154,10 +155,15 @@ pub async fn installed_with_provider(
         Ok(path) => themes::Themes::load(path.with_file_name("themes")).await,
         Err(_) => themes::Themes::default(),
     };
-    let app = Router::new()
-        .route("/", dashboard(Page::Today))
-        .route("/settings", dashboard(Page::Settings))
-        .route("/whiteboard", dashboard(Page::Whiteboard))
+    let enabled = weather.is_some();
+    let mut app = Router::new();
+    if let Some(source) = weather {
+        app = app.route("/weather", get(move || async move { Json(source.view()) }));
+    }
+    let app = app
+        .route("/", dashboard(Page::Today, enabled))
+        .route("/settings", dashboard(Page::Settings, enabled))
+        .route("/whiteboard", dashboard(Page::Whiteboard, enabled))
         .route("/panel", get(panel))
         .route("/calendar/events", get(feed))
         .merge(themes::routes(themes))
@@ -230,7 +236,7 @@ async fn panel(
     })
 }
 
-fn dashboard(page: Page) -> axum::routing::MethodRouter {
+fn dashboard(page: Page, weather: bool) -> axum::routing::MethodRouter {
     get(
         move |Extension(state): Extension<Arc<State>>, headers: axum::http::HeaderMap| async move {
             let token = designation(&state, &headers).await?;
@@ -240,6 +246,7 @@ fn dashboard(page: Page) -> axum::routing::MethodRouter {
             let html = Index {
                 page,
                 installed: true,
+                weather,
                 panel: token.is_some(),
             }
             .render()

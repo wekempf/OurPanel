@@ -80,13 +80,13 @@ A manual choice takes precedence for the rest of that displayed date and becomes
 
 ### Weather and idle display
 
-The planned Christmas proof of concept pairs the existing clock with a compact weather button, for example **☂ 12° · Light rain**. Keep the touch target generous even when space requires a shorter label. Give it an accessible name including the condition, temperature and unit. This is the sole entry to weather details; do not add a navigation item. Closing the panel restores focus and leaves the calendar position or drawing intact. Distinguish stale or unavailable observations from current conditions.
+An optional [Open-Meteo configuration](bootstrap.md#optional-weather) pairs the existing clock with a compact weather button, for example **☂ 12° · Light rain**. Keep the touch target generous even when space requires a shorter label. Give it an accessible name including the condition, temperature and unit. This is the sole entry to weather details; do not add a navigation item. Closing the panel restores focus and leaves the calendar position or drawing intact. Distinguish stale or unavailable observations from current conditions.
 
-Prove that a theme can respond to changing conditions without executable theme code. Give CSS only the display state it needs, not coordinates, credentials or provider responses. Examples include wind-blown snow drifting in from an edge, raindrops tracing the margins or a leaf crossing the display in a gust. Keep text legible and the clock, calendar and drawing usable without effects.
+**Deferred: idle animation.** Prove that a theme can respond to changing conditions without executable theme code. Give CSS only the display state it needs, not coordinates, credentials or provider responses. Examples include wind-blown snow drifting in from an edge, raindrops tracing the margins or a leaf crossing the display in a gust. Keep text legible and the clock, calendar and drawing usable without effects.
 
 After roughly three to four minutes without direct interaction, allow a short, non-interactive effect. Never start during a held gesture, drawing or an open dialog. Stop on the first input without consuming it, respect reduced motion and skip hidden or sleeping displays. A background refresh is not user input. Treat presence separately from interaction: someone standing nearby may be watching without touching the panel. A future idle photo display takes precedence over weather effects and does not reset the inactivity clock.
 
-Weather sourcing, the versioned CSS interface and exact idle timing are open decisions (A16). The proof can exercise simulated conditions independently of live provider access; report live and simulated verification separately.
+The server requests current modeled conditions every 15 minutes using an approximate operator-supplied location, with one shared cache and the standard outbound policy. The browser polls only the local endpoint while visible. Report simulated and live verification separately. The versioned CSS interface and exact idle timing remain open for the later animation deliverable.
 
 ### Functional design and dependency rejection
 

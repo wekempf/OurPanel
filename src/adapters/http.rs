@@ -26,6 +26,7 @@ use axum::{
 #[template(path = "index.html")]
 struct Index {
     installed: bool,
+    weather: bool,
     panel: bool,
     page: Page,
 }
@@ -140,6 +141,7 @@ fn index(page: Page) -> Result<Html<String>, StatusCode> {
     Index {
         page,
         installed: false,
+        weather: false,
         panel: false,
     }
     .render()
