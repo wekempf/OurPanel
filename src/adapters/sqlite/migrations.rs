@@ -23,6 +23,10 @@ pub const SCHEMA: Schema = Schema::new(&[
     include_str!("migrations/0011_calendar_cache.sql"),
     include_str!("migrations/0012_pictures.sql"),
     include_str!("migrations/0013_tasks.sql"),
+    include_str!("migrations/0014_calendar_art.sql"),
+    include_str!("migrations/0015_events.sql"),
+    include_str!("migrations/0016_photos.sql"),
+    include_str!("migrations/0017_personal_icloud.sql"),
 ]);
 
 #[derive(Clone, Copy)]

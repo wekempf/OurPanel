@@ -1,0 +1,36 @@
+<div id="day-panel" role="tabpanel" aria-labelledby="day-tab" data-art-editor hidden>
+  <p data-art-context></p>
+  <form data-art-form>
+    <fieldset data-art-fields>
+      <label data-saved-row>Household schedule<select name="saved"></select></label>
+      <label data-scope-row>Apply to<select name="scope"><option value="one">This occurrence</option><option value="all">Entire series</option></select></label>
+      <div data-date-options>
+        <div class="art-row">
+          <label>First day<input type="date" name="first" required></label>
+          <label>Through (inclusive)<input type="date" name="through" required></label>
+        </div>
+        <div class="art-row">
+          <label>Repeat<select name="frequency">
+            <option value="">Does not repeat</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option>
+            <option value="MONTHLY">Monthly</option><option value="YEARLY">Yearly</option><option value="custom">Custom iCalendar</option>
+          </select></label>
+          <label data-interval>Every (interval)<input type="number" name="interval" min="1" max="999" value="1" required></label>
+        </div>
+        <fieldset data-weekdays><legend>On these days</legend></fieldset>
+        <div class="art-row" data-end>
+          <label>Ends<select name="ends"><option value="">Never</option><option value="COUNT">After occurrences</option><option value="UNTIL">On date</option></select></label>
+          <label data-count>Occurrences<input type="number" name="times" min="1" max="99999" required></label>
+          <label data-until>Last start<input type="date" name="until" required></label>
+        </div>
+        <label data-custom>iCalendar date rules<textarea name="custom" rows="4" maxlength="1024" required spellcheck="false" placeholder="RRULE:FREQ=WEEKLY;BYDAY=MO,WE,FR"></textarea>
+          <small>One RRULE and optional RDATE or EXDATE lines, e.g. EXDATE:20270531. The first day is included unless excluded.</small>
+        </label>
+      </div>
+      <label>Theme<select name="theme"></select></label>
+      <fieldset class="art-icons"><legend>Icon</legend><div data-icon-grid></div></fieldset>
+      <small data-art-hint></small>
+    </fieldset>
+    <button type="button" data-art-remove hidden>Remove customization</button>
+  </form>
+  <p data-art-status role="status"></p>
+</div>

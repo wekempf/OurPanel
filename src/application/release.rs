@@ -2,6 +2,10 @@
 pub const APPLICATION_SHELL: &str = "application_shell";
 pub const WEATHER: &str = "weather";
 pub const TASKS: &str = "tasks";
+pub const DECORATIONS: &str = "calendar_editing";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CalendarDecorations;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HouseholdTasks;
@@ -33,10 +37,11 @@ pub struct ReleaseDecisions {
     pub application_shell: Release<ApplicationShell>,
     pub weather: Release<Weather>,
     pub tasks: Release<HouseholdTasks>,
+    pub decorations: Release<CalendarDecorations>,
 }
 
 impl ReleaseDecisions {
-    pub fn states(self) -> [(&'static str, bool); 3] {
+    pub fn states(self) -> [(&'static str, bool); 4] {
         [
             (
                 APPLICATION_SHELL,
@@ -44,6 +49,7 @@ impl ReleaseDecisions {
             ),
             (WEATHER, matches!(self.weather, Release::Enabled(_))),
             (TASKS, matches!(self.tasks, Release::Enabled(_))),
+            (DECORATIONS, matches!(self.decorations, Release::Enabled(_))),
         ]
     }
 }

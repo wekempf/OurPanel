@@ -3,3 +3,7 @@ name = "Christmas"
 author = "OurPanel"
 version = "1.0.0"
 api_version = 1
+
+[icons]
+tree = "Christmas tree"
+santa-hat = "Santa hat"

@@ -14,6 +14,8 @@ export function mountIdentity() {
   let pending = false
   let timer = 0
   function show(user?: Identity) {
+    document.body.toggleAttribute('data-signed-in', !!user)
+    if (!user) document.querySelector<HTMLDialogElement>('[data-appointment][open][data-member]')?.close()
     void picture(user)
     link.title = user ? 'My Account' : 'Sign in'
     link.setAttribute('aria-label', user?.elevated ? 'My Account · Administrator access active' : link.title)

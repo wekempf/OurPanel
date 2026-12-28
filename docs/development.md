@@ -116,7 +116,7 @@ The executable reads **`toggles.toml` alongside the executable**, not from the w
 
 | Startup input | Result |
 |---|---|
-| No file | Enable every release toggle, including new ones. Intended for native development. |
+| No file | Enable the shell, weather and tasks. Calendar editing and decorations require explicit opt-in. |
 | Present file | Enable only entries explicitly set to `true`. An empty file or empty `[release]` disables everything. |
 | Unreadable file, dangling link, non-file, malformed TOML, unknown section or key, non-boolean value | Fail before binding the HTTP listener. Diagnostics exclude file contents and unknown names. |
 
@@ -128,6 +128,8 @@ application_shell = true
 weather = true
 tasks = true
 ```
+
+`calendar_editing = true` under `[release]` with `application_shell = true` enables installed household schedules, annotations, local calendars and **real writes to a connected Family Calendar**, including signed-out registered panels. Keep other desired flags explicit. Use `mise run demo` for review: its CalDAV service is disposable and isolated, including PUT and DELETE. Do not enable on a live calendar before provider verification. Remove the gate only after provider and household acceptance. Schemas 14–15, top-level package discovery and separate browser default/temporary controls are independent of this gate.
 
 `tasks` enables the shared Tasks & Chores page, navigation and API on installed dashboards only. It is suppressed when `application_shell` is off. Remove the gate after household acceptance. The SQLite migration runs regardless of the toggle.
 

@@ -13,7 +13,7 @@ try {
   document.documentElement.dataset.mode = mode === 'night' || (mode !== 'day' && (hour < 7 || hour >= 19)) ? 'night' : 'day'
 } catch { /* Local preferences are optional. */ }
 async function request(step: unknown) {
-  const response = await fetch('/enroll/claim', { method: 'POST', mode: 'same-origin', redirect: 'error',
+  const response = await fetch('/enroll/claim', { method: 'POST', mode: 'same-origin', redirect: 'error', referrerPolicy: 'strict-origin',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify({ token, step }), signal: AbortSignal.timeout(30000) })
   if (!response.ok) throw new EnrollmentError(await response.text() || 'Reopen your original link and try again.')
   if (response.status === 204) { field('secret').value = ''; location.replace('/account'); return }

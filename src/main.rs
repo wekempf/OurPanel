@@ -228,6 +228,7 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
                     calendar,
                     weather.clone(),
                     decisions.tasks,
+                    decisions.decorations,
                 )
                 .await
             } else {

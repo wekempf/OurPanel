@@ -78,6 +78,31 @@ async fn switching_rejects_a_late_response_and_disconnect_erases_cached_content(
 }
 
 #[tokio::test]
+async fn a_provider_edit_expires_day_and_month_without_discarding_the_last_good_events() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = SCHEMA.create(&dir.path().join("panel.db")).await.unwrap();
+    connect(&db, 0).await;
+    let day = Period::parse("2027-01-04", "2027-01-05", "UTC".into()).unwrap();
+    let month = Period::parse("2027-01-01", "2027-02-01", "Europe/Paris".into()).unwrap();
+    let data = serde_json::json!([{"title":10_usize.fake::<String>()}]).to_string();
+    for period in [day.clone(), month.clone()] {
+        db.save_refresh(period, 1, 100, Refresh::Complete(data.clone()))
+            .await
+            .unwrap();
+    }
+
+    db.expire_calendar_windows(1).await.unwrap();
+
+    for period in [day, month] {
+        let cached = db.cached(&period).await.unwrap().unwrap();
+        assert_eq!(
+            (cached.attempted, cached.successful, cached.events.as_ref()),
+            (Some(0), Some(100), Some(&data))
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_successful_empty_report_removes_deleted_events_only_from_its_window() {
     let dir = tempfile::tempdir().unwrap();
     let db = SCHEMA.create(&dir.path().join("panel.db")).await.unwrap();

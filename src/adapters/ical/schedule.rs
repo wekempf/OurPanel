@@ -16,14 +16,10 @@ pub(super) fn describe(lines: &[String]) -> Parsed<String> {
             .find(|(k, _)| *k == key)
             .map(|(_, v)| v)
     };
-    // This adapter handles household schedules, not sub-day expansion.
-    if ["BYSECOND", "BYMINUTE", "BYHOUR"]
-        .iter()
-        .any(|key| field(key).is_some())
-    {
-        return Err(Invalid::Rule);
-    }
     let unit = match field("FREQ") {
+        Some("SECONDLY") => "second",
+        Some("MINUTELY") => "minute",
+        Some("HOURLY") => "hour",
         Some("DAILY") => "day",
         Some("WEEKLY") => "week",
         Some("MONTHLY") => "month",
@@ -47,6 +43,20 @@ pub(super) fn describe(lines: &[String]) -> Parsed<String> {
     if let Some(days) = field("BYMONTHDAY") {
         summary.push_str(" on day ");
         summary.push_str(days);
+    }
+    for (key, label) in [
+        ("BYHOUR", "hours"),
+        ("BYMINUTE", "minutes"),
+        ("BYSECOND", "seconds"),
+        ("BYMONTH", "months"),
+        ("BYWEEKNO", "weeks"),
+        ("BYYEARDAY", "days of year"),
+        ("BYSETPOS", "positions"),
+        ("UNTIL", "until"),
+    ] {
+        if let Some(value) = field(key) {
+            summary.push_str(&format!(" · {label} {value}"));
+        }
     }
     if let Some(count) = field("COUNT") {
         summary.push_str(&format!(" · {count} occurrences"));

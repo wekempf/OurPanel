@@ -1,0 +1,31 @@
+[data-appointment], [data-personal] { width: min(37rem, 96vw); max-height: 93dvh; padding: clamp(.85rem, 3vw, 1.6rem); overscroll-behavior: contain; }
+.calendar :is([data-appointment], [data-personal]) form, [data-inputs], [data-repeat-fields] { display: grid; grid-template-columns: minmax(0,1fr); gap: .8rem; align-items: stretch; border: 0; min-width: 0; padding: 0; margin: 0; }
+.calendar .event-pair { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
+[data-inputs] small, [data-personal] small, [data-event-source] { color: var(--quiet); }
+.calendar [data-art-form] .check-line:not([hidden]) { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
+.check-line input { width: 1.35rem; height: 1.35rem; accent-color: var(--accent); }
+[data-practice-days] { display: grid; grid-template-columns: repeat(auto-fit,minmax(3.5rem,1fr)); gap: .25rem; }
+.calendar [data-practice-days] label { padding: .5rem .1rem; justify-items: center; border-radius: .75rem; background: var(--tint); }
+[data-practice-days] input { width: 1.2rem; height: 1.2rem; accent-color: var(--accent); }
+[data-practice-days] label:has(:checked) { background: var(--accent); color: var(--on-accent); }
+.calendar [data-appointment] button, .calendar [data-personal] button { padding-inline: .85rem; background: var(--tint); color: var(--accent); }
+.calendar button:is([data-commit-event],[data-personal] [type=submit]) { background: var(--accent); color: var(--on-accent); }
+.calendar [data-delete-event] { margin-right: auto; }
+.calendar [data-event-status]:empty { display: none; }
+.calendar [data-event-status]:not(:empty) { padding: .6rem; border-left: .3rem solid var(--accent); background: var(--tint); }
+.calendar [data-appointment][open] { display: flex; flex-direction: column; overflow: hidden; gap: .5rem; height: min(60rem, 96dvh); max-height: 96dvh; }
+[data-appointment] .editor-content { flex: 1; min-height: 0; overflow-y: auto; padding: .25rem; overscroll-behavior: contain; }
+.calendar [data-appointment] .art-actions { margin: 0; }
+[data-editor-tabs] { display: flex; gap: .25rem; padding: .2rem; border-radius: 2rem; background: var(--tint); }
+.calendar [data-editor-tabs] button { flex: 1; background: transparent; font-weight: 600; }
+.calendar [data-editor-tabs] [aria-selected=true] { color: var(--on-accent); background: var(--accent); }
+.calendar [data-appointment] [data-event-status] { font-size: .9em; overflow: auto; max-height: 18dvh; margin: 0; }
+@media (max-height: 450px) {
+  .calendar [data-appointment][open] { padding: .5rem; gap: .2rem; }
+  .calendar [data-appointment] .art-heading { display: none; }
+}
+@media (max-width: 390px) {
+  .calendar [data-appointment] .art-actions { gap: .25rem; }
+  .calendar [data-appointment] .art-actions button { padding-inline: .6rem; }
+}
+.calendar [hidden] { display: none !important; }

@@ -20,6 +20,15 @@ let updateTasks: ((zone: string, today: string) => void) | undefined
 let updateCalendar: ((zone: string, today: string) => void) | undefined
 let timer: number
 
+const compactHeader = matchMedia('(width < 35rem), (height < 26rem) and (width < 60rem)')
+function displayDate(now: Date) {
+  const length = compactHeader.matches ? 'short' : 'long'
+  date.textContent = new Intl.DateTimeFormat(undefined, {
+    timeZone: zone, weekday: length, month: length, day: 'numeric',
+  }).format(now)
+}
+compactHeader.addEventListener('change', () => displayDate(new Date()))
+
 function refresh() {
   const now = new Date()
   zone = displayZone(now)
@@ -27,14 +36,12 @@ function refresh() {
   today = localDay(now, zone)
   const hour = new Intl.DateTimeFormat('en', { timeZone: zone, hourCycle: 'h23', hour: 'numeric' })
   document.documentElement.dataset.mode = effectiveMode(choice, Number(hour.format(now)))
-  themeDay(today)
+  themeDay(today, zone)
   for (const button of document.querySelectorAll<HTMLElement>('[data-choice]')) {
     button.setAttribute('aria-pressed', String(button.dataset.choice === choice))
   }
   clock.textContent = localTime(now, zone)
-  date.textContent = new Intl.DateTimeFormat(undefined, {
-    timeZone: zone, weekday: 'long', month: 'long', day: 'numeric',
-  }).format(now)
+  displayDate(now)
   updateCalendar?.(zone, today)
   updateTasks?.(zone, today)
   clock.dateTime = date.dateTime = now.toISOString()

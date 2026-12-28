@@ -195,6 +195,7 @@ async fn details(
         .sessions
         .authorize(&session, Requirement::Users, None, time()?)
         .is_ok();
+    result["calendars"] = json!(state.decorations && state.provider.available());
     result["user"] = json!({
         "elevated":elevated,
         "owner":account.id.url_segment(),"picture":db.picture_revision(account.id).await.map_err(|_|BUSY)?,

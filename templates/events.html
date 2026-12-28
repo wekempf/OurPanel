@@ -1,0 +1,42 @@
+<dialog data-appointment aria-labelledby="appointment-title">
+  <div class="art-heading"><h2 id="appointment-title">Add event</h2><button type="button" data-dismiss aria-label="Close event editor">×</button></div>
+  <div role="tablist" aria-label="Calendar editor" data-editor-tabs>
+    <button type="button" role="tab" id="event-tab" aria-controls="event-panel">Event</button>
+    <button type="button" role="tab" id="day-tab" aria-controls="day-panel">Day</button>
+  </div>
+  <div class="editor-content">
+  <form id="event-panel" role="tabpanel" aria-labelledby="event-tab" data-event-form data-art-form autocomplete="off">
+    <fieldset data-inputs>
+      <div class="event-pair"><label>Calendar<select name="destination" required></select></label><button type="button" data-manage>My calendars</button></div>
+      <small data-audience></small>
+      <label>Title<input name="summary" required maxlength="240" placeholder="What’s happening?"></label>
+      <label class="check-line"><input name="allDay" type="checkbox">All day</label>
+      <div class="event-pair"><label>Starts<input name="startDay" type="date" required></label><label data-clock>Start time<input name="startClock" type="time" step="1"></label></div>
+      <div class="event-pair"><label>Ends (inclusive date)<input name="endDay" type="date" required></label><label data-clock>End time<input name="endClock" type="time" step="1"></label></div>
+      <label data-clock>Time zone<select name="eventZone"></select></label>
+      <div data-repeat-fields>
+        <div class="event-pair"><label>Repeats<select name="cadence"><option value="">Does not repeat</option><option value="DAILY">Daily</option><option value="WEEKLY">Weekly</option><option value="MONTHLY">Monthly</option><option value="YEARLY">Yearly</option><option value="custom">Custom iCalendar rule</option></select></label><label data-basic>Every (interval)<input type="number" name="every" min="1" max="999" value="1"></label></div>
+        <div data-practice-days></div>
+        <div class="event-pair" data-basic><label>Repeat ends<select name="stop"><option value="">Never</option><option value="COUNT">After occurrences</option><option value="UNTIL">On date</option></select></label><label data-times>Occurrences<input name="amount" type="number" min="1" max="99999" value="10"></label><label data-last>Last start<input type="date" name="last"></label></div>
+        <label data-advanced>iCalendar RRULE<textarea name="rrule" maxlength="1024" placeholder="RRULE:FREQ=MONTHLY;BYDAY=-1FR"></textarea></label>
+      </div>
+      <fieldset data-icon-choice><legend>Event icon</legend><div data-icon-grid></div></fieldset>
+      <label>Location<input name="place" maxlength="512"></label>
+      <label>Notes<textarea name="notes" rows="3" maxlength="4096"></textarea></label>
+    </fieldset>
+  </form>
+  {% include "decorations.html" %}
+  </div>
+  <p role="status" data-event-status></p>
+  <div class="art-actions"><button type="button" data-delete-event>Delete</button><button type="button" data-cancel-event>Cancel</button><button type="button" data-commit-event class="art-save">Save</button></div>
+</dialog>
+<dialog data-personal aria-labelledby="personal-title">
+  <div class="art-heading"><h2 id="personal-title">My calendars</h2><button type="button" data-close-owner aria-label="Close calendars">×</button></div>
+  <form data-art-form autocomplete="off">
+    <label>Personal calendar<select name="owned"></select></label>
+    <label>Name<input name="calendarName" required maxlength="64"></label>
+    <label class="check-line"><input type="checkbox" name="shared">Share with household</label>
+    <small>Shared events, including notes and locations, are visible to everyone on the dashboard. Only you can edit them.</small>
+    <p role="status"></p><div class="art-actions"><button type="submit">Save calendar</button></div>
+  </form>
+</dialog>

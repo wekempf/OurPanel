@@ -7,6 +7,7 @@ use test_that::prelude::*;
 fn event(when: When) -> Event {
     let (title, location, description, recurring) = Faker.fake();
     Event {
+        source: None,
         recurrence: if recurring {
             Recurrence::Weekly(Weekday::Monday)
         } else {

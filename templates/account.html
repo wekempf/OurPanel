@@ -44,6 +44,18 @@
     </form>
     <button type="button" id="logout">Sign out</button>
     <button type="button" id="admin" hidden>Administration</button>
+    <details hidden id="my-calendars"><summary>Calendars</summary>
+      <p>Family is already included. Personal iCloud calendars are private unless you share them. To reuse the Family login, its owner can link it in Administration → Family calendar.</p>
+      <button type="button" id="find-calendars">Choose iCloud calendars</button>
+      <form hidden id="personal-login" method="post" autocomplete="off">
+        <label>Apple Account<input id="personal-apple" type="email" required maxlength="320"></label>
+        <label>Apple app-specific password<input id="personal-key" type="password" required maxlength="1024" autocomplete="off"></label>
+        <button>Find calendars</button>
+      </form>
+      <form hidden id="select-calendars" method="post"><div id="icloud-choices"></div><button class="primary">Save calendars</button></form>
+      <button hidden id="unlink-icloud" type="button">Disconnect my iCloud calendars</button>
+      <p role="status" id="personal-status"></p>
+    </details>
     <h2>Account security</h2>
     <p id="verify-help">Confirm it’s you before changing sign-in methods or signing out other devices.</p>
   </section>
@@ -99,7 +111,8 @@
       <p id="calendar-state" role="status"></p>
       <button id="calendar-status" type="button">Check connection settings</button>
       <div id="calendar-actions" hidden>
-        <p>OurPanel reads one iCloud calendar. Everyone using the household dashboard can see its events.</p>
+        <p>Everyone using the household dashboard can see the Family calendar. Replacing or removing this login also disconnects personal calendars linked to it.</p>
+        <button id="link-family" type="button" hidden>Link this iCloud login to My Account</button>
         <button id="calendar-saved" type="button" hidden>Test saved account and choose calendar</button>
         <form id="calendar-login" method="post" autocomplete="off">
           <label>Apple Account email<input id="apple-account" type="email" maxlength="512" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>

@@ -41,7 +41,9 @@ fn provider(error: outbound::Error) -> Error {
     }
 }
 
+pub(crate) mod personal;
 struct Draft {
+    personal: Option<personal::Binding>,
     created: Instant,
     ticket: Uuid,
     revision: i64,
@@ -138,6 +140,7 @@ impl Provider {
             drafts.insert(
                 key,
                 Draft {
+                    personal: None,
                     created: Instant::now(),
                     ticket,
                     revision,
@@ -161,7 +164,7 @@ impl Provider {
             .map_err(|_| Error::Capacity)?
             .remove(&key)
             .ok_or(Error::Stale)?;
-        if draft.ticket.to_string() != ticket {
+        if draft.personal.is_some() || draft.ticket.to_string() != ticket {
             return Err(Error::Stale);
         }
         let choice = draft.choices.get(index).ok_or(Error::Invalid)?;

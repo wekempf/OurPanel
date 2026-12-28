@@ -90,7 +90,9 @@ pub struct ICloud {
     connection: Connection,
 }
 
+pub(super) mod write;
 enum Request {
+    Privileges,
     Property(Discovery),
     List,
     Report(String),
@@ -112,6 +114,12 @@ impl ICloud {
         decode: impl Fn(&Endpoint, &[u8]) -> Result<T, Failure> + Clone + Send + 'static,
     ) -> Result<T, outbound::Error> {
         let (method, depth, body) = match request {
+            Request::Privileges => (
+                "PROPFIND",
+                "0",
+                r#"<propfind xmlns="DAV:"><prop><current-user-privilege-set/></prop></propfind>"#
+                    .to_owned(),
+            ),
             Request::Property(step) => ("PROPFIND", "0", step.request().to_owned()),
             Request::List => ("PROPFIND", "1", LIST_CALENDARS.to_owned()),
             Request::Report(xml) => ("REPORT", "1", xml),

@@ -1,10 +1,25 @@
-import { readChoice, selectTheme, type Schedule } from './theme-choice.ts'
+import { readChoice, selectTheme, type Choice } from './theme-choice.ts'
 
 const key = 'ourpanel.display.theme'
 const builtin = { id: 'default', name: 'OurPanel', author: 'Built-in', preview: true }
-type Theme = typeof builtin
-type Catalog = { themes: Record<string, Theme>, schedule: Schedule, warnings: number }
-let catalog: Catalog = { themes: {}, schedule: {}, warnings: 0 }
+type Theme = typeof builtin & { icons?: Record<string, string> }
+type Catalog = { themes: Record<string, Theme>, symbols: [string, string, string][], warnings: number }
+let catalog: Catalog = { themes: {}, symbols: [], warnings: 0 }
+let scheduled: string | undefined
+let zone = ''
+let scheduleRequest: AbortController | undefined
+let scheduleFailed = false
+export const themeChoices = () => [builtin, ...Object.values(catalog.themes)]
+export function icons() {
+  const list = new Map<string, { name: string; symbol?: string; image?: string }>()
+  for (const [key, name, symbol] of catalog.symbols) list.set(`default:${key}`, { name, symbol })
+  for (const theme of Object.values(catalog.themes)) {
+    for (const [key, name] of Object.entries(theme.icons ?? {})) {
+      list.set(`${theme.id}:${key}`, { name, image: `/themes/${theme.id}/${key}.webp` })
+    }
+  }
+  return list
+}
 let choice = readChoice(null)
 let today = ''
 let selected: string | undefined
@@ -27,7 +42,8 @@ window.addEventListener('storage', event => {
 
 function describe() {
   if (!settings) return
-  const { id, reason } = selectTheme(today, choice, catalog.schedule)
+  const { id, reason } = selectTheme(today, choice, scheduled)
+  settings.querySelector<HTMLButtonElement>('[data-resume]')!.hidden = !choice.temporary || today > choice.temporary.through
   const preferred = Object.hasOwn(catalog.themes, choice.id) ? choice.id : builtin.id
   for (const button of settings.querySelectorAll<HTMLButtonElement>('[data-theme-id]')) {
     button.setAttribute('aria-pressed', String(button.value === preferred))
@@ -38,13 +54,13 @@ function describe() {
   active.textContent = recovery ? 'Using OurPanel · Recovery mode' :
     failed ? 'Using OurPanel · Theme unavailable' : `Active: ${theme.name} · ${reason}`
   const warning = settings.querySelector<HTMLElement>('[data-warning]')!
-  warning.hidden = !unavailable && !catalog.warnings
-  warning.textContent = unavailable ? 'Couldn’t refresh themes. Reopen Settings to try again.' :
+  warning.hidden = !unavailable && !catalog.warnings && !scheduleFailed
+  warning.textContent = scheduleFailed ? 'Couldn’t refresh today’s schedule.' : unavailable ? 'Couldn’t refresh themes. Reopen Settings to try again.' :
     'Some theme packages or schedules couldn’t be loaded. Check the installation.'
 }
 
 function apply(force = false) {
-  const { id } = selectTheme(today, choice, catalog.schedule)
+  const { id } = selectTheme(today, choice, scheduled)
   if (!force && selected === id) { describe(); return }
   selected = id
   sheet?.remove()
@@ -66,7 +82,27 @@ function apply(force = false) {
   describe()
 }
 
+function save(next: Choice) {
+  recovery = false
+  choice = next
+  const value = next.temporary ? `${next.id}:${next.temporary.id}:${next.temporary.through}` : next.id
+  try { localStorage.setItem(key, value) } catch { /* Session-only preference. */ }
+  apply(true)
+}
+
 function cards(root: HTMLElement) {
+  const temporary = root.querySelector<HTMLSelectElement>('[data-temporary]')!
+  const through = root.querySelector<HTMLInputElement>('[data-through]')!
+  temporary.replaceChildren(...themeChoices().map(theme => new Option(theme.name, theme.id)))
+  through.min = today
+  const active = choice.temporary && choice.temporary.through >= today ? choice.temporary : undefined
+  temporary.value = active?.id ?? 'default'
+  through.value = active?.through ?? today
+  root.querySelector<HTMLFormElement>('.temporary-theme')!.onsubmit = event => {
+    event.preventDefault()
+    save({ id: choice.id, temporary: { id: temporary.value, through: through.value } })
+  }
+  root.querySelector<HTMLButtonElement>('[data-resume]')!.onclick = () => save({ id: choice.id })
   const grid = root.querySelector('.theme-grid')!
   const themes = Object.values(catalog.themes).sort((a, b) => a.name.localeCompare(b.name))
   grid.replaceChildren(...[builtin, ...themes].map(theme => {
@@ -87,12 +123,7 @@ function cards(root: HTMLElement) {
     const author = document.createElement('small')
     author.textContent = theme.author
     card.append(preview, name, author)
-    card.addEventListener('click', () => {
-      recovery = false
-      choice = { id: theme.id, date: today }
-      try { localStorage.setItem(key, `${theme.id}:${today}`) } catch { /* Session-only preference. */ }
-      apply(true)
-    })
+    card.addEventListener('click', () => save({ ...choice, id: theme.id }))
     return card
   }))
 }
@@ -110,6 +141,7 @@ async function discover(openingSettings: boolean) {
     const result: Catalog = await response.json()
     if (controller.signal.aborted) return
     catalog = result
+    document.dispatchEvent(new Event('ourpanel:catalog'))
     unavailable = false
     if (settings && openingSettings) cards(settings)
     apply(true)
@@ -120,10 +152,39 @@ async function discover(openingSettings: boolean) {
   }
 }
 
-export function themeDay(day: string) {
-  if (today === day) return
-  today = day
-  apply()
+export async function refreshSchedule() {
+  if (!document.body.hasAttribute('data-decorations') || !today || document.hidden) return
+  scheduleRequest?.abort()
+  const controller = scheduleRequest = new AbortController()
+  const tomorrow = new Date(`${today}T00:00:00Z`)
+  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
+  const params = new URLSearchParams({ start: today, end: tomorrow.toISOString().slice(0, 10), zone })
+  try {
+    const response = await fetch(`/calendar/appearance?${params}`, {
+      headers: { 'X-OurPanel-Calendar': '1' }, cache: 'no-store', redirect: 'error',
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10000)]),
+    })
+    if (!response.ok) throw new Error()
+    const days = await response.json()
+    if (controller.signal.aborted) return
+    scheduled = days[today]?.theme
+    scheduleFailed = false
+    apply()
+  } catch {
+    if (!controller.signal.aborted) { scheduleFailed = true; describe() }
+  }
+}
+
+export function themeDay(day: string, displayZone: string) {
+  if (today !== day || zone !== displayZone) {
+    today = day
+    zone = displayZone
+    scheduled = undefined
+    if (choice.temporary && today > choice.temporary.through) save({ id: choice.id })
+    if (settings) settings.querySelector<HTMLInputElement>('[data-through]')!.min = today
+    apply()
+  }
+  void refreshSchedule()
 }
 
 export function mountThemes(root: HTMLElement | null, signal: AbortSignal) {

@@ -2,48 +2,42 @@ import { deepStrictEqual, strictEqual } from 'node:assert'
 import { test } from 'node:test'
 import { readChoice, selectTheme } from '../assets/theme-choice.ts'
 
-test('a new browser prefers the built-in theme without a manual override', () => {
-  const choice = readChoice(null)
-
-  deepStrictEqual(choice, { id: 'default', date: '' })
+test('a new browser defaults to the built-in theme', () => {
+  deepStrictEqual(readChoice(null), { id: 'default' })
 })
 
 test('invalid saved theme identifiers cannot become asset paths', () => {
-  const choice = readChoice('../outside:2026-04-01')
+  const choice = readChoice('../outside:../../oops:2027-01-01')
 
-  strictEqual(choice.id, 'default')
+  strictEqual(selectTheme('2027-01-01', choice).id, 'default')
 })
 
-test('a manual choice wins even on a scheduled day', () => {
+test('an existing permanent preference survives the storage format change', () => {
   const choice = readChoice('beach:2026-04-01')
-  const schedule = { '04': 'rain', '04-01': 'spring' }
 
-  const active = selectTheme('2026-04-01', choice, schedule)
-
-  deepStrictEqual(active, { id: 'beach', reason: 'Chosen today' })
+  deepStrictEqual(choice, { id: 'beach' })
 })
 
-test('at midnight a scheduled day overrides the month and yesterday’s manual choice', () => {
-  const choice = readChoice('beach:2026-03-31')
-  const schedule = { '04': 'rain', '04-01': 'spring' }
+test('a temporary theme wins through its last display day', () => {
+  const choice = readChoice('beach:rain:2026-04-01')
 
-  const active = selectTheme('2026-04-01', choice, schedule)
+  const active = selectTheme('2026-04-01', choice, 'spring')
+
+  deepStrictEqual(active, { id: 'rain', reason: 'Temporary through 2026-04-01' })
+})
+
+test('at midnight the household schedule takes over', () => {
+  const choice = readChoice('beach:rain:2026-03-31')
+
+  const active = selectTheme('2026-04-01', choice, 'spring')
 
   deepStrictEqual(active, { id: 'spring', reason: 'Scheduled for today' })
 })
 
-test('the monthly theme returns after a special day', () => {
-  const schedule = { '04': 'rain', '04-01': 'spring' }
+test('an expired Christmas override never becomes the fallback', () => {
+  const choice = readChoice('default:christmas:2026-12-25')
 
-  const active = selectTheme('2026-04-02', readChoice(null), schedule)
+  const active = selectTheme('2026-12-26', choice)
 
-  deepStrictEqual(active, { id: 'rain', reason: 'Scheduled this month' })
-})
-
-test('a manual choice remains the preference after the scheduled month ends', () => {
-  const choice = readChoice('beach:2026-04-01')
-
-  const active = selectTheme('2027-01-01', choice, { '04': 'rain' })
-
-  deepStrictEqual(active, { id: 'beach', reason: 'Preferred theme' })
+  deepStrictEqual(active, { id: 'default', reason: 'Default theme' })
 })

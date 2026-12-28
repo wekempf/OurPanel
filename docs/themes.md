@@ -12,17 +12,13 @@ themes/
 │   ├── theme.toml
 │   ├── theme.css
 │   └── preview.webp
-├── April/
-│   └── Spring/
-│       ├── theme.toml
-│       └── theme.css
-└── April-15/
-    └── Coast -> ../Coast
+└── Spring/
+    ├── theme.toml
+    └── theme.css
 ```
 
-- Ordinary top-level folders are manual choices. Full English month names and `Month-Day` names (e.g. `April-5` or `April-05`) are reserved for **schedule directories**. Use real directories for these containers. Copy a package into one or link a child directory to a package. Symlink targets must also be visible inside the container. February 29 applies only in leap years.
-- The picker includes every valid package, even those installed only for a schedule. Copies and links with the same ID represent one theme. Keep copies identical; the first package encountered in sorted directory order supplies the assets. More than one distinct ID for one date or month leaves that slot unassigned and produces a warning in Settings.
-- Selecting a theme, including the built-in one, sets the persistent preference and overrides the schedule for the rest of the displayed date. On any other date, try day, then month, then preference. Without a preference use the built-in theme. The existing clock tick, wake and timezone change handlers reevaluate the date in the effective display zone without polling or reloading the page.
+- Only direct children of `themes/` are packages. Copies or links with the same ID share the first package in sorted directory order. Link targets must be visible inside the container. Directory names never schedule themes. **Upgrading:** move nested packages to the top level and recreate schedules in OurPanel. There is no automatic directory import.
+- The default and temporary override belong to this browser. Existing preferences become defaults. A temporary choice wins through the selected date in the display zone, then the household schedule resumes. Without a schedule, use the default. A permanent default can be changed without ending a temporary override.
 - The shared in-memory catalog is built at startup when the shell is enabled. Browsers initially fetch the catalog, then request it again on entering Settings. Settings rescans if the last scan was at least five minutes ago. An unknown requested ID or missing package stylesheet triggers one immediate rescan and lookup retry. Overlapping scans share work. Other open devices do not receive pushes.
 - Remove the package and aliases to uninstall. If a theme cannot load, the built-in appearance remains available. Reopen Settings after the cache interval or restart the server to rediscover packages. For recovery from a broken stylesheet, open `/?theme=default` and select the built-in theme in Settings. Opening that URL loads a new document: temporary drawings will be lost.
 
@@ -36,9 +32,14 @@ name = "Coast"
 author = "Example Studio"
 version = "1.0.0"
 api_version = 1
+
+[icons]
+shell = "Seashell"
 ```
 
-Keep the ID stable when renaming folders or releasing updates. Use 1–64 ASCII letters, digits, hyphens or underscores; `default` is reserved. Include a nonempty name, author and version. An optional `preview.webp` (16:9) appears on the Settings card; otherwise the picker draws a placeholder.
+The optional `[icons]` table maps up to 64 stable identifiers to accessible labels. Supply a matching local WebP file (here `shell.webp`) beside the manifest. Any installed package can supply calendar icons regardless of the active theme.
+
+Keep the ID stable when renaming folders or releasing updates. Use 1–64 ASCII letters, digits, hyphens or underscores; `default` and `none` are reserved. Include a nonempty name, author and version. An optional `preview.webp` (16:9) appears on the Settings card; otherwise the picker draws a placeholder.
 
 `theme.css` loads after the embedded defaults. Selectors are unrestricted. The version 1 compatibility surface is `:root`, `:root[data-mode='day']`, `:root[data-mode='night']`, `.scenery`, the typography variables below, `--scene`, `--gap`, `--radius`, `--ink`, `--quiet`, `--accent`, `--on-accent`, `--tint`, `--paper`, `--surface` and `--line`. Other implementation selectors may change. Respect reduced motion and keep focus, controls, contrast and drawing legible in both modes.
 
@@ -69,20 +70,13 @@ Use CSS `@media (orientation: landscape)` to move default navigation to a left r
 
 The [calendar styles](../web/assets/calendar.css) adapt FullCalendar’s Monarch theme to the shell palette. On narrow screens, underlined dates lead to Day view instead of showing clipped event labels. Week scrolls horizontally where seven readable columns do not fit. Expand and restore change the application layout without requesting browser fullscreen.
 
-### Scheduled themes for Christmas
+### Household schedules and calendar icons
 
-The [Christmas](../themes/Christmas), [New Year’s](../themes/New%20Year) and [Birthday](../themes/Birthday) packages include original OurPanel illustrations, day and night palettes, navigation decorations and Settings previews. They use only local WebP files and CSS, with no third-party artwork or additional fonts. Copy any complete package into the executable’s `themes/` directory for manual selection, or use a schedule like this one (January 15 is an example):
+Use `mise run demo` to review this feature. The [calendar editing gate](development.md#release-toggles) also enables event writes. Sign in and use **Customize day** or tap an empty space in Month and select **Day**. Switch between Event and Day without losing either draft. Save applies changes on both tabs. Day settings are shared even if an event is private. A day-only change does not require an event title. Choose a theme, an icon or both. For example, schedule Christmas for December 20–25 and independently choose a Birthday cake for December 23. Use separate rules for different repeats. Saved choices are visible to everyone on the household dashboard.
 
-```text
-themes/
-├── December/Christmas/
-├── January/New Year/
-└── January-15/Birthday/
-```
+**Through** ends the first range (1–366 days inclusive); each repetition covers the same number of days. For three practices a week, start on Monday, leave Through on Monday, select Weekly and check Monday, Wednesday and Friday. End after a count or choose the last permitted start. Advanced date patterns allow one daily, weekly, monthly or yearly `RRULE` plus `RDATE` and `EXDATE` lines, e.g. `RRULE:FREQ=MONTHLY;BYDAY=-1FR`. Annual February 29 skips non-leap years. Date rules do not create events.
 
-Each final directory contains `theme.toml`, `theme.css` and the artwork. The birthday replaces New Year’s for one day. January 16 restores New Year’s and February returns to the preference. To personalize a private copy, change `name` in its manifest and the greeting in `.scenery span::before` in its stylesheet. Use a distinct `id` if installing both versions. Keep private dates, greetings and artwork outside the checkout. The greeting appears only during the page turn, not when reduced motion skips the transition.
-
-Packages are distributed separately from the embedded default. Operators choose which packages to install and schedule. Theme JavaScript is future work; external HTML templates are not planned. Sunset and ambient-light inputs remain future options for automatic day/night selection.
+One-time dates outrank repeats, then the most recently saved choice wins, independently for theme and icon. Event details allow a series choice and a separate occurrence override. Event suggestions fill unset choices, all-day first, then earliest start. Month shows at most one icon per date. **No icon** suppresses automatic selection. Artwork is never written to iCloud.
 
 ## Asset sources
 

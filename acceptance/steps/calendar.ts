@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 
 const { Given, When, Then } = createBdd()
@@ -7,12 +7,30 @@ Given('it is April 1 at 02:30 UTC in 2026', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-04-01T02:30:00Z'))
 })
 
-When('I pin the time zone to Honolulu', async ({ page }) => {
+async function pinHonolulu(page: Page) {
   await expect(page.getByRole('heading', { name: 'April 2026' })).toBeVisible()
   await page.getByRole('button', { name: /^Time zone:/ }).tap()
   const picker = page.getByRole('dialog', { name: 'Time zone' })
   await picker.getByRole('searchbox').fill('Honolulu')
   await picker.getByRole('button', { name: /Pacific\/Honolulu/ }).filter({ hasNotText: '(device)' }).tap()
+}
+
+When('I pin the time zone to Honolulu', async ({ page }) => pinHonolulu(page))
+
+When('I pin the time zone to Honolulu in another tab', async ({ page }) => {
+  const other = await page.context().newPage()
+  try {
+    await other.clock.setFixedTime(await page.evaluate(() => Date.now()))
+    await other.goto(page.url())
+    await pinHonolulu(other)
+  } finally { await other.close() }
+})
+
+Then('the open lesson starts at {string}', async ({ page }, time: string) => {
+  const [start, period] = time.split(' ')
+  const details = page.getByRole('dialog')
+  await expect(details.getByRole('heading', { name: 'Piano lesson' })).toBeVisible()
+  await expect(details.locator('[data-when]')).toHaveText(new RegExp(`, ${start}\\s*–.*${period}$`))
 })
 
 Then('the clock shows 4:30 PM on March 31 and the calendar shows March 2026', async ({ page }) => {

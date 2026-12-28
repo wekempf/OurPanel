@@ -1,9 +1,11 @@
 //! Local SQLite infrastructure. SQL closures belong in adapters, not domain APIs.
 pub mod accounts;
 mod administration;
+pub(crate) mod art;
 mod backup;
 mod cache;
 mod connection;
+pub(crate) mod events;
 mod migrations;
 mod panels;
 mod passkeys;
@@ -11,6 +13,7 @@ mod passwords;
 mod pictures;
 mod sessions;
 mod setup;
+pub(crate) mod subscriptions;
 mod tasks;
 
 use std::{

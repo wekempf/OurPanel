@@ -60,6 +60,20 @@ Schema 11 retains up to 12 recent date-range and timezone projections in SQLite,
 
 A complete read replaces its window, including deletions. Failure and incomplete reads record their own attempt and outcome without advancing the successful sync time or discarding the last complete result. Before the first complete read, usable partial events may be shown with an incomplete warning. Cache age is evaluated on each read. Offline browsing is limited to available windows and still requires a reachable OurPanel server.
 
+## Calendar artwork
+
+Schema 14 adds up to 256 household rules and a shared revision for rejecting stale edits. Rules store display choices, civil schedules or opaque event references separately from replaceable calendar windows. Old projections remain readable; refresh to obtain event identifiers. Disconnecting a source clears its projections, not its artwork rules. Event references depend on the calendar reference, UID and original recurrence identity. Changed identifiers do not automatically reattach. Back up the database before upgrading; older executables cannot open schema 14.
+
+## Local calendar events
+
+Schema 15 adds a shared local Family Calendar, owner-scoped personal calendars and versioned iCalendar resources. Local events, exceptions and icon overrides are authoritative application data, not part of the replaceable provider cache. Up to 23 local calendars (one additional slot reserved for iCloud), 2,048 local series and 4 MiB of local calendar text per installation; individual resources are limited to 64 KiB. Local mutations check destination permissions and expected version within the write transaction. Back up before upgrading. Restoring the database cannot undo changes made at a provider.
+
+## Personal iCloud subscriptions
+
+Schema 16 reserves the household photo table for compatibility with installed trial databases. Schema 17 stores the optional Family login association, independently staged personal secret references and revision-checked calendar selections. Up to 23 local and selected personal calendars combined, plus the connected Family slot. The Family secret stays active when its personal link is removed. Replacing the Family login detaches dependent selections. Independent personal logins retire through the existing cleanup queue. Back up database and secret-store configuration together.
+
+Personal projections use a separate in-memory cache of up to 48 source/range entries, 1 MiB each, refreshed on demand after five minutes. Visibility is checked before projection assembly. Never downgrade an upgraded database in place.
+
 ## Upgrade and backup behavior
 
 Provision an unused database path explicitly. Opening an existing installation never creates a missing file or initializes an empty one. The caller may supply a separate backup root; otherwise the adapter uses `backups/` alongside the database. The [bootstrap configuration](bootstrap.md) accepts `storage.backups`; the server does not yet open the database.

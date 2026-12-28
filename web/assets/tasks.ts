@@ -1,4 +1,4 @@
-import { loadToken } from './session.ts'
+import { loadToken, sameSiteRequest } from './session.ts'
 
 type Cadence = 'once' | 'daily' | 'weekly' | 'monthly'
 type Task = { revision: string; title: string; assignee: string | null; due: string | null; repeat: Cadence }
@@ -165,7 +165,7 @@ export function mountTasks(root: HTMLElement, zone: string, today: string, signa
     try {
       const csrf = await loadToken()
       const result = await fetch('/tasks/data', {
-        method: 'POST', mode: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(12000),
+        method: 'POST', ...sameSiteRequest, signal: AbortSignal.timeout(12000),
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(body),
       })
       if (result.ok) {

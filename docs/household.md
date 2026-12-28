@@ -2,9 +2,25 @@
 
 ## Check the calendar
 
-**Today** shows one shared, read-only calendar. Choose **Month**, **Week** or **Day**. Use the arrows to browse and **Today** to come back. Tap an event to see its time, location, notes and any repeat information. On a small screen, tap a marked date to see the day's events. Make changes in the original calendar, not on the panel.
+**Today** shows the household calendar and any additional calendars visible to you. Choose **Month**, **Week** or **Day**. Use the arrows to browse and **Today** to come back. Tap an event to see its time, location, notes and any repeat information. On a small screen, tap a marked date to see the day's events. Without the calendar editing option, make changes in the original calendar, not on the panel.
 
-The time zone beside the clock controls the displayed day and event times. Tap it to follow this device or choose another zone. The gear opens **Settings** for this browser's appearance. A theme chosen by hand takes priority for the rest of the displayed day.
+### Choose iCloud calendars
+
+With calendar editing enabled, sign in on the home network. If you own the existing Family login, open **Administration → Family calendar** and choose **Link this iCloud login to My Account** once. Exit administration and confirm your identity again if prompted. Linking does not change Family or share additional calendars.
+
+Open **My Account → Calendars → Choose iCloud calendars**. Members connecting separately enter their own Apple Account and an app-specific password here. Check calendars, pick colors and choose **Save calendars**. Leave **Share with household** off for private events. Sharing exposes event details to signed-out viewers but does not grant edits. Removing a selection does not delete events at Apple.
+
+On **Today**, the stacked layers button temporarily shows or hides calendars across Month, Week and Day. Reloading resets this filter. Choose a destination in the event editor; Apple permissions still apply.
+
+### Calendar editing preview
+
+With editing enabled, tap **+** or an empty date or time slot. Check **Calendar** and the audience before saving. Choose **My calendars** to create a private local calendar or share one with everyone on the dashboard. Sharing does not let others edit it. A signed-out registered panel may edit only the Family Calendar; an ordinary signed-out browser can only read household events.
+
+When signed in, use **Event** for an appointment and **Day** for a household theme or icon. For example, choose Dentist for the event and a birthday cake for the day. **Save both** applies the day first, then the event. If the event fails, the editor tells you the day was saved and keeps the event draft. Scroll inside either icon list to see more choices.
+
+For recurring events, select **Weekly** and the practice days, including the first day. Tap an event to edit or delete just that occurrence or the entire series. If a save is not confirmed, check the destination before trying again. Invitations and unsupported provider events must be changed in the original calendar.
+
+The time zone beside the clock controls the displayed day and event times. Tap it to follow this device or choose another zone. The gear opens **Settings** for this browser's appearance. Choose a default or apply a temporary theme through a date without changing the default. If [calendar decorations](themes.md#household-schedules-and-calendar-icons) are enabled, sign in to customize dates or an event’s artwork for the household. This does not change the source calendar.
 
 The server checks for updates every five minutes. Use the circular arrow for an earlier check. **Synced** shows the last complete update for the dates on screen. It doesn't mean every event is current if there's a warning.
 

@@ -1,3 +1,4 @@
+import { personalCalendars } from './personal-calendars.ts'
 import { browserSession } from './session.ts'
 import { administration } from './administration.ts'
 import { connection } from './connection.ts'
@@ -7,7 +8,7 @@ import { changes, identityChanged, type Picture } from './picture.ts'
 type Passkey = { id: string; label: string; created: number; used: number | null }
 type Device = { id: string; current: boolean; created: number; used: number }
 type User = Picture & { elevated: boolean; username: string; display: string; administrator: boolean; fresh: boolean; password: boolean; keys: Passkey[]; suggestion: string; devices: Device[] }
-type Details = { user?: User; passkeys: boolean; passwords: boolean; minimum: number }
+type Details = { calendars?: boolean; user?: User; passkeys: boolean; passwords: boolean; minimum: number }
 const el = (id: string) => document.getElementById(id)!
 const field = (id: string) => el(id) as HTMLInputElement
 const error = el('error')
@@ -44,6 +45,9 @@ async function send(path: string, data?: unknown) {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   })
   if (!response.ok) {
+    if (path === 'verify' && response.status === 403) {
+      throw new Failure('OurPanel couldn’t verify this browser session. Reload the page and try again.')
+    }
     if ((response.status === 401 || response.status === 403) && path !== 'verify') {
       el('security').hidden = true
       el('verify').hidden = false
@@ -111,6 +115,10 @@ async function load() {
   picture(user)
   el('title').textContent = user ? 'My Account' : 'Sign in'
   el('profile').hidden = !user
+  resetCalendars()
+  el('my-calendars').hidden = !details.calendars
+  el('find-calendars').hidden = !user?.fresh
+  if (!user?.fresh) el('personal-status').textContent = 'Confirm your identity below to choose calendars.'
   el('admin').hidden = !user?.administrator
   el('verify').hidden = !!user?.fresh
   el('security').hidden = !user
@@ -159,6 +167,7 @@ async function verify(method: 'password' | 'passkey', username?: string) {
   await load()
   notice.textContent = purpose === 'login' ? 'Signed in.' : 'Identity confirmed.'
 }
+const resetCalendars = personalCalendars(data => send('calendars',data),run)
 const clearCalendar = connection(data => send('calendar', data), run)
 const admin = administration(data => send('administration', data), run, () => location.replace('/account'), clearCalendar)
 function promptAdmin() {

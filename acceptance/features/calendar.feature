@@ -40,6 +40,14 @@ Feature: Family calendar
     When I pin the time zone to Honolulu
     Then the clock shows 4:30 PM on March 31 and the calendar shows March 2026
 
+  Scenario: Open event details follow a time zone change in another tab
+    Given it is April 1 at 02:30 UTC in 2026
+    And I am viewing Today on a portrait display
+    When I tap a "Piano lesson" event
+    Then the open lesson starts at "9:00 PM"
+    When I pin the time zone to Honolulu in another tab
+    Then the open lesson starts at "11:00 AM"
+
   Scenario: Refresh feedback leaves the view controls available
     Given I am viewing Today on a landscape display
     When I refresh the sample calendar

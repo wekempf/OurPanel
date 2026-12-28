@@ -28,6 +28,8 @@ pub enum Recurrence {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Event {
+    /// Provider UID and original instance time. Never serialized directly.
+    pub source: Option<(String, Option<i64>)>,
     pub recurrence: Recurrence,
     pub title: String,
     pub location: String,
