@@ -10,12 +10,30 @@ export function mutationHeaders(path: string, method: string, base: string, sess
   return headers
 }
 
+// WebKit sends Origin: null for same-origin POSTs under no-referrer. Send
+// only our origin, never a page path or query, and never follow redirects.
+export const sameSiteRequest = { mode: 'same-origin', redirect: 'error', referrerPolicy: 'strict-origin' } as const
+
 export function notificationDue(previous: number | undefined, now: number) {
   return previous === undefined || now - previous >= 15_000
 }
 
-export async function loadToken() {
-  const response = await fetch('/session/csrf', { mode: 'same-origin', redirect: 'error', cache: 'no-store' })
+// Concurrent dashboard mounts must not issue competing anonymous cookies.
+// Share only the in-flight read: sign-in and sign-out rotate the proof.
+let loading: Promise<string> | undefined
+export function loadToken() {
+  loading ??= readToken().finally(() => { loading = undefined })
+  return loading
+}
+
+async function readToken() {
+  const read = () => fetch('/session/csrf', { mode: 'same-origin', redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(5000) })
+  let response = await read()
+  if (response.status === 503) {
+    // A brief database admission failure can hide the panel controls at startup.
+    await new Promise(resolve => setTimeout(resolve, 100))
+    response = await read()
+  }
   if (!response.ok) throw new Error('Session unavailable')
   const csrf = await response.text()
   if (!/^[A-Za-z0-9_-]{43}$/.test(csrf)) throw new Error('Invalid session response')
@@ -44,7 +62,7 @@ export async function browserSession(signal: AbortSignal) {
     const headers = new Headers(init.headers)
     const proofs = mutationHeaders(path, init.method ?? 'GET', location.href, current)
     for (const [name, value] of Object.entries(proofs)) headers.set(name, value)
-    const response = await fetch(path, { ...init, headers, mode: 'same-origin', redirect: 'error', signal })
+    const response = await fetch(path, { ...init, headers, ...sameSiteRequest, signal })
     if (response.status === 401 || response.status === 403) await refresh()
     return response
   }

@@ -1,9 +1,32 @@
 import { strict as assert } from 'node:assert'
 import { randomBytes } from 'node:crypto'
 import { test } from 'node:test'
-import { mutationHeaders, notificationDue } from '../assets/session.ts'
+import { loadToken, mutationHeaders, notificationDue } from '../assets/session.ts'
 
 const base = 'https://panel.test/account'
+
+test('concurrent dashboard mounts share one proof but later reads see rotation', async t => {
+  const first = randomBytes(32).toString('base64url')
+  const rotated = randomBytes(32).toString('base64url')
+  const reads = t.mock.method(globalThis, 'fetch', async () => new Response(rotated))
+  reads.mock.mockImplementationOnce(async () => new Response(first))
+
+  const initial = await Promise.all([loadToken(), loadToken()])
+  const later = await loadToken()
+
+  assert.deepEqual({ initial, later, reads: reads.mock.callCount() }, { initial: [first, first], later: rotated, reads: 2 })
+})
+
+test('a rejected session read does not block the next attempt', async t => {
+  const proof = randomBytes(32).toString('base64url')
+  const reads = t.mock.method(globalThis, 'fetch', async () => new Response(proof))
+  reads.mock.mockImplementationOnce(async () => new Response(null, { status: 403 }))
+
+  await assert.rejects(loadToken())
+  const next = await loadToken()
+
+  assert.equal(next, proof)
+})
 
 test('scripted and HTMX mutations send the current session proofs', () => {
   const csrf = randomBytes(32).toString('base64url')

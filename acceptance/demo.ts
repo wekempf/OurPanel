@@ -1,4 +1,5 @@
 // Drive the normal installed UI, not a privileged application endpoint.
+import { linkPersonal, exercisePersonal, checkPrivateBoundary } from './personal.ts'
 import { spawn } from 'node:child_process'
 import { createHash, X509Certificate } from 'node:crypto'
 import { once } from 'node:events'
@@ -63,7 +64,8 @@ try {
   await page.click('#calendar-login button')
   await page.click('#calendar-choice button.primary')
   await page.getByText(/Selected: Family/).waitFor()
-  await page.click('#exit')
+  if (check) await linkPersonal(page)
+  else await page.click('#exit')
   await page.waitForSelector('#admin')
   await page.goto(`${origin}/tasks`)
   const day = await page.evaluate(() => {
@@ -89,8 +91,66 @@ try {
   await page.goto(origin)
   await page.locator('[data-refresh]').waitFor()
   if (check) {
+    // Warm the single-day projection before writing from Month.
+    const dayLoaded = page.waitForResponse(async response => {
+      const url = new URL(response.url())
+      if (url.pathname !== '/calendar/window' || !response.ok()) return false
+      const start = Date.parse(url.searchParams.get('start') ?? '')
+      const end = Date.parse(url.searchParams.get('end') ?? '')
+      return end - start === 86400000 && (await response.json()).status === 'fresh'
+    })
+    await page.click('[data-view=timeGridDay]')
+    await dayLoaded
+    await page.click('[data-view=dayGridMonth]')
+    await page.click('[data-add-event]')
+    await page.fill('[name=summary]', 'Dental checkup')
+    await page.locator('[name=eventIcon][value="default:dentist"]').check()
+    await page.getByRole('tab', { name: 'Day', exact: true }).click()
+    await page.selectOption('[name=theme]', 'christmas')
+    await page.locator('input[name=icon][value="birthday:cake"]').check()
+    await page.click('.art-save')
+    await page.locator('[data-appointment]').waitFor({ state: 'hidden' })
+    await page.reload()
+    await page.locator('link[href="/themes/christmas/theme.css"]').waitFor({ state: 'attached' })
+    await page.locator('.month-day > [aria-label="Birthday cake"]').waitFor()
+    await page.click('[data-view=timeGridDay]')
+    await page.locator('[data-kind=timeGridDay] .trip').filter({ hasText: 'Dental checkup' }).first().click()
+    await page.locator('[data-event-art] [aria-label="Dentist"]').waitFor()
+    await page.keyboard.press('Escape')
     await page.click('[data-view=timeGridWeek]')
     await page.getByText('Community garden', { exact: true }).first().waitFor({ state: 'attached' })
+    for (const calendar of ['family', 'icloud']) {
+      const title = `Practice · ${calendar}`
+      await page.click('[data-add-event]')
+      await page.selectOption('[name=destination]', calendar)
+      await page.fill('[name=summary]', title)
+      await page.selectOption('[name=cadence]', 'WEEKLY')
+      await page.locator('[name=eventIcon][value="default:cheer"]').check()
+      await page.click('[data-commit-event]')
+      const event = page.getByText(title, { exact: true }).first()
+      await event.click()
+      await page.click('[data-series]')
+      page.once('dialog', dialog => dialog.accept())
+      await page.click('[data-delete-event]')
+      await event.waitFor({ state: 'hidden' })
+    }
+    await exercisePersonal(page)
+    // Signing out leaves a designated panel able to edit the Family calendar.
+    await page.goto(`${origin}/account`)
+    await Promise.all([page.waitForNavigation(), page.click('#logout')])
+    await page.locator('#passkey').waitFor()
+    await checkPrivateBoundary(page)
+    await page.goto(origin)
+    await page.getByText('Dental checkup', { exact: true }).first().click()
+    await page.click('[data-alter]')
+    await page.fill('[name=summary]', 'Updated appointment')
+    await page.click('[data-commit-event]')
+    const updated = page.getByText('Updated appointment', { exact: true }).first()
+    await updated.waitFor()
+    await context.clearCookies()
+    await page.goto(origin)
+    await updated.click()
+    if (await page.isVisible('[data-alter]')) throw new Error('Ordinary guest can edit the Family calendar')
   }
   console.log('Ready. Use this tab for the demo. Choose Passkey if prompted. Close the window to discard everything.')
   if (!check) await Promise.race([closed, exit])

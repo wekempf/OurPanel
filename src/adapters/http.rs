@@ -7,7 +7,9 @@ mod account;
 mod administration;
 mod calendar;
 mod connection;
+mod decorations;
 mod enrollment;
+mod events;
 mod picture;
 pub mod sessions;
 mod setup;
@@ -29,6 +31,7 @@ struct Index {
     installed: bool,
     weather: bool,
     tasks: bool,
+    decorations: bool,
     panel: bool,
     page: Page,
 }
@@ -148,6 +151,7 @@ fn index(page: Page) -> Result<Html<String>, StatusCode> {
         installed: false,
         weather: false,
         tasks: false,
+        decorations: false,
         panel: false,
     }
     .render()

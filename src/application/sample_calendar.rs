@@ -14,6 +14,7 @@ pub(crate) fn samples(window: &Window) -> Result<Vec<Event>, jiff::Error> {
     while day < end {
         if day.day() == 9 {
             events.push(Event {
+                source: None,
                 recurrence: Recurrence::Single,
                 title: "Lake weekend".into(),
                 location: "Cedar Lake".into(),
@@ -33,6 +34,7 @@ pub(crate) fn samples(window: &Window) -> Result<Vec<Event>, jiff::Error> {
             let start = home.to_timestamp(day.at(hour, minute, 0, 0))?;
             let end = start.checked_add(SignedDuration::from_mins(minutes))?;
             events.push(Event {
+                source: None,
                 recurrence,
                 title: title.into(),
                 location: location.into(),

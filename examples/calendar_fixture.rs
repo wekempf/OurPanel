@@ -38,7 +38,14 @@ impl Resolve for Loopback {
     }
 }
 
-async fn calendar(method: Method, uri: axum::http::Uri, headers: HeaderMap) -> Response {
+type Appointments = Arc<std::sync::Mutex<std::collections::BTreeMap<String, (String, String)>>>;
+async fn calendar(
+    axum::Extension(events): axum::Extension<Appointments>,
+    method: Method,
+    uri: axum::http::Uri,
+    headers: HeaderMap,
+    body: String,
+) -> Response {
     let Some(login) = headers
         .get("authorization")
         .and_then(|h| h.to_str().ok())
@@ -51,25 +58,56 @@ async fn calendar(method: Method, uri: axum::http::Uri, headers: HeaderMap) -> R
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let path = uri.path();
-    if method.as_str() == "REPORT" && path == "/events/" {
-        return sample_events();
+    let mut entries = events.lock().unwrap();
+    if method.as_str() == "PROPFIND" && matches!(path, "/events/" | "/personal/") {
+        return (StatusCode::MULTI_STATUS,r#"<multistatus xmlns="DAV:"><response><href>/events/</href><propstat><prop><current-user-privilege-set><privilege><write/></privilege></current-user-privilege-set></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"#.replace("/events/",path)).into_response();
+    }
+    if method.as_str() == "REPORT" && matches!(path, "/events/" | "/personal/") {
+        let mut xml =
+            String::from(r#"<multistatus xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">"#);
+        for (name, (tag, text)) in entries.iter().filter(|(name, _)| name.starts_with(path)) {
+            let data = text
+                .replace('&', "&amp;")
+                .replace('<', "&lt;")
+                .replace('>', "&gt;");
+            xml.push_str(&format!("<response><href>{name}</href><propstat><prop><getetag>{tag}</getetag><c:calendar-data>{data}</c:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response>"));
+        }
+        xml.push_str("</multistatus>");
+        return (StatusCode::MULTI_STATUS, xml).into_response();
+    }
+    if (path.starts_with("/events/") || path.starts_with("/personal/"))
+        && path.ends_with(".ics")
+        && matches!(method, Method::PUT | Method::DELETE)
+    {
+        let valid = match entries.get(path) {
+            Some((tag, _)) => headers.get("if-match").is_some_and(|v| v == tag.as_str()),
+            None => method == Method::PUT && headers.get("if-none-match").is_some_and(|v| v == "*"),
+        };
+        if !valid {
+            return StatusCode::PRECONDITION_FAILED.into_response();
+        }
+        if method == Method::DELETE {
+            entries.remove(path);
+        } else {
+            entries.insert(path.into(), (format!("\"{}\"", uuid::Uuid::new_v4()), body));
+        }
+        return StatusCode::NO_CONTENT.into_response();
     }
     let properties = match (method.as_str(), path) {
         ("PROPFIND","/")=>"<current-user-principal><href>/principal/</href></current-user-principal>".to_owned(),
         ("PROPFIND","/principal/")=>"<c:calendar-home-set><href>/home/</href></c:calendar-home-set>".to_owned(),
-        ("PROPFIND","/home/")=>return (StatusCode::MULTI_STATUS,r#"<multistatus xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><response><href>/events/</href><propstat><prop><resourcetype><c:calendar/></resourcetype><displayname>Family &amp; friends</displayname></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/unavailable/</href><propstat><prop><resourcetype><c:calendar/></resourcetype><displayname>Unavailable</displayname></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"#).into_response(),
+        ("PROPFIND","/home/")=>return (StatusCode::MULTI_STATUS,r#"<multistatus xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><response><href>/events/</href><propstat><prop><resourcetype><c:calendar/></resourcetype><displayname>Family &amp; friends</displayname></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/personal/</href><propstat><prop><resourcetype><c:calendar/></resourcetype><displayname>Studio</displayname></prop><status>HTTP/1.1 200 OK</status></propstat></response><response><href>/unavailable/</href><propstat><prop><resourcetype><c:calendar/></resourcetype><displayname>Unavailable</displayname></prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"#).into_response(),
         ("REPORT","/unavailable/")=>return StatusCode::FORBIDDEN.into_response(),
         _=>return StatusCode::NOT_FOUND.into_response(),
     };
     (StatusCode::MULTI_STATUS,format!(r#"<multistatus xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><response><href>{path}</href><propstat><prop>{properties}</prop><status>HTTP/1.1 200 OK</status></propstat></response></multistatus>"#)).into_response()
 }
 
-fn sample_events() -> Response {
+fn sample_events() -> Appointments {
     let today = jiff::tz::TimeZone::UTC
         .to_datetime(jiff::Timestamp::now())
         .date();
-    let mut xml =
-        String::from(r#"<multistatus xmlns="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">"#);
+    let mut appointments = std::collections::BTreeMap::new();
     for (id, title, offset, time) in [
         ("picnic", "Family picnic", 0, None),
         ("music", "Piano lesson", -15, Some((16, 17))),
@@ -85,10 +123,9 @@ fn sample_events() -> Response {
             ),
             None => format!("DTSTART;VALUE=DATE:{day}"),
         };
-        xml.push_str(&format!("<response><href>/events/{id}.ics</href><propstat><prop><c:calendar-data>BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:{id}\n{schedule}\nSUMMARY:{title}\nEND:VEVENT\nEND:VCALENDAR</c:calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response>"));
+        appointments.insert(format!("/events/{id}.ics"),(format!("\"{id}\""),format!("BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nUID:{id}\n{schedule}\nSUMMARY:{title}\nEND:VEVENT\nEND:VCALENDAR")));
     }
-    xml.push_str("</multistatus>");
-    (StatusCode::MULTI_STATUS, xml).into_response()
+    Arc::new(std::sync::Mutex::new(appointments))
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -144,7 +181,7 @@ async fn main() {
         .route("/v1/forecast", axum::routing::get(|| async {
             Json(json!({"current":{"time":jiff::Timestamp::now().as_second(),"temperature_2m":-2.0,"apparent_temperature":-5.0,"relative_humidity_2m":78,"wind_speed_10m":16.0,"weather_code":71,"is_day":1}}))
         }))
-        .fallback(calendar);
+        .fallback(calendar).layer(axum::Extension(sample_events()));
     let config = RustlsConfig::from_der(
         vec![tls.cert.der().to_vec()],
         tls.signing_key.serialize_der(),
@@ -220,6 +257,7 @@ async fn main() {
         provider.clone(),
         Some(weather.clone()),
         Release::Enabled(ourpanel::application::release::HouseholdTasks),
+        Release::Enabled(ourpanel::application::release::CalendarDecorations),
     )
     .await;
     let listeners = Listeners::bind(settings()).await.unwrap();

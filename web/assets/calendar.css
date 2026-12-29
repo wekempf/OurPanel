@@ -85,6 +85,7 @@ main:has(.calendar) { min-height: 0; grid-template-rows: minmax(0, 1fr); padding
   --fc-monarch-background: var(--paper);
   --fc-monarch-foreground: var(--ink);
   --fc-monarch-muted-foreground: var(--quiet);
+  --fc-monarch-faint-foreground: var(--quiet);
   --fc-monarch-border: var(--line);
   --fc-monarch-strong-border: var(--line);
   --fc-monarch-event: var(--tint);
@@ -139,10 +140,27 @@ main:has(.calendar) { min-height: 0; grid-template-rows: minmax(0, 1fr); padding
   [data-kind='dayGridMonth'] .month-day { overflow: clip; }
   [data-kind='dayGridMonth'] :is(.calendar-entry, .more-events) { visibility: hidden; pointer-events: none; }
   [data-kind='dayGridMonth'] .month-day:has(.calendar-entry, .more-events) .date-link {
-    text-decoration: underline .22em;
-    text-underline-offset: .35em;
+    position: relative;
+    font-weight: 750;
+    border-radius: 50%;
+    &::after {
+      content: '';
+      position: absolute;
+      inset: auto auto 1px 50%;
+      translate: -50% 0;
+      width: .56rem;
+      height: .56rem;
+      border-radius: 50%;
+      background: #bd481e;
+      box-shadow: 0 0 0 1.5px var(--paper);
+    }
+  }
+  [data-mode='night'] [data-kind='dayGridMonth'] .month-day:has(.calendar-entry, .more-events) .date-link::after { background: #ffb284; }
+  @media (forced-colors: active) {
+    [data-kind='dayGridMonth'] .month-day .date-link::after { background: ButtonText; forced-color-adjust: none; }
   }
 }
+[data-mode='night'] [data-grid] { --fc-monarch-now: #ffb4ab; }
 [data-grid] .more-events { color: var(--accent); font-weight: 650; }
 @container (width < 34rem) {
   .calendar-title { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; }

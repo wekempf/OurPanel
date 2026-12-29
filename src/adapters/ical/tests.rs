@@ -185,7 +185,46 @@ END:VCALENDAR"
 }
 
 #[test]
-fn malformed_and_unsupported_events_do_not_hide_valid_siblings() {
+fn finite_subday_series_keep_distinct_occurrence_keys() {
+    for frequency in ["HOURLY", "MINUTELY", "SECONDLY"] {
+        let uid: String = 12_usize.fake();
+        let input = format!(
+            "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:{uid}\nDTSTART:20260401T090000Z\nDURATION:PT1S\nRRULE:FREQ={frequency};COUNT=2\nEND:VEVENT\nEND:VCALENDAR"
+        );
+        let window = Window::new(date(2026, 4, 1)..date(2026, 4, 2), &TimeZone::UTC).unwrap();
+
+        let read = normalize(&input, &window);
+        let keys: HashSet<_> = read
+            .events
+            .into_iter()
+            .filter_map(|e| e.source?.1)
+            .collect();
+
+        assert_eq!((read.incomplete, keys.len()), (false, 2), "{frequency}");
+    }
+}
+
+#[test]
+fn moved_instance_keeps_its_original_decoration_key() {
+    let uid: String = 12_usize.fake();
+    let series = format!(
+        "BEGIN:VCALENDAR\nBEGIN:VEVENT\nUID:{uid}\nDTSTART;VALUE=DATE:20270104\nRRULE:FREQ=WEEKLY;COUNT=2\nEND:VEVENT"
+    );
+    let window = Window::new(date(2027, 1, 4)..date(2027, 1, 10), &TimeZone::UTC).unwrap();
+    let before = normalize(&format!("{series}\nEND:VCALENDAR"), &window)
+        .events
+        .remove(0);
+    let change = format!(
+        "{series}\nBEGIN:VEVENT\nUID:{uid}\nRECURRENCE-ID;VALUE=DATE:20270104\nDTSTART;VALUE=DATE:20270105\nEND:VEVENT\nEND:VCALENDAR"
+    );
+
+    let moved = normalize(&change, &window).events.remove(0);
+
+    assert_eq!(moved.source, before.source);
+}
+
+#[test]
+fn malformed_and_excessive_events_do_not_hide_valid_siblings() {
     let data = "BEGIN:VCALENDAR
 BEGIN:VEVENT
 UID:broken

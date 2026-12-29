@@ -46,6 +46,9 @@ main button:not(footer button) { margin: .5rem .4rem .25rem 0 }
 #notice:empty, #error:empty { display: none }
 #qr { max-width: 100%; height: auto; background: white }
 #policy select { font: inherit; display: block; max-width: 100%; padding: .65rem; background: var(--soft); color: inherit }
+#icloud-choices input[type=color] { width: 4rem; height: 2.7rem; padding: .25rem; }
+#icloud-choices fieldset { min-width: 0; overflow-wrap: anywhere; margin-block: .7rem; }
+#icloud-choices label:has(input[type=color]) { display: flex; margin: 0; }
 #policy label:has(select) { display: block }
 #members summary { overflow-wrap: anywhere }
 h2, h3 { margin-bottom: .5rem }

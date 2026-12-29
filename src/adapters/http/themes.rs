@@ -7,7 +7,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     fs::{self, File},
     io::{self, Read},
     path::{Component, Path as FilePath, PathBuf},
@@ -17,45 +17,76 @@ use std::{
 use tokio::sync::{Mutex, Semaphore, watch};
 
 const MAX_AGE: Duration = Duration::from_secs(300);
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
+// The built-in theme is always available, including with no package directory.
+const SYMBOLS: &[(&str, &str, &str)] = &[
+    ("cheer", "Cheer practice", "📣"),
+    ("sports", "Sports", "⚽"),
+    ("school", "School", "🎒"),
+    ("medical", "Doctor", "🩺"),
+    ("dentist", "Dentist", "🦷"),
+    ("eyes", "Eye exam", "👓"),
+    ("medicine", "Pharmacy", "💊"),
+    ("hospital", "Hospital", "🏥"),
+    ("vaccine", "Vaccine", "💉"),
+    ("haircut", "Haircut", "✂️"),
+    ("massage", "Massage", "💆"),
+    ("basketball", "Basketball", "🏀"),
+    ("baseball", "Baseball", "⚾"),
+    ("football", "Football", "🏈"),
+    ("volleyball", "Volleyball", "🏐"),
+    ("tennis", "Tennis", "🎾"),
+    ("golf", "Golf", "⛳"),
+    ("swimming", "Swimming", "🏊"),
+    ("dance", "Dance", "🩰"),
+    ("gymnastics", "Gymnastics", "🤸"),
+    ("running", "Running", "🏃"),
+    ("cycling", "Cycling", "🚲"),
+    ("gym", "Gym", "🏋️"),
+    ("camping", "Camping", "⛺"),
+    ("beach", "Beach", "🏖️"),
+    ("road-trip", "Road trip", "🚗"),
+    ("train", "Train", "🚆"),
+    ("hotel", "Hotel", "🏨"),
+    ("bus", "Bus", "🚌"),
+    ("books", "Library", "📚"),
+    ("exam", "Exam", "📝"),
+    ("graduation", "Graduation", "🎓"),
+    ("work", "Work", "💼"),
+    ("meeting", "Meeting", "🤝"),
+    ("payday", "Payday", "💰"),
+    ("bills", "Bills", "🧾"),
+    ("shopping", "Shopping", "🛒"),
+    ("delivery", "Delivery", "📦"),
+    ("repair", "Repair", "🔧"),
+    ("cleaning", "Cleaning", "🧹"),
+    ("garden", "Garden", "🌱"),
+    ("recycling", "Recycling", "♻️"),
+    ("dinner", "Dinner", "🍽️"),
+    ("coffee", "Coffee", "☕"),
+    ("pizza", "Pizza", "🍕"),
+    ("picnic", "Picnic", "🧺"),
+    ("movie", "Movie", "🎬"),
+    ("theater", "Theater", "🎭"),
+    ("concert", "Concert", "🎤"),
+    ("piano", "Piano", "🎹"),
+    ("art", "Art", "🎨"),
+    ("games", "Game night", "🎲"),
+    ("wedding", "Wedding", "💍"),
+    ("baby", "Baby", "👶"),
+    ("gift", "Gift", "🎁"),
+    ("travel", "Travel", "✈️"),
+    ("pets", "Pets", "🐾"),
+    ("anniversary", "Anniversary", "💞"),
+    ("birthday", "Birthday", "🎂"),
+    ("holiday", "Holiday", "🎉"),
+    ("music", "Music", "🎵"),
+    ("family", "Family", "🏠"),
+    ("star", "Special day", "⭐"),
 ];
-
-fn schedule(name: &str) -> Option<String> {
-    let (month, day) = name
-        .split_once('-')
-        .map_or((name, None), |(m, d)| (m, Some(d)));
-    let index = MONTHS.iter().position(|m| *m == month)?;
-    let month = index + 1;
-    match day {
-        None => Some(format!("{month:02}")),
-        Some(day) => {
-            if day.len() > 2 || !day.bytes().all(|b| b.is_ascii_digit()) {
-                return None;
-            }
-            let day = day.parse::<u8>().ok()?;
-            let last = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][index];
-            (1..=last)
-                .contains(&day)
-                .then(|| format!("{month:02}-{day:02}"))
-        }
-    }
-}
 
 fn valid_id(id: &str) -> bool {
     !id.is_empty()
-        && id != "default"
+        && !matches!(id, "default" | "none")
         && id.len() <= 64
         && id
             .bytes()
@@ -69,6 +100,8 @@ struct Theme {
     author: String,
     version: String,
     api_version: u8,
+    #[serde(default)]
+    icons: BTreeMap<String, String>,
     #[serde(skip_deserializing)]
     preview: bool,
     #[serde(skip)]
@@ -110,6 +143,16 @@ fn package(path: &FilePath) -> Option<Theme> {
     if css.metadata().ok()?.len() > 1024 * 1024 {
         return None;
     }
+    if theme.icons.len() > 64
+        || theme.icons.iter().any(|(id, label)| {
+            !valid_id(id)
+                || label.trim().is_empty()
+                || label.len() > 96
+                || file_in(&root, FilePath::new(&format!("{id}.webp"))).is_none()
+        })
+    {
+        return None;
+    }
     theme.preview = file_in(&root, FilePath::new("preview.webp")).is_some();
     theme.directory = root;
     Some(theme)
@@ -118,7 +161,7 @@ fn package(path: &FilePath) -> Option<Theme> {
 #[derive(Default, Serialize)]
 struct Catalog {
     themes: BTreeMap<String, Theme>,
-    schedule: BTreeMap<String, String>,
+    symbols: &'static [(&'static str, &'static str, &'static str)],
     warnings: usize,
 }
 
@@ -136,7 +179,10 @@ fn entries(directory: &FilePath) -> io::Result<Vec<PathBuf>> {
 
 impl Catalog {
     fn scan(root: &FilePath) -> Self {
-        let mut catalog = Self::default();
+        let mut catalog = Self {
+            symbols: SYMBOLS,
+            ..Self::default()
+        };
         let paths = match entries(root) {
             Ok(paths) => paths,
             Err(error) => {
@@ -144,55 +190,17 @@ impl Catalog {
                 return catalog;
             }
         };
-        let mut slots: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        let mut remaining = 512;
         for path in paths {
-            if let Some(slot) = path.file_name().and_then(|s| s.to_str()).and_then(schedule) {
-                if path.is_symlink() {
-                    catalog.warnings += 1;
-                    continue;
-                }
-                let Ok(children) = entries(&path) else {
-                    catalog.warnings += 1;
-                    continue;
-                };
-                if children.len() > remaining {
-                    catalog.warnings += 1;
-                    continue;
-                }
-                remaining -= children.len();
-                for child in children {
-                    if let Some(id) = catalog.add(&child) {
-                        slots.entry(slot.clone()).or_default().insert(id);
-                    }
-                }
-            } else {
-                catalog.add(&path);
+            if path.is_file() {
+                continue;
             }
-        }
-        for (slot, mut ids) in slots {
-            if ids.len() == 1 {
-                catalog
-                    .schedule
-                    .insert(slot, ids.pop_first().expect("one identifier"));
+            if let Some(theme) = package(&path) {
+                catalog.themes.entry(theme.id.clone()).or_insert(theme);
             } else {
                 catalog.warnings += 1;
             }
         }
         catalog
-    }
-
-    fn add(&mut self, path: &FilePath) -> Option<String> {
-        if path.is_file() {
-            return None;
-        }
-        let Some(theme) = package(path) else {
-            self.warnings += 1;
-            return None;
-        };
-        let id = theme.id.clone();
-        self.themes.entry(id.clone()).or_insert(theme);
-        Some(id)
     }
 }
 
@@ -227,6 +235,23 @@ impl Default for Themes {
 }
 
 impl Themes {
+    pub(super) fn accepts(&self, art: &crate::decorations::Art) -> bool {
+        let snapshot = self.current.borrow();
+        let packages = &snapshot.catalog.themes;
+        art.theme
+            .as_deref()
+            .is_none_or(|id| matches!(id, "none" | "default") || packages.contains_key(id))
+            && art.icon.as_deref().is_none_or(|key| {
+                key == "none"
+                    || key.split_once(':').is_some_and(|(id, icon)| {
+                        if id == "default" {
+                            SYMBOLS.iter().any(|(key, _, _)| *key == icon)
+                        } else {
+                            packages.get(id).is_some_and(|p| p.icons.contains_key(icon))
+                        }
+                    })
+            })
+    }
     pub(super) async fn load(root: PathBuf) -> Self {
         let themes = Self {
             root: Some(Arc::new(root)),

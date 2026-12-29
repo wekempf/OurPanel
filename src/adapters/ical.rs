@@ -11,6 +11,7 @@ use occur::{
 };
 use std::collections::{BTreeMap, HashSet};
 
+pub(crate) mod edit;
 mod schedule;
 #[cfg(test)]
 mod tests;
@@ -341,8 +342,9 @@ fn expand(mut group: Vec<Component>, window: &Window, remaining: usize) -> Parse
     let start = base.start.as_ref().ok_or(Invalid::Date)?;
     let length = Length::read(&base, window, None)?;
     let mut events = Vec::new();
-    let mut push = |item: &Component, when, recurrence| {
+    let mut push = |item: &Component, when, recurrence, original| {
         events.push(Event {
+            source: Some((base.uid.clone(), original)),
             when,
             recurrence,
             title: item
@@ -370,6 +372,7 @@ fn expand(mut group: Vec<Component>, window: &Window, remaining: usize) -> Parse
             &base,
             length.interval(&occurrence(start)?, window)?,
             Recurrence::Single,
+            None,
         );
         return Ok(window.project(events));
     }
@@ -408,14 +411,20 @@ fn expand(mut group: Vec<Component>, window: &Window, remaining: usize) -> Parse
                     schedule: schedule.clone(),
                     change: Some(change),
                 },
+                Some(key),
             );
         }
     }
     let (lo, hi) = bounds(window, start, length)?;
-    for value in set
-        .between_limited(&lo, &hi, MAX_INSTANCES)
-        .map_err(|_| Invalid::Limit)?
-    {
+    // `between_limited` truncates, rather than reporting overflow. Never
+    // publish a partial series as complete or consume the next UID's budget.
+    let instances = set
+        .between_limited(&lo, &hi, MAX_INSTANCES + 1)
+        .map_err(|_| Invalid::Limit)?;
+    if instances.len() > MAX_INSTANCES {
+        return Err(Invalid::Limit);
+    }
+    for value in instances {
         if !exceptions.contains(&value.key()) {
             push(
                 &base,
@@ -424,6 +433,7 @@ fn expand(mut group: Vec<Component>, window: &Window, remaining: usize) -> Parse
                     schedule: schedule.clone(),
                     change: None,
                 },
+                Some(value.key()),
             );
         }
     }

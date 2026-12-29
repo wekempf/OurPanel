@@ -3,3 +3,7 @@ name = "Birthday"
 author = "OurPanel"
 version = "1.0.0"
 api_version = 1
+
+[icons]
+cake = "Birthday cake"
+party-hat = "Party hat"

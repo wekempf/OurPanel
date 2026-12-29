@@ -84,6 +84,7 @@ impl Attempt {
     }
 }
 pub(super) struct State {
+    pub(super) decorations: bool,
     pub(super) provider: Arc<crate::application::provider::Provider>,
     pub(super) installation: Arc<Installation>,
     pub(super) telemetry: Telemetry,
@@ -106,6 +107,7 @@ pub async fn installed(
         telemetry,
         provider,
         None,
+        Release::Disabled,
         Release::Disabled,
     )
     .await
@@ -135,6 +137,7 @@ pub async fn installed_with_provider(
     provider: Arc<crate::application::provider::Provider>,
     weather: Option<Arc<crate::adapters::weather::Forecast>>,
     tasks: Release<crate::application::release::HouseholdTasks>,
+    decorations: Release<crate::application::release::CalendarDecorations>,
 ) -> Router {
     let health = super::router(Release::Disabled, telemetry.clone());
     if matches!(shell, Release::Disabled) {
@@ -145,6 +148,7 @@ pub async fn installed_with_provider(
         ElevationPolicy::default(),
     ));
     let state = Arc::new(State {
+        decorations: matches!(decorations, Release::Enabled(_)),
         provider,
         installation,
         telemetry,
@@ -166,6 +170,12 @@ pub async fn installed_with_provider(
     };
     let enabled = weather.is_some();
     let mut app = Router::new();
+    if state.decorations {
+        app = app
+            .merge(super::events::routes(manager.clone(), themes.clone()))
+            .merge(super::decorations::routes(manager.clone(), themes.clone()))
+            .route("/calendar/appearance", get(feed));
+    }
     if let Some(source) = weather {
         app = app.route("/weather", get(move || async move { Json(source.view()) }));
     }
@@ -206,6 +216,7 @@ struct Range {
 async fn feed(
     Extension(state): Extension<Arc<State>>,
     method: axum::http::Method,
+    uri: axum::http::Uri,
     headers: axum::http::HeaderMap,
     axum::extract::Query(range): axum::extract::Query<Range>,
 ) -> Result<Response, StatusCode> {
@@ -216,10 +227,19 @@ async fn feed(
         .ok_or(StatusCode::BAD_REQUEST)?;
     let view = state
         .provider
-        .view(key, method == axum::http::Method::POST)
+        .view(key.clone(), method == axum::http::Method::POST)
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    Ok(([(header::CACHE_CONTROL, "private, no-store")], Json(view)).into_response())
+    let headers = [(header::CACHE_CONTROL, "private, no-store")];
+    let view = if state.decorations {
+        super::decorations::render(&state, key, view).await?
+    } else {
+        view
+    };
+    if uri.path() == "/calendar/appearance" {
+        return Ok((headers, Json(view.days)).into_response());
+    }
+    Ok((headers, Json(view)).into_response())
 }
 
 pub(super) async fn designation(
@@ -264,6 +284,7 @@ fn dashboard(page: Page, weather: bool, tasks: bool) -> axum::routing::MethodRou
                 weather,
                 tasks,
                 panel: token.is_some(),
+                decorations: state.decorations,
             }
             .render()
             .map(Html)
@@ -288,10 +309,21 @@ async fn boundary(
     }
     let uri = request.uri().clone();
     let path = uri.path();
-    // Parallel font, script and theme requests must not exhaust SQLite's two
-    // readers. Only the immutable origin is needed for installed static assets.
-    let asset = path.starts_with("/assets/") || path.starts_with("/themes/");
-    let cached = state.asset_origin.get().filter(|_| asset);
+    // Public dashboard reads that need only the immutable installed origin must
+    // not compete with sessions and the feed for a second household lookup.
+    let origin_only = request.method() == axum::http::Method::GET
+        && (path.starts_with("/assets/")
+            || path.starts_with("/themes/")
+            || matches!(
+                path,
+                "/themes"
+                    | "/settings/themes"
+                    | "/weather"
+                    | "/calendar/window"
+                    | "/calendar/events"
+                    | "/calendar/appearance"
+            ));
+    let cached = state.asset_origin.get().filter(|_| origin_only);
     let home = if cached.is_none() {
         state
             .installation

@@ -166,6 +166,7 @@ async fn resolved_release_event_reports_effective_state_in_the_startup_span() {
         application_shell: Release::Disabled,
         weather: Release::Disabled,
         tasks: Release::Disabled,
+        decorations: Release::Disabled,
     };
 
     telemetry
@@ -208,7 +209,7 @@ async fn resolved_release_event_reports_effective_state_in_the_startup_span() {
             ),
             verify_that!(
                 fields.get("release.disabled_count"),
-                eq(Some(&AnyValue::Int(3)))
+                eq(Some(&AnyValue::Int(4)))
             ),
             verify_that!(
                 fields.get("release.application_shell"),

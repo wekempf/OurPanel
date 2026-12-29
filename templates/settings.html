@@ -11,10 +11,17 @@
       <button data-choice="night"><span class="icon" data-symbol="night" aria-hidden="true"></span>Night</button>
     </div>
   </div>
-  <h3>Preferred theme</h3>
-  <p class="hint">Choose a theme for this device. It takes priority today. Tomorrow, scheduled themes take priority again.</p>
+  <h3>Theme on this screen</h3>
   <p data-active role="status"></p>
-  <div class="theme-grid" role="group" aria-label="Preferred theme"></div>
+  <form class="temporary-theme">
+    <label>Temporary theme<select data-temporary required></select></label>
+    <label>Through<input data-through type="date" required></label>
+    <button type="submit">Apply temporarily</button>
+    <button type="button" data-resume hidden>End override</button>
+  </form>
+  <h3>Default theme</h3>
+  <p class="hint">The checkmark is your default, not a temporary choice.{% if decorations %} Scheduled themes take priority. Sign in and use Customize day on Today to schedule household themes.{% endif %}</p>
+  <div class="theme-grid" role="group" aria-label="Default theme"></div>
   <p data-warning role="alert" hidden></p>
 </section>
 <noscript>Enable JavaScript to change appearance settings.</noscript>

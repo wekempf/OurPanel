@@ -1,10 +1,11 @@
-//! Read-only CalDAV wire format. All returned hrefs are untrusted references,
+//! CalDAV wire format. All returned hrefs are untrusted references,
 //! not authorization to contact another server.
 use crate::calendar::Window;
 use roxmltree::{Document, Node, ParsingOptions};
 use std::collections::HashSet;
 
 mod icloud;
+pub(crate) use icloud::write::{Access, WriteResult};
 pub use icloud::{Collection, Credentials, ICloud};
 
 #[cfg(test)]
@@ -109,7 +110,7 @@ pub fn query(window: &Window) -> String {
     let end = range.end.strftime("%Y%m%dT%H%M%SZ");
     format!(
         r#"<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
-<d:prop><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR">
+<d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR">
 <c:comp-filter name="VEVENT"><c:time-range start="{start}" end="{end}"/></c:comp-filter>
 </c:comp-filter></c:filter></c:calendar-query>"#
     )

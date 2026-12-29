@@ -13,6 +13,7 @@ async fn missing_file_enables_the_shell() {
         (
             Source::ImplicitDefaults,
             ReleaseDecisions {
+                decorations: Release::Disabled,
                 tasks: Release::Enabled(HouseholdTasks),
                 weather: Release::Enabled(Weather),
                 application_shell: Release::Enabled(ApplicationShell)
@@ -31,6 +32,7 @@ async fn present_file_with_no_toggle_disables_the_shell() {
             (
                 Source::File,
                 ReleaseDecisions {
+                    decorations: Release::Disabled,
                     tasks: Release::Disabled,
                     weather: Release::Disabled,
                     application_shell: Release::Disabled
@@ -52,6 +54,7 @@ async fn upcoming_profile_enables_the_shell() {
         (
             Source::File,
             ReleaseDecisions {
+                decorations: Release::Disabled,
                 tasks: Release::Disabled,
                 weather: Release::Disabled,
                 application_shell: Release::Enabled(ApplicationShell)
@@ -71,12 +74,27 @@ async fn safe_profile_disables_the_shell() {
         (
             Source::File,
             ReleaseDecisions {
+                decorations: Release::Disabled,
                 tasks: Release::Disabled,
                 weather: Release::Disabled,
                 application_shell: Release::Disabled
             }
         )
     );
+}
+
+#[tokio::test]
+async fn decorations_require_both_the_shell_and_explicit_opt_in() {
+    for (shell, expected) in [
+        (true, Release::Enabled(CalendarDecorations)),
+        (false, Release::Disabled),
+    ] {
+        let text = format!("[release]\napplication_shell={shell}\ncalendar_editing=true");
+
+        let (_, decisions) = resolve(Some(&text)).await.unwrap();
+
+        assert_eq!(decisions.decorations, expected);
+    }
 }
 
 #[tokio::test]

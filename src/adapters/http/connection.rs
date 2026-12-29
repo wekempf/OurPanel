@@ -21,7 +21,7 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 
 type Failure = (StatusCode, &'static str);
-fn failure(error: Error) -> Failure {
+pub(super) fn failure(error: Error) -> Failure {
     let message = match error {
         Error::Disabled => "Ask the operator to configure OpenBao and check its CA certificate.",
         Error::Store => {
@@ -53,6 +53,9 @@ enum Request {
         ticket: String,
         index: usize,
     },
+    Link {
+        revision: i64,
+    },
     Disconnect {
         revision: i64,
     },
@@ -78,13 +81,45 @@ async fn manage(
     let key = session.binding();
     let recheck = || browser.recheck(&state.sessions, Requirement::Integrations);
     let denied = |status| (status, "Confirm administrator access again.");
+    let owner = session
+        .account()
+        .ok_or_else(|| denied(StatusCode::FORBIDDEN))?
+        .bytes();
+    let reusable = |revision| db.may_reuse_family(owner, revision);
     let Json(request) = body.map_err(|_| failure(Error::Invalid))?;
     let (revision, next) = match request {
         Request::Status => {
             let snapshot = db.snapshot().await.map_err(|_| failure(Error::Database))?;
+            let reuse = reusable(snapshot.revision)
+                .await
+                .map_err(|_| failure(Error::Database))?;
+            let linkable = state.decorations
+                && reuse
+                && db
+                    .personal_login(owner)
+                    .await
+                    .map_err(|_| failure(Error::Database))?
+                    .is_none();
             return Ok(Json(
-                json!({"available":service.available(),"revision":snapshot.revision,"name":snapshot.selection.map(|s|s.name)}),
+                json!({"available":service.available(),"linkable":linkable,"reuse":reuse,"revision":snapshot.revision,"name":snapshot.selection.map(|s|s.name)}),
             ));
+        }
+        Request::Link { revision } => {
+            if !state.decorations {
+                return Err(failure(Error::Disabled));
+            }
+            recheck().await.map_err(denied)?;
+            if !db
+                .link_family(owner, revision)
+                .await
+                .map_err(|_| failure(Error::Database))?
+            {
+                return Err((
+                    StatusCode::CONFLICT,
+                    "Already linked or changed. Check My Account → Calendars.",
+                ));
+            }
+            return Ok(Json(json!({"linked":true})));
         }
         Request::Cancel => {
             service.discard(key);
@@ -98,10 +133,26 @@ async fn manage(
             revision,
             credentials,
         } => {
+            let saved = credentials.is_none();
+            if saved
+                && !reusable(revision)
+                    .await
+                    .map_err(|_| failure(Error::Database))?
+            {
+                return Err(failure(Error::Stale));
+            }
             let options = service
                 .discover(key, credentials, revision)
                 .await
                 .map_err(failure)?;
+            if saved
+                && !reusable(revision)
+                    .await
+                    .map_err(|_| failure(Error::Database))?
+            {
+                service.discard(key);
+                return Err(failure(Error::Stale));
+            }
             if let Err(err) = recheck().await {
                 service.discard(key);
                 return Err(denied(err));

@@ -37,6 +37,19 @@ impl Database {
         .await
     }
 
+    /// A series mutation can affect any window or time zone. Expire the
+    /// refresh deadline, but retain the last good projection during outages.
+    pub async fn expire_calendar_windows(&self, revision: i64) -> Result<(), Error> {
+        self.write(move |tx| {
+            tx.execute(
+                "UPDATE calendar_cache SET attempted=0 WHERE revision=?1",
+                [revision],
+            )?;
+            Ok(())
+        })
+        .await
+    }
+
     pub async fn save_refresh(
         &self,
         period: Period,

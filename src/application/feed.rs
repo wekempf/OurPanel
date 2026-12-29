@@ -1,5 +1,8 @@
 //! Bounded installed-calendar projections. UI requests only read local state
 //! and signal the server-owned refresh worker.
+mod art;
+mod local;
+mod personal;
 use super::{
     connection::{Connections, Secrets},
     provider::Provider,
@@ -45,7 +48,7 @@ impl Period {
         key.window()?;
         Some(key)
     }
-    fn window(&self) -> Option<Window> {
+    pub(crate) fn window(&self) -> Option<Window> {
         Window::new(self.first..self.until, &TimeZone::get(&self.zone).ok()?).ok()
     }
     fn neighbors(&self) -> impl Iterator<Item = Self> + '_ {
@@ -92,6 +95,16 @@ pub enum Refresh {
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Item {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    calendar: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    series: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    occurrence: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    artwork: Option<crate::decorations::Art>,
     title: String,
     location: String,
     description: String,
@@ -101,8 +114,17 @@ struct Item {
     #[serde(skip_serializing_if = "Option::is_none")]
     recurrence: Option<String>,
 }
-impl From<Event> for Item {
-    fn from(event: Event) -> Self {
+impl Item {
+    fn project(event: Event, reference: &str) -> Self {
+        let (series, occurrence) = event
+            .source
+            .map(|(uid, original)| {
+                (
+                    Some(ical::edit::fingerprint(reference, &uid)),
+                    original.map(|v| v.to_string()),
+                )
+            })
+            .unwrap_or_default();
         let (all_day, start, end) = match event.when {
             When::AllDay(days) => (true, days.start.to_string(), days.end.to_string()),
             When::Timed(times) => (false, times.start.to_string(), times.end.to_string()),
@@ -115,6 +137,11 @@ impl From<Event> for Item {
             _ => None,
         };
         Self {
+            series,
+            occurrence,
+            calendar: None,
+            version: None,
+            artwork: None,
             title: event.title,
             location: event.location,
             description: event.description,
@@ -128,6 +155,8 @@ impl From<Event> for Item {
 
 #[derive(Serialize)]
 pub struct View {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) days: Option<crate::decorations::Days>,
     revision: Option<i64>,
     events: Vec<Item>,
     status: String,
@@ -135,15 +164,18 @@ pub struct View {
     pending: bool,
 }
 
-fn project(report: Resources, window: Window) -> Refresh {
+fn project(report: Resources, window: Window, reference: &str) -> Refresh {
     let mut incomplete = report.incomplete;
     let mut events = Vec::new();
     let mut size = 2;
     for resource in report.calendars {
         let read = ical::normalize(&resource, &window);
         incomplete |= read.incomplete;
+        let version = ical::edit::fingerprint(reference, &resource);
         for event in read.events {
-            let item = Item::from(event);
+            let mut item = Item::project(event, reference);
+            item.version = Some(version.clone());
+            item.calendar = Some("icloud".into());
             let Ok(data) = serde_json::to_string(&item) else {
                 return Refresh::Failed;
             };
@@ -193,7 +225,11 @@ impl Work {
 #[derive(Default)]
 pub(crate) struct Feed {
     work: Mutex<Work>,
+    personal: Mutex<personal::Cache>,
+    personal_wake: Notify,
     wake: Notify,
+    // Serialize cache commits with expiry, never with provider I/O.
+    generation: tokio::sync::Mutex<u64>,
 }
 impl Feed {
     async fn run_schedule(&self, today: impl Fn() -> Period) {
@@ -226,6 +262,7 @@ impl Provider {
     pub async fn view(&self, period: Period, manual: bool) -> Result<View, sqlite::Error> {
         let Some(cached) = self.db.cached(&period).await? else {
             return Ok(View {
+                days: None,
                 revision: None,
                 events: vec![],
                 status: "unconnected".into(),
@@ -269,6 +306,7 @@ impl Provider {
             status = "failed".into();
         }
         Ok(View {
+            days: None,
             revision: Some(cached.revision),
             events,
             status,
@@ -292,12 +330,35 @@ impl Provider {
             .read(&credentials, &selection.reference, &window)
             .await
         {
-            Ok(report) => tokio::task::spawn_blocking(move || project(report, window))
-                .await
-                .unwrap_or(Refresh::Failed),
+            Ok(report) => {
+                tokio::task::spawn_blocking(move || project(report, window, &selection.reference))
+                    .await
+                    .unwrap_or(Refresh::Failed)
+            }
             Err(outbound::Error::Upstream(Failure::Authentication)) => Refresh::Authentication,
             Err(_) => Refresh::Failed,
         }
+    }
+
+    pub(crate) async fn event_changed(
+        &self,
+        revision: i64,
+        period: Period,
+    ) -> Result<(), sqlite::Error> {
+        let mut generation = self.feed.generation.lock().await;
+        *generation = generation.wrapping_add(1);
+        // Only retry local admission failures. Never replay the provider write.
+        let mut result = self.db.expire_calendar_windows(revision).await;
+        for delay in [10, 30, 90] {
+            if !matches!(result, Err(sqlite::Error::AtCapacity)) {
+                break;
+            }
+            time::sleep(Duration::from_millis(delay)).await;
+            result = self.db.expire_calendar_windows(revision).await;
+        }
+        drop(generation);
+        self.feed.schedule(period, true);
+        result
     }
 
     async fn worker(&self) {
@@ -310,16 +371,25 @@ impl Provider {
             if let Ok(snapshot) = self.db.snapshot().await
                 && let Some(selection) = snapshot.selection
             {
+                let started = *self.feed.generation.lock().await;
                 let update = self.fetch(&period, selection).await;
-                let _ = self
-                    .db
-                    .save_refresh(
-                        period,
-                        snapshot.revision,
-                        Timestamp::now().as_second(),
-                        update,
-                    )
-                    .await;
+                let generation = self.feed.generation.lock().await;
+                if *generation == started {
+                    let _ = self
+                        .db
+                        .save_refresh(
+                            period,
+                            snapshot.revision,
+                            Timestamp::now().as_second(),
+                            update,
+                        )
+                        .await;
+                } else if let Ok(mut work) = self.feed.work.lock() {
+                    // A write overtook this read. The active window was excluded
+                    // from normal scheduling, so give it a fresh read now.
+                    work.active = None;
+                    work.schedule(period, true);
+                }
             }
             if let Ok(mut work) = self.feed.work.lock() {
                 work.active = None;
@@ -359,7 +429,12 @@ impl Provider {
                 }
             }
         };
-        tokio::join!(self.worker(), self.schedule(), maintenance);
+        tokio::join!(
+            self.worker(),
+            self.personal_worker(),
+            self.schedule(),
+            maintenance
+        );
     }
 }
 

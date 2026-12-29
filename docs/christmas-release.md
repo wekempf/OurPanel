@@ -4,6 +4,21 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 
 **Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is merged. Today previews a read-only synthetic calendar. Whiteboard supports temporary local drawing. Live calendar integration, installed board wiring and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
 
+## Post-release calendar follow-up — In progress
+
+The [calendar editing](calendar-roadmap.md#creating-and-changing-events) and [artwork](themes.md#household-schedules-and-calendar-icons) review builds on D04, D05b/c and D13. The opt-in editor adds provider writes outside the Christmas release scope.
+
+- [x] Separate browser default and expiring choice. The focused appearance scenario verifies midnight rollover without losing the drawing.
+- [x] Exercise SQLite schedules, independent date and series icons, an occurrence exception, multi-weekday repeats and signed-out editing denial in the disposable fixture. `mise run demo -- --check` verifies separate theme and icon choices after reload.
+- [x] Disposable browser check: create weekly events, override and delete an occurrence, delete a series, hide private events on sign-out and add a Family event from a designated panel. Local and loopback CalDAV sources only.
+- [x] `mise run check` and `mise run demo -- --check` passed locally. The disposable browser returned 409 for stale deletes against both sources, 403 for an ordinary guest mutation, and no horizontal overflow at 320, 915, 1080 and 1920 CSS pixels.
+- [x] Combined Event and Day editor: a synthetic dentist appointment and independent cake icon survived a single save and reload. Both icon grids scrolled vertically with Save visible at four viewport sizes.
+- [x] Cross-view refresh regression: warm Day, create an all-day appointment in Month and open it in Day without manual refresh. Disposable Chromium, four calendar cache integration tests and `mise run check` passed. Expiry retains the last successful data during provider outages.
+- [x] Disposable demo: edit an existing simulated iCloud event after signing out on a registered panel, then verify read-only access without the panel cookie. Coalesce concurrent session proof reads and retry a transient 503 once, never the calendar mutation.
+- [x] Synthetic browser verification: link a Family login, select a private calendar, save an event and filter it across the dashboard. A second account could see it only when shared, with read-only access. Separate login, disconnection and five viewport checks passed. WebKit accepted both the passkey challenge and password sign-in after the origin-policy fix.
+- [x] Chromium: checked the compact header, weather alignment and Month event dots at eight sizes from 320×640 through 1920×1080. Verified adjacent dates and the night time marker with computed colors. The cross-tab time-zone scenario passed; installed floating and all-day details stayed consistent. Narrow Week still scrolls hour labels out of view.
+- [ ] Household review, PR checks and opt-in provider verification. Keep `calendar_editing` disabled by default.
+
 ## Release scope
 
 - Three required scheduled themes: December Christmas, January New Year’s and a configurable annual birthday override. These are not contingent on landscape support.
@@ -84,7 +99,7 @@ These are concrete implementation questions, not competing architecture proposal
 | A8 | Native OpenTelemetry Rust 0.33.x; [typed scopes](development.md#typed-telemetry) and [opt-in OTLP/HTTP protobuf export](development.md#otlp-export) | D01a and D01b decisions resolved |
 | A9 | [Local stack](development.md#local-development-stack): mise, podman-compose 1.6.0, Collector and in-memory Aspire Dashboard | Production backend configuration, resource limits and retention |
 | A10 | GitHub Actions builds and OCI deployment support | Operator-controlled local builds and rollback; no registry publication or automatic deployment |
-| A11 | [Release profiles](development.md#release-toggles): OpenFeature, startup-only TOML beside the executable, missing file enables all, omitted keys disabled, parent wins, invalid input fails startup | Resolved for D01d. Future deployment tooling must require the safe profile. |
+| A11 | [Release profiles](development.md#release-toggles): OpenFeature, startup-only TOML beside the executable, missing file uses feature defaults, omitted keys in a present file disabled, parent wins, invalid input fails startup | Resolved for D01d. Future deployment tooling must require the safe profile. |
 | A12 | D01 resolved: Tokio, loopback default, typed startup/serve errors, SIGINT/SIGTERM with 10-second graceful drain; no application jobs | Job supervision, integration cancellation, blocking execution and broader error boundaries deferred to affected operations |
 | A13 | Rust 1.97.1 pinned for D01; locked dependencies and reproducible application builds; MIT project license recorded in `LICENSE` and Cargo metadata | Broader support policy, dependency/asset checks and release artifact policy |
 | A14 | [Outbound policy](plan.md#resilience): Tower Resilience, Tokio deadlines and capacity, one breaker per connection counting logical operations | Resolved for D01e. Paused Tokio time and zero-duration recovery tests; separate loopback HTTP verification. |

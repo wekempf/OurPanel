@@ -12,7 +12,7 @@
   <link rel="stylesheet" href="/assets/shell.css">
   <script type="module" src="/assets/app.js"{% if installed %} blocking="render"{% endif %}></script>
 </head>
-<body{% if installed %} data-installed{% if page == Page::Settings %} data-built-in{% endif %}{% endif %}>
+<body{% if decorations %} data-decorations{% endif %}{% if installed %} data-installed{% if page == Page::Settings %} data-built-in{% endif %}{% endif %}>
   <div class="scenery" aria-hidden="true"><span>OurPanel</span></div>
   <header hidden data-header>
     <div class="date-time">

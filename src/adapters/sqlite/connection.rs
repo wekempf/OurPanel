@@ -36,7 +36,7 @@ impl Connections for Database {
 
     async fn reserve(&self, candidate: Uuid) -> Result<(), Error> {
         self.write(move |tx| {
-            let count = tx.execute("INSERT INTO calendar_cleanup(secret,eligible) SELECT ?1,unixepoch()+3600 WHERE NOT EXISTS (SELECT 1 FROM calendar_connection WHERE secret=?1)", [candidate.as_bytes()])?;
+            let count = tx.execute("INSERT INTO calendar_cleanup(secret,eligible) SELECT ?1,unixepoch()+3600 WHERE NOT EXISTS (SELECT 1 FROM calendar_connection WHERE secret=?1) AND NOT EXISTS (SELECT 1 FROM personal_icloud WHERE secret=?1)", [candidate.as_bytes()])?;
             if count != 1 { return Err(rusqlite::Error::InvalidQuery); }
             Ok(())
         }).await

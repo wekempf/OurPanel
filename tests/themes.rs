@@ -11,13 +11,13 @@ use ourpanel::{
 use std::fs;
 use tower::ServiceExt;
 
-const SPRING: &str = include_str!("../acceptance/themes/April-01/Spring/theme.toml");
-const CSS: &str = include_str!("../acceptance/themes/April-01/Spring/theme.css");
+const SPRING: &str = include_str!("../acceptance/themes/Spring/theme.toml");
+const CSS: &str = include_str!("../acceptance/themes/Spring/theme.css");
 
 #[tokio::test]
-async fn copies_of_the_same_theme_share_one_picker_entry_and_schedule() {
+async fn copies_share_one_picker_entry_even_when_directories_resemble_dates() {
     let root = tempfile::tempdir().unwrap();
-    for name in ["Spring", "April/Copy", "April/Another"] {
+    for name in ["Spring", "April", "April-01"] {
         let package = root.path().join(name);
         fs::create_dir_all(&package).unwrap();
         fs::write(package.join("theme.toml"), SPRING).unwrap();
@@ -37,17 +37,11 @@ async fn copies_of_the_same_theme_share_one_picker_entry_and_schedule() {
     let data = response.into_body().collect().await.unwrap().to_bytes();
     let catalog = std::str::from_utf8(&data).unwrap();
 
-    assert_eq!(
-        (
-            catalog.matches(r#""id":"spring""#).count(),
-            catalog.contains(r#""04":"spring""#)
-        ),
-        (1, true)
-    );
+    assert_eq!(catalog.matches(r#""id":"spring""#).count(), 1);
 }
 
 #[tokio::test]
-async fn distinct_themes_in_one_schedule_keep_the_slot_unassigned() {
+async fn nested_packages_do_not_create_implicit_schedules() {
     let root = tempfile::tempdir().unwrap();
     for id in ["first", "second"] {
         let package = root.path().join("April-01").join(id);
@@ -66,10 +60,10 @@ async fn distinct_themes_in_one_schedule_keep_the_slot_unassigned() {
     let response = app.oneshot(request).await.unwrap();
     let data = response.into_body().collect().await.unwrap().to_bytes();
 
-    assert!(
-        std::str::from_utf8(&data)
-            .unwrap()
-            .contains(r#""schedule":{}"#)
+    let catalog: serde_json::Value = serde_json::from_slice(&data).unwrap();
+    assert_eq!(
+        (&catalog["themes"], catalog.get("schedule")),
+        (&serde_json::json!({}), None)
     );
 }
 
@@ -82,7 +76,7 @@ async fn a_missing_id_is_checked_again_after_installation() {
         root.path().to_owned(),
     )
     .await;
-    let package = root.path().join("April-01/Spring");
+    let package = root.path().join("April-01");
     fs::create_dir_all(&package).unwrap();
     fs::write(package.join("theme.toml"), SPRING).unwrap();
     fs::write(package.join("theme.css"), CSS).unwrap();
@@ -98,13 +92,12 @@ async fn a_missing_id_is_checked_again_after_installation() {
 
 #[cfg(unix)]
 #[tokio::test]
-async fn scheduled_package_links_can_reuse_external_theme_directories() {
+async fn top_level_package_links_can_reuse_external_theme_directories() {
     let root = tempfile::tempdir().unwrap();
     let package = tempfile::tempdir().unwrap();
     fs::write(package.path().join("theme.toml"), SPRING).unwrap();
     fs::write(package.path().join("theme.css"), CSS).unwrap();
-    fs::create_dir(root.path().join("April")).unwrap();
-    std::os::unix::fs::symlink(package.path(), root.path().join("April/Spring")).unwrap();
+    std::os::unix::fs::symlink(package.path(), root.path().join("Spring")).unwrap();
     let app = http::with_themes(
         Release::Enabled(ApplicationShell),
         Telemetry::default(),

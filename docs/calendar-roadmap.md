@@ -1,6 +1,6 @@
 # One calendar, multiple sources
 
-**Future design, not part of the Christmas release.** [Today](plan.md#calendar) currently displays one read-only iCloud calendar. The following stories extend that view, not the number of calendar pages.
+**Post-release design.** [Today](plan.md#calendar) combines sources on one page. The opt-in editor implements [iCloud selection and temporary filtering](household.md#choose-icloud-calendars); the stories below also describe remaining work.
 
 ## What each person sees
 
@@ -53,19 +53,21 @@ Tap a date or time slot to start an event. Show **Calendar** prominently, defaul
 
 Editing an existing event targets its original source, not the default. Read-only events show their source and why they cannot be changed. Moving between sources is a separate, confirmed action, not an implicit edit. Support title, location, notes, timed and all-day ranges, time zones and recurrence. For recurring changes and confirmed deletions distinguish **This occurrence** from **Entire series**. Preserve unrelated exceptions. Check permissions and provider capabilities again on save. Detect concurrent changes, preserve drafts on failure and reconcile uncertain writes before retrying.
 
-Default to no anonymous editing. A future administrator policy may allow a designated panel to edit the Family Calendar only. Decide panel write permissions, supported provider operations and conflict recovery before enabling writes. Never infer write permission from visibility.
+With the [editing gate](development.md#release-toggles) enabled, signed-in members may edit the Family Calendar and their own local calendars. A registered panel may edit the Family Calendar while signed out. Other signed-out browsers are read-only. Use the selected iCloud calendar as Family when connected, otherwise the local Family Calendar. Sharing a personal calendar grants household reads only. The review build supports a household connection plus one iCloud login per member. Owners can choose additional calendars, colors and sharing, then create, edit and delete events subject to Apple permissions. Configurable Family designation, custom personal iCloud artwork and additional providers remain planned.
+
+Check CalDAV collection privileges before writing. Reject unsupported invitations, missing strong entity tags, stale projections and ambiguous resource references. Use `If-None-Match: *` on creation and `If-Match` for conditional changes and deletions. Never automatically replay mutations. On uncertain outcomes, keep the draft and require checking the source before retry. Verification against Apple remains a separate opt-in step.
 
 ## Holidays and icons
 
 - **Holiday layer:** Choose country and subdivision. Fetch published dates for each year, including movable holidays and observed dates. Evaluate provider coverage, licensing, attribution, privacy and availability before selection. Check cultural observances separately from statutory holidays. Send only the region and year, never household events. Cache successful years locally, refresh with bounded retries and retain known dates offline. Distinguish missing coverage from an empty year. Allow individual holidays to be hidden.
-- **Date decorations:** Add an icon to one civil date or repeat it annually, independent of any event. Specify leap-day behavior before implementation. Personal decorations are private unless explicitly shared.
-- **Event decorations:** Attach one or more icons to a one-time event, one occurrence or an entire series. Match an occurrence by source, event identity and original recurrence date/time so moved occurrences retain their overrides. Keep decorations in OurPanel, not in provider titles or notes.
+- **Date decorations:** [Household schedules](themes.md#household-schedules-and-calendar-icons) can set a theme and icon independently on dates or recurring ranges. Future personal decorations must be private unless explicitly shared.
+- **Event decorations:** Attach one icon to a one-time event, one occurrence or an entire series. Match an occurrence by source, event identity and original recurrence date/time so moved occurrences retain their overrides. Keep decorations in OurPanel, not in provider titles or notes.
 - **Optional rules:** Suggest icons for matching titles such as birthdays, anniversaries, medical appointments, travel and school activities. Rules apply only to visible events. Allow additions and suppression, including **No icon**. Occurrence choices override series defaults, which override suggestions. Suppressing an event icon never removes an independent holiday.
-- **Combined display:** A holiday, birthday and appointment on the same day can all contribute icons. Deduplicate identical artwork in the day summary without losing associations in details. Use a consistent local icon set, accessible labels and a touch-friendly overflow count. Never hide an event to make room for decoration.
+- **Combined display:** Use at most one icon per Month date. Respect explicit choices and suppression before taking the first visible decorated event, all-day first. Keep individual icons in details. Decide where holiday suggestions belong before enabling them. Never hide an event to make room for decoration.
 
 ## Delivery and acceptance
 
 1. Implement source ownership, local persistence, sharing, unified reads and stable color allocation. Verify two users switching on a shared panel, removal while a request is in flight and concurrent attempts to claim the last slot.
 2. Add the holiday layer and cached regional dates. Verify a movable holiday across two years and a provider outage.
-3. Add date and event icons. Verify multiple icons on one day, a single-occurrence exception and that private decorations disappear on sign-out.
+3. Extend household artwork to personal calendars. Verify one day icon across sources, single-occurrence exceptions and withdrawal of private decorations on sign-out.
 4. Add editing per supported source. Verify the family default, explicit alternative destinations, direct unauthorized requests, stale revisions and uncertain saves. Keep unsupported sources read-only.
