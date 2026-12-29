@@ -12,7 +12,7 @@ use crate::{
     },
     application::{
         passkeys::{Label, Methods},
-        release::{ApplicationShell, Release},
+        release::{ApplicationShell, Release, ReleaseDecisions},
         sessions::{Key, Session, Sessions, Token},
         setup::{Credential, Error, FirstAdmin, Household, Setup},
     },
@@ -85,6 +85,7 @@ impl Attempt {
 }
 pub(super) struct State {
     pub(super) decorations: bool,
+    photos: &'static [super::photos::Photo],
     pub(super) provider: Arc<crate::application::provider::Provider>,
     pub(super) installation: Arc<Installation>,
     pub(super) telemetry: Telemetry,
@@ -103,14 +104,20 @@ pub async fn installed(
     let provider = calendar_provider(&installation, telemetry.clone()).await;
     installed_with_provider(
         installation,
-        shell,
+        ReleaseDecisions {
+            application_shell: shell,
+            weather: Release::Disabled,
+            tasks: Release::Disabled,
+            decorations: Release::Disabled,
+            sleep: Release::Disabled,
+            remote: Release::Disabled,
+        },
         telemetry,
         provider,
         None,
-        Release::Disabled,
-        Release::Disabled,
     )
     .await
+    .lan
 }
 
 pub async fn calendar_provider(
@@ -132,23 +139,25 @@ pub async fn calendar_provider(
 
 pub async fn installed_with_provider(
     installation: Arc<Installation>,
-    shell: Release<ApplicationShell>,
+    decisions: ReleaseDecisions,
     telemetry: Telemetry,
     provider: Arc<crate::application::provider::Provider>,
     weather: Option<Arc<crate::adapters::weather::Forecast>>,
-    tasks: Release<crate::application::release::HouseholdTasks>,
-    decorations: Release<crate::application::release::CalendarDecorations>,
-) -> Router {
+) -> super::Sites {
     let health = super::router(Release::Disabled, telemetry.clone());
-    if matches!(shell, Release::Disabled) {
-        return health;
+    if matches!(decisions.application_shell, Release::Disabled) {
+        return health.into();
     }
     let manager = Arc::new(Sessions::new(
         installation.database.clone(),
         ElevationPolicy::default(),
     ));
     let state = Arc::new(State {
-        decorations: matches!(decorations, Release::Enabled(_)),
+        decorations: matches!(decisions.decorations, Release::Enabled(_)),
+        photos: match decisions.sleep {
+            Release::Enabled(_) => super::photos::STOCK,
+            Release::Disabled => &[],
+        },
         provider,
         installation,
         telemetry,
@@ -168,8 +177,14 @@ pub async fn installed_with_provider(
         Ok(path) => themes::Themes::load(path.with_file_name("themes")).await,
         Err(_) => themes::Themes::default(),
     };
+    let weather = weather.filter(|_| matches!(decisions.weather, Release::Enabled(_)));
     let enabled = weather.is_some();
     let mut app = Router::new();
+    if !state.photos.is_empty() {
+        app = app
+            .route("/photos/{name}", get(super::photos::asset))
+            .merge(super::album::routes(manager.clone()));
+    }
     if state.decorations {
         app = app
             .merge(super::events::routes(manager.clone(), themes.clone()))
@@ -179,7 +194,7 @@ pub async fn installed_with_provider(
     if let Some(source) = weather {
         app = app.route("/weather", get(move || async move { Json(source.view()) }));
     }
-    let tasks = matches!(tasks, Release::Enabled(_));
+    let tasks = matches!(decisions.tasks, Release::Enabled(_));
     if tasks {
         app = app
             .route("/tasks", dashboard(Page::Tasks, enabled, tasks))
@@ -188,23 +203,44 @@ pub async fn installed_with_provider(
     let app = app
         .route("/", dashboard(Page::Today, enabled, tasks))
         .route("/settings", dashboard(Page::Settings, enabled, tasks))
-        .route("/whiteboard", dashboard(Page::Whiteboard, enabled, tasks))
-        .route("/panel", get(panel))
         .route("/calendar/events", get(feed))
         .merge(themes::routes(themes))
-        .route("/setup", get(wizard))
-        .route("/setup/ca.crt", get(certificate))
         .route("/assets/{name}", get(asset))
-        .merge(actions)
         .merge(super::account::routes(manager.clone()))
         .merge(super::picture::routes(manager.clone()))
+        .merge(sessions::routes(manager.clone()));
+    let remote = match decisions.remote {
+        Release::Disabled => None,
+        Release::Enabled(_) => {
+            let refresh = Router::new().route("/calendar/refresh", post(feed));
+            let remote = app
+                .clone()
+                .merge(sessions::protect(
+                    refresh,
+                    manager.clone(),
+                    Requirement::Account,
+                ))
+                .layer(middleware::from_fn(super::remote::gate))
+                .layer(middleware::from_fn(boundary))
+                .layer(Extension(state.clone()));
+            Some(health.clone().merge(remote))
+        }
+    };
+    let lan = app
+        .route("/whiteboard", dashboard(Page::Whiteboard, enabled, tasks))
+        .route("/panel", get(panel))
+        .route("/setup", get(wizard))
+        .route("/setup/ca.crt", get(certificate))
+        .merge(actions)
         .merge(super::administration::routes(manager.clone()))
         .merge(super::connection::routes(manager.clone()))
-        .merge(super::enrollment::routes(manager.clone()))
-        .merge(sessions::routes(manager))
+        .merge(super::enrollment::routes(manager))
         .layer(middleware::from_fn(boundary))
         .layer(Extension(state));
-    health.merge(app)
+    super::Sites {
+        lan: health.merge(lan),
+        remote,
+    }
 }
 #[derive(Deserialize)]
 struct Range {
@@ -273,18 +309,26 @@ async fn panel(
 
 fn dashboard(page: Page, weather: bool, tasks: bool) -> axum::routing::MethodRouter {
     get(
-        move |Extension(state): Extension<Arc<State>>, headers: axum::http::HeaderMap| async move {
-            let token = designation(&state, &headers).await?;
+        move |Extension(state): Extension<Arc<State>>,
+              Extension(channel): Extension<Channel>,
+              headers: axum::http::HeaderMap| async move {
+            let token = if channel == Channel::LocalHttps {
+                designation(&state, &headers).await?
+            } else {
+                None
+            };
             if page == Page::Whiteboard && token.is_none() {
                 return Err(StatusCode::NOT_FOUND);
             }
             let html = Index {
                 page,
                 installed: true,
+                remote: channel == Channel::RemoteHttps,
                 weather,
                 tasks,
                 panel: token.is_some(),
                 decorations: state.decorations,
+                photos: state.photos,
             }
             .render()
             .map(Html)
@@ -304,16 +348,27 @@ async fn boundary(
     mut request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    if channel != Channel::LocalHttps {
+    if !matches!(channel, Channel::LocalHttps | Channel::RemoteHttps) {
         return Err(StatusCode::FORBIDDEN);
     }
     let uri = request.uri().clone();
     let path = uri.path();
+    if channel == Channel::RemoteHttps
+        && request
+            .extensions()
+            .get::<axum::extract::MatchedPath>()
+            .is_none()
+    {
+        return Err(StatusCode::NOT_FOUND);
+    }
     // Public dashboard reads that need only the immutable installed origin must
     // not compete with sessions and the feed for a second household lookup.
     let origin_only = request.method() == axum::http::Method::GET
         && (path.starts_with("/assets/")
             || path.starts_with("/themes/")
+            || path.starts_with("/photos/")
+            || path.starts_with("/album/")
+            || path == "/album"
             || matches!(
                 path,
                 "/themes"
@@ -350,6 +405,8 @@ async fn boundary(
         if path.starts_with("/setup/") {
             return Ok(CLOSED.into_response());
         }
+    } else if channel == Channel::RemoteHttps {
+        return Err(StatusCode::NOT_FOUND);
     } else if path == "/" {
         return Ok(Redirect::to("/setup").into_response());
     } else if !matches!(
@@ -359,12 +416,19 @@ async fn boundary(
             | "/setup/claim"
             | "/setup/ca.crt"
             | "/session/csrf"
+            | "/assets/ourpanel.webmanifest"
+            | "/assets/favicon.png"
+            | "/assets/apple-touch-icon.png"
+            | "/assets/ourpanel-192.png"
+            | "/assets/ourpanel-512.png"
+            | "/assets/ourpanel-maskable.png"
             | "/assets/setup.js"
             | "/assets/security.css"
             | "/assets/inter-latin-wght-normal.woff2"
     ) {
         return Err(StatusCode::NOT_FOUND);
     }
+    let stock_photo = path.starts_with("/photos/");
     let secure =
         path.starts_with("/setup") || path.starts_with("/account") || path.starts_with("/enroll");
     let mut response = tokio::time::timeout(Duration::from_secs(30), next.run(request))
@@ -383,9 +447,20 @@ async fn boundary(
             HeaderValue::from_static("no-referrer"),
         );
     }
-    response
-        .headers_mut()
-        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    if channel == Channel::RemoteHttps {
+        response
+            .headers_mut()
+            .insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+        response.headers_mut().insert(
+            header::REFERRER_POLICY,
+            HeaderValue::from_static("no-referrer"),
+        );
+    }
+    if channel == Channel::RemoteHttps || !stock_photo || !response.status().is_success() {
+        response
+            .headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
     Ok(response)
 }
 async fn wizard(Extension(state): Extension<Arc<State>>) -> Result<Html<String>, StatusCode> {

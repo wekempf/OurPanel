@@ -7,6 +7,7 @@ import { existsSync, readFileSync, symlinkSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { chromium, type Browser } from 'playwright'
+import { remoteCheck } from './remote.ts'
 
 const examples = join(process.env.CARGO_TARGET_DIR || 'target', 'debug/examples')
 const themes = join(examples, 'themes')
@@ -21,6 +22,11 @@ process.once('SIGTERM', stop)
 let browser: Browser | undefined
 try {
   const lines = createInterface({ input: fixture.stdout })
+  let remotePort = 0
+  lines.on('line', value => {
+    const remote = /^OurPanel remote listening on https:\/\/127\.0\.0\.1:(\d+)$/.exec(value)
+    if (remote) remotePort = Number(remote[1])
+  })
   const [line] = await Promise.race([once(lines, 'line'), exit])
   const match = /^https:\/\/localhost:(\d+) (.+)$/.exec(String(line))
   if (!match) throw new Error('The disposable household did not start')
@@ -35,13 +41,13 @@ try {
     args: ['--no-proxy-server', `--ignore-certificate-errors-spki-list=${pin}`],
   })
   const closed = new Promise<void>(resolve => browser!.once('disconnected', () => resolve()))
-  const context = await browser.newContext({ viewport: null, serviceWorkers: 'block' })
+  const context = await browser.newContext({ viewport: check ? { width: 1280, height: 800 } : null, hasTouch: check, serviceWorkers: 'block' })
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
   const page = await context.newPage()
   page.setDefaultTimeout(15000)
   const session = await context.newCDPSession(page)
   await session.send('WebAuthn.enable')
-  await session.send('WebAuthn.addVirtualAuthenticator', { options: {
+  const { authenticatorId } = await session.send('WebAuthn.addVirtualAuthenticator', { options: {
     protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
     hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true,
   } })
@@ -88,6 +94,43 @@ try {
   }
   await page.click('nav a[href="/whiteboard"]')
   await page.waitForSelector('canvas[aria-label="Drawing surface"]')
+  if (check) {
+    // At this size the editor's close button is directly under the moon.
+    await page.setViewportSize({ width: 560, height: 320 })
+    await page.clock.install()
+    await page.reload()
+    const moon = page.getByRole('button', { name: 'Sleep', exact: true })
+    await moon.waitFor()
+    const bounds = await moon.boundingBox()
+    if (!bounds) throw new Error('Missing sleep control')
+    const touch = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
+    await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [touch] })
+    await page.clock.fastForward(700)
+    const collection = page.getByRole('dialog', { name: 'Sleep & photos' })
+    await collection.waitFor()
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await collection.getByRole('button', { name: 'Close' }).tap()
+    await moon.tap()
+    const wake = page.getByRole('button', { name: 'Wake up' })
+    const slide = wake.locator('img')
+    await slide.waitFor()
+    const first = await slide.getAttribute('src')
+    await page.clock.fastForward(1600)
+    if (await page.getByText('Tap to wake').isVisible()) throw new Error('Wake prompt stayed on screen')
+    for (const [from, to] of [[400, 100], [100, 400]] as const) {
+      await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: from, y: 160 }] })
+      await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: to, y: 160 }] })
+      await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      const selector = from > to ? `img:not([src="${first}"])` : `img[src="${first}"]`
+      await wake.locator(selector).waitFor()
+    }
+    await wake.tap()
+    await page.clock.fastForward(300_000)
+    await wake.waitFor()
+    await page.keyboard.press('Escape')
+    await moon.waitFor()
+    await page.setViewportSize({ width: 1280, height: 800 })
+  }
   await page.goto(origin)
   await page.locator('[data-refresh]').waitFor()
   if (check) {
@@ -147,6 +190,8 @@ try {
     await page.click('[data-commit-event]')
     const updated = page.getByText('Updated appointment', { exact: true }).first()
     await updated.waitFor()
+    if (!remotePort) throw new Error('Missing loopback remote listener')
+    await remoteCheck(page, session, authenticatorId, origin, remotePort, pin)
     await context.clearCookies()
     await page.goto(origin)
     await updated.click()

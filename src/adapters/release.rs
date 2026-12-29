@@ -8,8 +8,8 @@ use open_feature::{
 };
 
 use crate::application::release::{
-    APPLICATION_SHELL, ApplicationShell, CalendarDecorations, DECORATIONS, HouseholdTasks, Release,
-    ReleaseDecisions, TASKS, WEATHER, Weather,
+    APPLICATION_SHELL, ApplicationShell, CalendarDecorations, DECORATIONS, HouseholdTasks, REMOTE,
+    Release, ReleaseDecisions, RemoteAccess, SLEEP, SleepMode, TASKS, WEATHER, Weather,
 };
 
 pub const PROVIDER: &str = "toml";
@@ -74,8 +74,11 @@ async fn load_file(path: &Path) -> Result<(Source, ReleaseDecisions), LoadError>
 }
 
 async fn resolve(contents: Option<&str>) -> Result<(Source, ReleaseDecisions), LoadError> {
-    let (source, (application_shell, weather, tasks, decorations)) = match contents {
-        None => (Source::ImplicitDefaults, (true, true, true, false)),
+    let (source, (application_shell, weather, tasks, decorations, sleep, remote)) = match contents {
+        None => (
+            Source::ImplicitDefaults,
+            (true, true, true, false, false, false),
+        ),
         Some(text) => (Source::File, parse_flags(text)?),
     };
     let provider = TomlProvider {
@@ -84,6 +87,8 @@ async fn resolve(contents: Option<&str>) -> Result<(Source, ReleaseDecisions), L
         weather,
         tasks,
         decorations,
+        sleep,
+        remote,
     };
     Ok((source, evaluate(provider).await?))
 }
@@ -111,7 +116,19 @@ async fn evaluate(provider: impl FeatureProvider) -> Result<ReleaseDecisions, Lo
         .get_bool_value(DECORATIONS, None, None)
         .await
         .map_err(|_| LoadError::Evaluation)?;
+    let sleep = api
+        .create_client()
+        .get_bool_value(SLEEP, None, None)
+        .await
+        .map_err(|_| LoadError::Evaluation)?;
+    let remote = api
+        .create_client()
+        .get_bool_value(REMOTE, None, None)
+        .await
+        .map_err(|_| LoadError::Evaluation)?;
     Ok(ReleaseDecisions {
+        remote: Release::resolve(enabled && remote, RemoteAccess),
+        sleep: Release::resolve(enabled && sleep, SleepMode),
         decorations: Release::resolve(enabled && decorations, CalendarDecorations),
         tasks: Release::resolve(enabled && tasks, HouseholdTasks),
         application_shell: Release::resolve(enabled, ApplicationShell),
@@ -119,7 +136,7 @@ async fn evaluate(provider: impl FeatureProvider) -> Result<ReleaseDecisions, Lo
     })
 }
 
-fn parse_flags(text: &str) -> Result<(bool, bool, bool, bool), LoadError> {
+fn parse_flags(text: &str) -> Result<(bool, bool, bool, bool, bool, bool), LoadError> {
     let document = text
         .parse::<toml::Table>()
         .map_err(|_| LoadError::InvalidToml)?;
@@ -127,13 +144,15 @@ fn parse_flags(text: &str) -> Result<(bool, bool, bool, bool), LoadError> {
         return Err(LoadError::UnknownSection);
     }
     let Some(section) = document.get("release") else {
-        return Ok((false, false, false, false));
+        return Ok((false, false, false, false, false, false));
     };
     let flags = section.as_table().ok_or(LoadError::InvalidSection)?;
-    if flags
-        .keys()
-        .any(|key| key != APPLICATION_SHELL && key != WEATHER && key != TASKS && key != DECORATIONS)
-    {
+    if flags.keys().any(|key| {
+        !matches!(
+            key.as_str(),
+            APPLICATION_SHELL | WEATHER | TASKS | DECORATIONS | SLEEP | REMOTE
+        )
+    }) {
         return Err(LoadError::UnknownToggle);
     }
     let flag = |key: &str| {
@@ -146,6 +165,8 @@ fn parse_flags(text: &str) -> Result<(bool, bool, bool, bool), LoadError> {
         flag(WEATHER)?,
         flag(TASKS)?,
         flag(DECORATIONS)?,
+        flag(SLEEP)?,
+        flag(REMOTE)?,
     ))
 }
 
@@ -155,10 +176,15 @@ struct TomlProvider {
     weather: bool,
     tasks: bool,
     decorations: bool,
+    sleep: bool,
+    remote: bool,
 }
 
 fn unsupported<T>(key: &str) -> EvaluationResult<ResolutionDetails<T>> {
-    let code = if key == APPLICATION_SHELL || key == WEATHER || key == TASKS || key == DECORATIONS {
+    let code = if matches!(
+        key,
+        APPLICATION_SHELL | WEATHER | TASKS | DECORATIONS | SLEEP | REMOTE
+    ) {
         EvaluationErrorCode::TypeMismatch
     } else {
         EvaluationErrorCode::FlagNotFound
@@ -184,6 +210,8 @@ impl FeatureProvider for TomlProvider {
             APPLICATION_SHELL => Ok(ResolutionDetails::new(self.application_shell)),
             WEATHER => Ok(ResolutionDetails::new(self.weather)),
             TASKS => Ok(ResolutionDetails::new(self.tasks)),
+            SLEEP => Ok(ResolutionDetails::new(self.sleep)),
+            REMOTE => Ok(ResolutionDetails::new(self.remote)),
             DECORATIONS => Ok(ResolutionDetails::new(self.decorations)),
             _ => unsupported(key),
         }

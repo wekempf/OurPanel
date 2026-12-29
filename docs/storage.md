@@ -68,9 +68,13 @@ Schema 14 adds up to 256 household rules and a shared revision for rejecting sta
 
 Schema 15 adds a shared local Family Calendar, owner-scoped personal calendars and versioned iCalendar resources. Local events, exceptions and icon overrides are authoritative application data, not part of the replaceable provider cache. Up to 23 local calendars (one additional slot reserved for iCloud), 2,048 local series and 4 MiB of local calendar text per installation; individual resources are limited to 64 KiB. Local mutations check destination permissions and expected version within the write transaction. Back up before upgrading. Restoring the database cannot undo changes made at a provider.
 
+## Shared photos
+
+Schema 16 stores a household collection in `household_photos`. Photos and previews are included in the normal private SQLite backup and restore. They are not static assets. The browser resizes supported local images (24 MiB and 50 megapixels maximum) before sending a JPEG of at most 1 MiB. A bounded server decoder checks dimensions (1920 pixels per edge), re-encodes without source metadata and creates a preview of at most 64 KiB. Only signed-in members may change the collection. Deletion and restore use revision checks; permanent removal requires a current deleted entry. Up to 100 entries and 40 MiB of image bytes including trash are admitted atomically. Allow additional space for SQLite overhead, journals, migration snapshots and simultaneous backup and restore copies. Permanent deletion does not erase older backups.
+
 ## Personal iCloud subscriptions
 
-Schema 16 reserves the household photo table for compatibility with installed trial databases. Schema 17 stores the optional Family login association, independently staged personal secret references and revision-checked calendar selections. Up to 23 local and selected personal calendars combined, plus the connected Family slot. The Family secret stays active when its personal link is removed. Replacing the Family login detaches dependent selections. Independent personal logins retire through the existing cleanup queue. Back up database and secret-store configuration together.
+Schema 17 stores the optional Family login association, independently staged personal secret references and revision-checked calendar selections. Up to 23 local and selected personal calendars combined, plus the connected Family slot. The Family secret stays active when its personal link is removed. Replacing the Family login detaches dependent selections. Independent personal logins retire through the existing cleanup queue. Back up database and secret-store configuration together.
 
 Personal projections use a separate in-memory cache of up to 48 source/range entries, 1 MiB each, refreshed on demand after five minutes. Visibility is checked before projection assembly. Never downgrade an upgraded database in place.
 

@@ -16,7 +16,10 @@ use ourpanel::{
     },
     application::{
         provider::{self, Provider},
-        release::{ApplicationShell, Release},
+        release::{
+            ApplicationShell, CalendarDecorations, HouseholdTasks, Release, ReleaseDecisions,
+            SleepMode, Weather,
+        },
     },
     telemetry::Telemetry,
 };
@@ -209,6 +212,13 @@ async fn main() {
         certificate='cert.pem'
         private_key='leaf.key'
         trusted_ca='root.pem'
+        [remote]
+        listen='127.0.0.1:0'
+        transport='https'
+        bootstrap_origins=['https://localhost:{port}']
+        certificate='cert.pem'
+        private_key='leaf.key'
+        trusted_ca='root.pem'
         [weather]
         latitude=0.0
         longitude=0.0
@@ -252,12 +262,17 @@ async fn main() {
     );
     let app = http::installed_with_provider(
         state,
-        Release::Enabled(ApplicationShell),
+        ReleaseDecisions {
+            application_shell: Release::Enabled(ApplicationShell),
+            weather: Release::Enabled(Weather),
+            tasks: Release::Enabled(HouseholdTasks),
+            decorations: Release::Enabled(CalendarDecorations),
+            sleep: Release::Enabled(SleepMode),
+            remote: Release::Enabled(ourpanel::application::release::RemoteAccess),
+        },
         Telemetry::default(),
         provider.clone(),
         Some(weather.clone()),
-        Release::Enabled(ourpanel::application::release::HouseholdTasks),
-        Release::Enabled(ourpanel::application::release::CalendarDecorations),
     )
     .await;
     let listeners = Listeners::bind(settings()).await.unwrap();
@@ -265,6 +280,7 @@ async fn main() {
         "https://localhost:{port} {}",
         home.join("root.pem").display()
     );
+    listeners.announce();
     tokio::select! {
         ()=provider.supervise()=>unreachable!(),
         ()=weather.supervise()=>unreachable!(),
