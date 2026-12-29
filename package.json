@@ -16,6 +16,6 @@
     "playwright-bdd": "9.2.1",
     "temporal-polyfill": "1.0.9",
     "typescript": "7.0.2",
-    "vite": "8.4.4"
+    "vite": "8.4.5"
   }
 }
