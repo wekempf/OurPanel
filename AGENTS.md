@@ -38,6 +38,12 @@
 - Check UI changes with realistic content in both orientations, including narrow and short viewports. Resize without reloading; preserve page state, keyboard focus, unfinished work and logical drawing coordinates. Test touch and keyboard operation without assuming a touch device lacks a mouse.
 - First-party features run in process; optional out-of-process integrations follow later.
 
+## Interaction design
+- Use pages instead of dialogs, especially on phones. A page may be reachable only from the action that opens it; it does not need a separate navigation entry.
+- Put **Back** in the upper-right corner of each page that replaces a dialog. Return to the previous page, not always Today. Restore the user's context, including the selected view, scroll position and focus. Back navigates; it does not undo changes.
+- Apply and persist each valid change immediately by default. Avoid OK/Cancel and separate Save steps. Make save failures visible and preserve input for correction or retry. If immediate persistence would be unsafe or confusing, discuss the specific workflow before choosing an alternative.
+- Use confirmation dialogs sparingly and only for destructive changes that cannot be undone. Prefer undo or restore when possible.
+
 ## Domain and application design
 - Separate domain, application and adapter modules. Keep HTTP/SQL/provider-specific types out of domain APIs.
 - Follow dependency rejection: domain functions receive already-fetched values and return results/decisions. Application orchestration performs effects through adapters. Do not inject service clients, telemetry objects or configuration readers into domain objects.
