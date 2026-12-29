@@ -223,12 +223,10 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
                 }
                 http::installed_with_provider(
                     installation.clone(),
-                    decisions.application_shell,
+                    decisions,
                     telemetry.clone(),
                     calendar,
                     weather.clone(),
-                    decisions.tasks,
-                    decisions.decorations,
                 )
                 .await
             } else {
@@ -243,6 +241,7 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
                     }
                     Err(_) => http::router(decisions.application_shell, telemetry.clone()),
                 }
+                .into()
             };
             Ok((network, router, shutdown, installed, provider, weather))
         })
@@ -253,7 +252,7 @@ async fn run(telemetry: Telemetry) -> Result<(), StartupError> {
         match network {
             Network::Development(listener, address) => {
                 println!("OurPanel listening on http://{address}");
-                let router = server::development_router(address, router);
+                let router = server::development_router(address, router.lan);
                 server::serve(listener, router, shutdown, grace).await
             }
             Network::Configured(listeners) => {

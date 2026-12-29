@@ -2,7 +2,13 @@
 
 The server can run without a configuration file. For explicitly configured listeners, put a UTF-8 `bootstrap.toml` beside the executable. Use the same file format on a standalone host and in a container. Resolve paths relative to the executable directory, not the current working directory. Restart after edits. Certificate material is the only exception.
 
-For a household installation use the [LAN-only runbook](hardware/installation.md). **The dashboard is readable by every client on its trusted network.** Without `[storage]`, LAN serves the anonymous synthetic preview when enabled. With `[storage]`, the server requires an explicitly provisioned installation and browser-facing HTTPS. When the shell is enabled, the LAN address opens the first-run wizard before serving Today. The remote listener is also liveness-only. Keep the preview private.
+For a household installation use the [LAN-only runbook](hardware/installation.md). **The dashboard is readable by every client on its trusted network.** Without `[storage]`, LAN serves the anonymous synthetic preview when enabled. With `[storage]`, the server requires an explicitly provisioned installation and browser-facing HTTPS. When the shell is enabled, the LAN address opens the first-run wizard before serving Today. The remote listener defaults to liveness only. Keep the preview private.
+
+## Remote household access
+
+After setup, optionally configure `[remote]` at a separate HTTPS socket with the **same canonical origin** and trusted certificate as `[lan]`. For example, copy the native HTTPS listener settings under `[remote]`, change `listen` to `127.0.0.1:4443` on a bare host and point the external connector only to that socket. For containers, bind the internal socket separately and publish that port only on host loopback. Preserve the original Host and HTTPS scheme, verify the certificate against the canonical name, and bypass intermediary caching. Use private DNS for the LAN path. Never publish the LAN listener, vault, setup or administration. A TLS-terminating connector can see household data; treat it as trusted infrastructure. The peer address may be shared for password throttling.
+
+Enable `remote_access` and `application_shell` explicitly in `[release]` and retain other desired flags. Test the [remote boundary](access.md#listeners-and-trust) before routing traffic. An unauthenticated `/` should redirect to `/account`; `/album`, `/calendar/window` and `/tasks/data` must not return private data, and `/whiteboard` and `/setup` must be absent. Test again on a separate network. Disconnect the connector first to withdraw public access. The release flag alone does not create a listener, DNS record or tunnel.
 
 ## Start locally
 

@@ -7,6 +7,7 @@ import { mountWhiteboard } from './whiteboard.ts'
 import { mountThemes, themeDay } from './themes.ts'
 import { mountIdentity } from './identity.ts'
 import { mountWeather } from './weather.ts'
+import { mountSleep } from './sleep.ts'
 import { mountTasks } from './tasks.ts'
 
 const key = 'ourpanel.display.mode'
@@ -84,6 +85,7 @@ restore()
 document.querySelector<HTMLElement>('[data-header]')!.hidden = false
 if (document.body.hasAttribute('data-installed')) {
   mountIdentity()
+  mountSleep()
   watchDesignation()
 }
 

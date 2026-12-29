@@ -359,6 +359,48 @@ async fn today_identifies_the_current_page() {
 }
 
 #[tokio::test]
+async fn install_identity_is_independent_of_the_page_title() {
+    for (path, title) in [
+        ("/", "Today"),
+        ("/settings", "Settings"),
+        ("/whiteboard", "Whiteboard"),
+    ] {
+        let request = Request::get(path).body(Body::empty()).unwrap();
+
+        let page = html(request).await;
+
+        assert!(
+            page.contains(&format!("<title>{title} · OurPanel</title>")),
+            "{path}"
+        );
+        assert!(
+            page.contains(r#"rel="manifest" href="/assets/ourpanel.webmanifest""#),
+            "{path}"
+        );
+        assert!(
+            page.contains(r#"name="apple-mobile-web-app-title" content="OurPanel""#),
+            "{path}"
+        );
+        assert!(page.contains(r#"rel="apple-touch-icon""#), "{path}");
+    }
+}
+
+#[tokio::test]
+async fn install_manifest_launches_one_standalone_app_at_today() {
+    let request = Request::get("/assets/ourpanel.webmanifest")
+        .body(Body::empty())
+        .unwrap();
+
+    let app: serde_json::Value = serde_json::from_str(&html(request).await).unwrap();
+
+    assert_eq!(
+        ["name", "short_name", "id", "start_url", "scope", "display"]
+            .map(|field| app[field].as_str().unwrap()),
+        ["OurPanel", "OurPanel", "/", "/", "/", "standalone"]
+    );
+}
+
+#[tokio::test]
 async fn today_links_to_whiteboard() {
     let request = Request::get("/").body(Body::empty()).unwrap();
 
@@ -417,6 +459,12 @@ async fn whiteboard_supports_direct_and_enhanced_navigation() {
 #[tokio::test]
 async fn embedded_assets_have_browser_compatible_content_types() {
     for (name, mime) in [
+        ("ourpanel.webmanifest", "application/manifest+json"),
+        ("apple-touch-icon.png", "image/png"),
+        ("favicon.png", "image/png"),
+        ("ourpanel-192.png", "image/png"),
+        ("ourpanel-512.png", "image/png"),
+        ("ourpanel-maskable.png", "image/png"),
         ("app.js", "text/javascript; charset=utf-8"),
         ("shell.css", "text/css; charset=utf-8"),
         ("icons.woff2", "font/woff2"),

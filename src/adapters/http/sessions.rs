@@ -34,6 +34,8 @@ pub(crate) enum Channel {
     LocalHttp,
     LocalHttps,
     RemoteHttps,
+    // A separate challenge binding, only on the remote sign-in endpoints.
+    RemoteSignIn,
 }
 impl Channel {
     pub(crate) fn new(role: Role, scheme: &str) -> Option<Self> {
@@ -49,6 +51,7 @@ impl Channel {
             Self::LocalHttp => Some((Guest::Http, HTTP_GUEST)),
             Self::LocalHttps => Some((Guest::Https, SECURE_GUEST)),
             Self::RemoteHttps => None,
+            Self::RemoteSignIn => Some((Guest::RemoteSignIn, "__Host-ourpanel-login")),
         }
     }
 }
@@ -155,9 +158,14 @@ async fn mutation_proof(request: &mut Request) -> Result<Option<Token>, StatusCo
     // Buffer small scripted mutations before reading session grants too. A slow
     // JSON upload must not extend an authorization snapshot past revocation.
     if form || supplied.is_some() {
+        let limit = if !form && request.uri().path() == "/album/upload" {
+            super::album::LIMIT
+        } else {
+            FORM_LIMIT
+        };
         let body = tokio::time::timeout(
             std::time::Duration::from_secs(10),
-            to_bytes(std::mem::take(request.body_mut()), FORM_LIMIT),
+            to_bytes(std::mem::take(request.body_mut()), limit),
         )
         .await
         .map_err(|_| StatusCode::REQUEST_TIMEOUT)?
@@ -191,6 +199,10 @@ pub(super) struct Browser {
 }
 
 impl Browser {
+    pub(super) fn signed_in(&self) -> bool {
+        self.session.account().is_some()
+    }
+
     pub(super) async fn recheck(
         &self,
         manager: &Manager,
@@ -210,7 +222,7 @@ impl Browser {
     }
 }
 
-async fn identify(
+pub(super) async fn identify(
     manager: &Manager,
     channel: Channel,
     headers: &HeaderMap,
@@ -229,7 +241,8 @@ async fn identify(
                     cookie,
                 });
             }
-            Err(Error::Unauthorized) if channel == Channel::LocalHttps => {}
+            Err(Error::Unauthorized)
+                if matches!(channel, Channel::LocalHttps | Channel::RemoteSignIn) => {}
             Err(e) => return Err(status(e)),
         }
     }

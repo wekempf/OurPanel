@@ -5,12 +5,15 @@ use crate::{
 use askama::Template;
 mod account;
 mod administration;
+mod album;
 mod calendar;
 mod connection;
 mod decorations;
 mod enrollment;
 mod events;
+mod photos;
 mod picture;
+mod remote;
 pub mod sessions;
 mod setup;
 mod tasks;
@@ -29,9 +32,11 @@ use axum::{
 #[template(path = "index.html")]
 struct Index {
     installed: bool,
+    remote: bool,
     weather: bool,
     tasks: bool,
     decorations: bool,
+    photos: &'static [photos::Photo],
     panel: bool,
     page: Page,
 }
@@ -61,6 +66,17 @@ impl Page {
             Self::Whiteboard => "/whiteboard",
             Self::Settings => "/settings",
         }
+    }
+}
+
+/// Only installed applications can supply an authenticated remote site.
+pub struct Sites {
+    pub lan: Router,
+    pub(crate) remote: Option<Router>,
+}
+impl From<Router> for Sites {
+    fn from(lan: Router) -> Self {
+        Self { lan, remote: None }
     }
 }
 
@@ -124,6 +140,12 @@ async fn asset(Path(name): Path<String>) -> Response {
         };
     }
     assets! {
+        "ourpanel.webmanifest" => "application/manifest+json",
+        "favicon.png" => "image/png",
+        "apple-touch-icon.png" => "image/png",
+        "ourpanel-192.png" => "image/png",
+        "ourpanel-512.png" => "image/png",
+        "ourpanel-maskable.png" => "image/png",
         "security.css" => "text/css; charset=utf-8",
         "enroll.js" => "text/javascript; charset=utf-8",
         "account.js" => "text/javascript; charset=utf-8",
@@ -149,9 +171,11 @@ fn index(page: Page) -> Result<Html<String>, StatusCode> {
     Index {
         page,
         installed: false,
+        remote: false,
         weather: false,
         tasks: false,
         decorations: false,
+        photos: &[],
         panel: false,
     }
     .render()

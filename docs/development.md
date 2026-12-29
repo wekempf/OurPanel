@@ -77,7 +77,7 @@ Open `http://127.0.0.1:3000`. The executable prints its actual listening address
 OURPANEL_LISTEN=127.0.0.1:8080 mise run run
 ```
 
-For named origins, dual listeners, native TLS or trusted proxies, use [executable-adjacent `bootstrap.toml`](bootstrap.md) instead. Do not set `OURPANEL_LISTEN` with that file. The remote listener is restricted to health checks pending authentication. `mise run dev:secure` remains a separate test fixture.
+For named origins, dual listeners, native TLS or trusted proxies, use [executable-adjacent `bootstrap.toml`](bootstrap.md) instead. Do not set `OURPANEL_LISTEN` with that file. The remote listener defaults to health checks only; see [remote household access](bootstrap.md#remote-household-access). `mise run dev:secure` remains a separate test fixture.
 
 Without that file, `OURPANEL_LISTEN` accepts a numeric socket address, including IPv6 such as `[::1]:3000`. An absent value defaults to `127.0.0.1:3000`; an empty, non-Unicode or malformed value fails startup rather than silently reverting to a default. Port `0` requests an OS-assigned port. Hostname resolution is intentionally not performed. Binding a non-loopback address is explicit and is not authorization or a production deployment configuration.
 
@@ -116,7 +116,7 @@ The executable reads **`toggles.toml` alongside the executable**, not from the w
 
 | Startup input | Result |
 |---|---|
-| No file | Enable the shell, weather and tasks. Calendar editing and decorations require explicit opt-in. |
+| No file | Enable the shell, weather and tasks. Calendar editing, sleep mode and remote access require explicit opt-in. |
 | Present file | Enable only entries explicitly set to `true`. An empty file or empty `[release]` disables everything. |
 | Unreadable file, dangling link, non-file, malformed TOML, unknown section or key, non-boolean value | Fail before binding the HTTP listener. Diagnostics exclude file contents and unknown names. |
 
@@ -130,6 +130,10 @@ tasks = true
 ```
 
 `calendar_editing = true` under `[release]` with `application_shell = true` enables installed household schedules, annotations, local calendars and **real writes to a connected Family Calendar**, including signed-out registered panels. Keep other desired flags explicit. Use `mise run demo` for review: its CalDAV service is disposable and isolated, including PUT and DELETE. Do not enable on a live calendar before provider verification. Remove the gate only after provider and household acceptance. Schemas 14–15, top-level package discovery and separate browser default/temporary controls are independent of this gate.
+
+`sleep_mode = true` enables the installed [photo display](household.md#sleep--photos) and its `/photos/` stock image routes only with `application_shell = true`. This is independent of calendar editing. The disposable demo enables it. The binary embeds [credited WebP files](photos.md) from `photos/`; keep personal photos out of this directory. The same gate controls the private `/album` routes. Remove the gate after installed touch and idle verification and household acceptance.
+
+`remote_access = true` enables authenticated household routes on a separately configured remote listener after setup. It requires `application_shell`, not `sleep_mode`. Remove this gate after listener isolation and household acceptance; keep explicit listener configuration. The disposable demo check uses a second loopback TLS socket with the same origin to exercise passkey sign-in, denied routes, shared uploads and restoration.
 
 `tasks` enables the shared Tasks & Chores page, navigation and API on installed dashboards only. It is suppressed when `application_shell` is off. Remove the gate after household acceptance. The SQLite migration runs regardless of the toggle.
 

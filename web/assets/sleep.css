@@ -1,0 +1,83 @@
+[data-sleep], [data-manage-photos], #sleep-photos :is([data-removed], [data-upload], .photo-grid button, select) {
+  color: var(--accent);
+  background: var(--tint);
+  font: inherit;
+  font-weight: 600;
+  border: none;
+  min-height: 3rem;
+  border-radius: var(--radius);
+  padding-inline: .85rem;
+}
+[data-sleep] {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  border-radius: 50%;
+  padding: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+[data-sleep] svg { pointer-events: none; }
+[data-sleep]:active { background: var(--accent); color: var(--on-accent); }
+#sleep-display, #sleep-display button {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #06090d;
+  color: white;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: none;
+}
+#sleep-display::backdrop { background: black; }
+#sleep-display button { display: block; position: relative; }
+/* The single full-screen wake target must not leave a static focus frame. */
+#sleep-display button:focus-visible { outline: none; }
+#sleep-display img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Keep the salt works and their reflection in frame on tall displays. */
+#sleep-display img[src$='/38416506.webp'] { object-position: 30% center; }
+body:has(#sleep-display[open]) { overflow: hidden; }
+.wake-hint {
+  position: absolute;
+  bottom: max(2rem, env(safe-area-inset-bottom));
+  inset-inline: 0;
+  width: fit-content;
+  margin: auto;
+  padding: .6em 1.1em;
+  border-radius: 2em;
+  background: #0009;
+  font-size: 1rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #sleep-display img { animation: photo-in .65s ease-out; }
+  @keyframes photo-in { from { opacity: .55; } }
+}
+#sleep-photos { width: min(60rem, 96vw); max-height: 94dvh; padding: 1rem; }
+#sleep-photos[open] { display: flex; flex-direction: column; gap: .5rem; }
+#sleep-photos h2 { font-size: 1.3em; }
+.photo-options, .photo-options label { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.photo-options { justify-content: space-between; }
+.photo-scroll { overflow: auto; overscroll-behavior: contain; padding: .25rem; }
+.photo-scroll :is(p, small) { font-size: .85em; color: var(--quiet); margin-block: .25rem; }
+.photo-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr)); margin-block: 1rem; }
+.photo-grid > div { display: flex; flex-direction: column; gap: .25rem; }
+.photo-grid img { width: 100%; height: auto; border-radius: var(--radius); }
+.photo-grid button { margin-top: auto; }
+#sleep-photos [data-upload] { color: var(--on-accent); background: var(--accent); }
+[data-shared] img { height: 10rem; object-fit: contain; background: var(--tint); }
+[data-shared]:empty { display: none; }
+.photo-scroll h3 { margin: .5rem 0; }
+.photo-scroll [data-transfer] { font-weight: 600; color: var(--ink); }
+.photo-scroll summary { cursor: pointer; color: var(--accent); line-height: 3rem; }
+@media (height < 30rem) {
+  #sleep-photos { padding-block: .25rem; }
+  .photo-options { font-size: .9rem; }
+}

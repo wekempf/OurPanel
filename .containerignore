@@ -7,5 +7,6 @@
 !tsconfig.json
 !vite.config.js
 !web/
+!photos/
 !src/
 !templates/

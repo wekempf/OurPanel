@@ -1,5 +1,11 @@
 # Using OurPanel at home
 
+## Add OurPanel to your Home Screen
+
+Open the household’s HTTPS address. On iPhone or iPad in Safari, choose **Share → Add to Home Screen**, leave **Open as Web App** on if offered, and tap **Add**. On Android in Chrome, choose **Menu → Add to Home screen → Install**. If an old shortcut shows a letter or the wrong name, remove that shortcut and add it again from a freshly loaded page.
+
+Every page offers the same OurPanel app. A new launch opens Today or prompts you to sign in; the phone may resume an existing window. Installation does not designate a panel, enable remote access or provide offline access.
+
 ## Check the calendar
 
 **Today** shows the household calendar and any additional calendars visible to you. Choose **Month**, **Week** or **Day**. Use the arrows to browse and **Today** to come back. Tap an event to see its time, location, notes and any repeat information. On a small screen, tap a marked date to see the day's events. Without the calendar editing option, make changes in the original calendar, not on the panel.
@@ -31,6 +37,16 @@ The server checks for updates every five minutes. Use the circular arrow for an 
 | Incomplete update | Some changes may be missing. Check the original calendar before relying on the display. |
 | Check calendar account | Ask an administrator to test the connection. Don't enter an Apple password on the dashboard. |
 | Update failed, out of date or calendar unavailable | Check Wi-Fi, then try refresh. If it continues, tell the person running the server. An empty view with a warning doesn't mean the day is free. |
+
+## Sleep & photos
+
+If the moon appears at the top right, tap it to start the slideshow. The wake hint disappears after 1½ seconds. Swipe left for the next photo or right for the previous one, or use the arrow keys. Photos change every 30 seconds. Each sleep session shuffles the collection once and loops in that order until you wake up. Tap anywhere to wake up, or press Escape. The dashboard stays open underneath. Sleep doesn’t lock the screen, sign you out or turn the monitor off.
+
+Hold the moon, press **Shift+Enter** on it, or open **Settings → Sleep & photos**. Choose how long to wait before sleep. **Never** keeps the moon available for manual use. Registered panels start at five minutes; other browsers start at Never. Open dialogs and active gestures postpone automatic sleep.
+
+On your phone, sign in, tap **Today**, then **Settings → Sleep & photos → Add photos**. Select one or more images and keep the page open while uploading. Choose JPEG or PNG if your browser cannot read your phone’s originals. Everyone signed in and every designated panel can see the shared photos. Allow about 30 seconds for another screen to pick up a change.
+
+**Delete** removes a household photo from all slideshows. Open **Deleted** to restore or permanently delete it. The collection holds up to 100 photos or 40 MiB including deleted photos. Encrypted backups may retain older copies. Keep your originals: only resized copies are saved. Choices for the [24 included stock photos](photos.md) affect this browser only. With no photos selected, the screen goes dark.
 
 ## Tasks & Chores
 

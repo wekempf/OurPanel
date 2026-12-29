@@ -107,6 +107,7 @@ pub enum Error {
 pub enum Guest {
     Http,
     Https,
+    RemoteSignIn,
 }
 
 #[derive(Clone)]

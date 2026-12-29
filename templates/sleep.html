@@ -1,0 +1,52 @@
+<span id="sleep-tip" class="sr-only">Hold or press Shift and Enter to manage photos.</span>
+<dialog id="sleep-display" aria-label="Photo display">
+  <button autofocus aria-label="Wake up">
+    <span data-slide></span>
+    <span class="wake-hint">Tap to wake</span>
+  </button>
+</dialog>
+<dialog id="sleep-photos" aria-labelledby="photos-title" data-panel="{{ panel }}">
+  <form method="dialog"><h2 id="photos-title">Sleep &amp; photos</h2><button autofocus aria-label="Close">×</button></form>
+  <div class="photo-options">
+    <label>Sleep after
+      <select data-idle>
+        <option value="0">Never</option><option value="1">1 minute</option>
+        <option value="5">5 minutes</option><option value="15">15 minutes</option>
+        <option value="30">30 minutes</option><option value="60">1 hour</option>
+      </select>
+    </label>
+    <button data-removed></button>
+  </div>
+  <div class="photo-scroll">
+    <section data-album hidden aria-labelledby="shared-title">
+      <h3 id="shared-title">Household photos</h3>
+      <p>Everyone signed in and all household panels can see these photos. Deleting one removes it from every slideshow.</p>
+      <input type="file" accept="image/*" multiple hidden data-files>
+      <button data-upload>Add photos</button>
+      <p role="status" data-transfer></p>
+      <div class="photo-grid" data-shared></div>
+    </section>
+    <p data-album-info></p>
+    <h3>Stock photos</h3>
+    <p>Stock photo choices apply only to this browser.</p>
+    <p role="alert" hidden>Storage unavailable. Changes last only until you leave this page.</p>
+    <p role="status" data-stock-count></p>
+    <div class="photo-grid">
+      {% for photo in photos %}
+      <div data-photo="{{ photo.id }}">
+        <img alt="" width="320" height="220" data-src="/photos/{{ photo.id }}-small.webp">
+        <strong>{{ photo.title }}</strong>
+        <small>{{ photo.credit }} · {{ photo.license }}</small>
+        <button type="button"></button>
+      </div>
+      {% endfor %}
+    </div>
+    <details>
+      <summary>Photo sources and licenses</summary>
+      <p>Resized and cropped from Wikimedia Commons. CC BY 4.0: https://creativecommons.org/licenses/by/4.0/ · CC0: https://creativecommons.org/publicdomain/zero/1.0/</p>
+      {% for photo in photos %}
+      <p>{{ photo.title }} · {{ photo.credit }} · {{ photo.license }}<br>https://commons.wikimedia.org/?curid={{ photo.id }}</p>
+      {% endfor %}
+    </details>
+  </div>
+</dialog>

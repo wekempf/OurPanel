@@ -19,6 +19,20 @@ The [calendar editing](calendar-roadmap.md#creating-and-changing-events) and [ar
 - [x] Chromium: checked the compact header, weather alignment and Month event dots at eight sizes from 320×640 through 1920×1080. Verified adjacent dates and the night time marker with computed colors. The cross-tab time-zone scenario passed; installed floating and all-day details stayed consistent. Narrow Week still scrolls hour labels out of view.
 - [ ] Household review, PR checks and opt-in provider verification. Keep `calendar_editing` disabled by default.
 
+## Post-release sleep mode and remote access — Household review
+
+Depends on the installed shell and panel designation. The `sleep_mode` gate defaults off. [Household controls](household.md#sleep--photos) · [Photo credits](photos.md)
+
+- [x] Bundle 24 local photographs with source and redistribution terms; inspect portrait crops.
+- [x] Verify tap, long press, keyboard, adjustable idle entry, slide changes, deletion, restoration and empty collection with disposable Chromium. Check held gestures, event drafts, expanded calendar and whiteboard ink across sleep and wake.
+- [x] Local `mise run check` (182 Rust, 77 frontend and five Python tests), acceptance TypeScript and demo check passed. Seven viewport sizes from 320×640 to 1920×1080 including 1080×1920. Verify brief wake prompt and reversible touch swipes in Chromium; exercise duplicate-free shuffle and stable wraparound in unit tests.
+- [x] Add a private shared photo collection, schema 16, bounded JPEG normalization, multi-select uploads and reversible removal. Verify duplicate-free swiping, photo metadata removal and size limits. Final fast checks: 186 Rust, 77 frontend, five Python.
+- [x] Exercise two loopback HTTPS listeners with the same canonical origin, separate browsers and a synthetic passkey. Verify remote sign-in, anonymous household denial, absent LAN-only routes, phone uploads, panel visibility, delete and restore. Rehearse migration on an isolated copy before upgrade.
+- [x] Share one standalone app identity, Apple Home Screen title and icons across documents without changing browser titles. Three targeted HTTP tests and Chromium manifest checks on Today, Settings and Whiteboard passed. Verified served metadata and icon bytes over HTTPS.
+- [x] iPhone Home Screen installation and app identity confirmed.
+- [x] Verify HTTPS and sign-in redirection off-network, denial of anonymous household data and exclusion of LAN-only management routes. Confirm navigation to Tasks from the installed phone app on cellular data.
+- [ ] Confirm Android installation, live photo synchronization, physical touch and household acceptance before removing any release gate. PR checks pending.
+
 ## Release scope
 
 - Three required scheduled themes: December Christmas, January New Year’s and a configurable annual birthday override. These are not contingent on landscape support.

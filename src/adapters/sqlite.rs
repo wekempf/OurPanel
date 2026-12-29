@@ -10,6 +10,7 @@ mod migrations;
 mod panels;
 mod passkeys;
 mod passwords;
+pub(crate) mod photos;
 mod pictures;
 mod sessions;
 mod setup;

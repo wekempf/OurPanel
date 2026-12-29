@@ -179,19 +179,23 @@ impl Listeners {
 
     pub async fn serve(
         self,
-        router: Router,
+        router: impl Into<http::Sites>,
         telemetry: Telemetry,
         shutdown: impl Future<Output = io::Result<()>>,
         grace: Duration,
     ) -> Result<(), ServeError> {
+        let sites = router.into();
         let control = Control::new();
         let servers = async {
-            let lan = self.lan.serve(router, control.clone(), telemetry.clone());
+            let lan = self
+                .lan
+                .serve(sites.lan, control.clone(), telemetry.clone());
             let remote = async {
                 if let Some(listener) = self.remote {
-                    // Never reuse the LAN dashboard on the remote listener, even with the shell enabled.
-                    let router = http::router(Release::Disabled, telemetry.clone())
-                        .fallback(|| async { StatusCode::SERVICE_UNAVAILABLE });
+                    let router = sites.remote.unwrap_or_else(|| {
+                        http::router(Release::Disabled, telemetry.clone())
+                            .fallback(|| async { StatusCode::SERVICE_UNAVAILABLE })
+                    });
                     listener.serve(router, control.clone(), telemetry).await?;
                 }
                 Ok(())

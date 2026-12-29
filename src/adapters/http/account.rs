@@ -1,7 +1,7 @@
 //! Personal security endpoints. Credential verification is separate from granting
 //! a session, rotating a proof, or changing the authenticated account.
 use super::{
-    sessions::{self, Manager, now},
+    sessions::{self, Channel, Manager, now},
     setup::{State, invalid_password},
 };
 use crate::{
@@ -146,6 +146,7 @@ async fn owner(state: &State, session: &Session) -> Result<Account, Failure> {
         .ok_or(DENIED)
 }
 async fn identity(
+    Extension(channel): Extension<Channel>,
     Extension(state): Extension<Arc<State>>,
     Extension(session): Extension<Session>,
 ) -> Result<Json<Value>, Failure> {
@@ -166,11 +167,12 @@ async fn identity(
         .take(2)
         .collect();
     Ok(Json(
-        json!({"owner":account.id.url_segment(),"picture":state.installation.database.picture_revision(account.id).await.unwrap_or_default(),"initials": initials, "administrator": account.membership.role == Role::Administrator, "elevated": elevated}),
+        json!({"owner":account.id.url_segment(),"picture":state.installation.database.picture_revision(account.id).await.unwrap_or_default(),"initials": initials, "administrator": channel == Channel::LocalHttps && account.membership.role == Role::Administrator, "elevated": channel == Channel::LocalHttps && elevated}),
     ))
 }
 
 async fn details(
+    Extension(channel): Extension<Channel>,
     Extension(state): Extension<Arc<State>>,
     Extension(home): Extension<Arc<Household>>,
     Extension(session): Extension<Session>,
@@ -195,12 +197,13 @@ async fn details(
         .sessions
         .authorize(&session, Requirement::Users, None, time()?)
         .is_ok();
-    result["calendars"] = json!(state.decorations && state.provider.available());
+    result["calendars"] =
+        json!(channel == Channel::LocalHttps && state.decorations && state.provider.available());
     result["user"] = json!({
-        "elevated":elevated,
+        "elevated":channel == Channel::LocalHttps && elevated,
         "owner":account.id.url_segment(),"picture":db.picture_revision(account.id).await.map_err(|_|BUSY)?,
         "username":account.username.as_str(),"display":account.display_name.as_str(),
-        "administrator":account.membership.role==Role::Administrator,"fresh":fresh,
+        "administrator":channel == Channel::LocalHttps && account.membership.role==Role::Administrator,"fresh":fresh,
         "password":db.has_password(account.id).await.map_err(|_|BUSY)?,
         "suggestion":Label::suggest(&keys).as_str(),
         "keys":keys.iter().map(|k|json!({"id":URL_SAFE_NO_PAD.encode(&k.id),"label":k.label.as_str(),"created":k.created,"used":k.last_used})).collect::<Vec<_>>(),
@@ -224,6 +227,7 @@ struct Verification {
 }
 
 async fn verify(
+    Extension(channel): Extension<Channel>,
     Extension(state): Extension<Arc<State>>,
     Extension(home): Extension<Arc<Household>>,
     Extension(session): Extension<Session>,
@@ -235,7 +239,8 @@ async fn verify(
         ("login", None) => Authentication::SignIn,
         ("personal", Some(_)) => Authentication::Personal,
         ("administration", Some(_))
-            if owner(&state, &session).await?.membership.role == Role::Administrator =>
+            if channel == Channel::LocalHttps
+                && owner(&state, &session).await?.membership.role == Role::Administrator =>
         {
             Authentication::Administration
         }

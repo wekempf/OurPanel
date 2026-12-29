@@ -8,6 +8,7 @@
 @import './whiteboard.css' layer(theme);
 @import './settings.css' layer(theme);
 @import './tasks.css' layer(theme);
+@import './sleep.css' layer(theme);
 
 @font-face {
   font-family: Inter;
