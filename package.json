@@ -15,7 +15,7 @@
     "htmx.org": "2.0.11",
     "playwright-bdd": "9.2.1",
     "temporal-polyfill": "1.0.9",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vite": "8.4.5"
   }
 }
