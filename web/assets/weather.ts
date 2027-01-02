@@ -1,3 +1,5 @@
+import { openPage } from './pages.ts'
+
 type Observation = {
   time: number; icon: string; temperature: number; unit: string; feels: number;
   humidity: number; wind: number; speed: string; condition: string
@@ -8,10 +10,10 @@ export function mountWeather() {
   const control = document.querySelector<HTMLButtonElement>('[data-weather]')
   if (!control) return
   const button = control
-  const dialog = document.querySelector<HTMLDialogElement>('#weather')!
-  const title = dialog.querySelector<HTMLElement>('[data-conditions]')!
-  const details = dialog.querySelector<HTMLElement>('[data-forecast]')!
-  const status = dialog.querySelector<HTMLElement>('[data-observed]')!
+  const page = document.querySelector<HTMLElement>('#weather')!
+  const title = page.querySelector<HTMLElement>('[data-conditions]')!
+  const details = page.querySelector<HTMLElement>('[data-forecast]')!
+  const status = page.querySelector<HTMLElement>('[data-observed]')!
   const degree = button.querySelector<HTMLElement>('[data-temperature]')!
   const summary = button.querySelector<HTMLElement>('[data-summary]')!
   let zone = 'UTC'
@@ -63,8 +65,7 @@ export function mountWeather() {
       }
     }
   }
-  button.onclick = () => { dialog.showModal(); void check() }
-  dialog.onclose = () => button.focus({ preventScroll: true })
+  button.onclick = () => { openPage(page, button); void check() }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void check() })
   window.addEventListener('pagehide', () => { clearTimeout(timer); pending?.abort() })
   void check()

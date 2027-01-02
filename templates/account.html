@@ -10,10 +10,11 @@
 </head>
 <body>
 <main>
-  <header><strong>OurPanel</strong><a href="/">Today</a></header>
+  <header><strong>OurPanel</strong><a href="/" id="account-back">← Back</a></header>
   <h1 id="title">My Account</h1>
   <noscript>Enable JavaScript to sign in.</noscript>
-  <p role="status" id="notice">Loading your account…</p>
+  <p role="status" id="notice"></p>
+  <p id="account-retry">If sign-in doesn’t appear, check your connection and try again.<br><a href="/account">Reload account</a></p>
   <p role="alert" id="error" tabindex="-1"></p>
   <section id="profile" hidden>
     <div class="picture-controls">
@@ -23,8 +24,8 @@
       <button type="button" id="remove-picture" hidden>Remove picture</button>
     </div>
     <p id="photo-error" role="alert"></p>
-    <dialog id="crop" aria-labelledby="crop-title">
-      <h2 id="crop-title">Adjust picture</h2>
+    <section hidden tabindex="-1" data-subpage="Adjust picture" id="crop" aria-labelledby="crop-title">
+      <div class="page-heading"><h2 id="crop-title">Adjust picture</h2>{% include "back.html" %}</div>
       <p>Drag or use arrow keys to move. Pinch to zoom.</p>
       <div class="crop-layout">
         <canvas tabindex="0" id="position" width="384" height="384" aria-label="Move picture with arrow keys"></canvas>
@@ -35,16 +36,17 @@
       </div>
       <label>Zoom<input type="range" id="zoom" min="1" max="5" step="0.01" value="1"></label>
       <p role="alert" id="crop-error"></p>
-      <button type="button" id="cancel-picture">Cancel</button>
-      <button type="button" id="save-picture" class="primary">Save picture</button>
-    </dialog>
+      <button type="button" id="save-picture" class="primary">Use picture</button>
+    </section>
     <p id="identity"></p>
+    <button type="button" class="primary" id="admin" hidden>Administration</button>
+    <p id="remote-admin" hidden>Administration and invitations require a home connection. This browser reached the public site. Connect to home Wi-Fi and reopen OurPanel.</p>
     <form id="name" method="post">
-      <label>Display name<input id="display" autocomplete="name" required></label>
-      <button>Save display name</button>
+      <label>Display name<input id="display" autocomplete="name" required maxlength="80" aria-describedby="name-status"></label>
+      <p id="name-status" role="status"></p>
+      <button hidden id="name-retry">Retry name change</button>
     </form>
     <button type="button" id="logout">Sign out</button>
-    <button type="button" id="admin" hidden>Administration</button>
     <details hidden id="my-calendars"><summary>Calendars</summary>
       <p>Family is already included. Personal iCloud calendars are private unless you share them. To reuse the Family login, its owner can link it in Administration → Family calendar.</p>
       <button type="button" id="find-calendars">Choose iCloud calendars</button>
@@ -87,33 +89,43 @@
     </form>
     <h3>Signed-in devices</h3>
     <div id="devices"></div>
-    <button id="everywhere">Sign out everywhere</button>
+    <details><summary>Sign out everywhere</summary>
+      <p>You’ll need to sign in again on every device, including this one.</p>
+      <button id="everywhere">Sign out on all devices</button>
+    </details>
   </div>
   <section id="administration" hidden>
-    <button id="exit" class="primary">Exit administration</button>
-    <h2>Household members</h2>
-    <div id="members"></div>
+    <button id="exit">Exit administration</button>
+    <p id="admin-timeout"></p>
     <details id="invitation"><summary>Invite someone</summary>
+      <p>Already invited them? Look under Household members to replace or revoke their link.</p>
       <form id="invite" method="post" autocomplete="off">
         <label>Username<input id="invite-user" required maxlength="32" autocapitalize="none" spellcheck="false"></label>
         <label>Display name<input id="invite-name" required></label>
         <label><input type="checkbox" id="invite-admin">Make an administrator</label>
-        <button>Create invitation</button>
+        <label hidden><input type="checkbox" id="invite-grant">Grant full access to manage accounts, devices and household settings</label>
+        <button class="primary">Create invitation</button>
       </form>
     </details>
     <div id="share" hidden>
-      <h3>Private enrollment link</h3>
-      <p>Valid once for 24 hours. Share only with the intended person. Use their own browser, not the signed-in panel.</p>
+      <h3 id="share-title" tabindex="-1">Private enrollment link</h3>
+      <p>On their phone, join home Wi-Fi and scan with Camera. If the page is blank or offers a download, cancel and open the copied link in Safari on home Wi-Fi.</p>
+      <p>Share privately. Valid once for 24 hours, even after you leave. To show a new code later, use Replace link under Household members.</p>
       <img id="qr" alt="Scan to enroll" width="270" height="270">
       <label>Private link<input id="link" readonly></label>
       <button id="copy">Copy link</button><button id="hide-link">Hide link</button>
     </div>
+    <h2>Household members</h2>
+    <div id="members"></div>
     <details id="connection"><summary>Family calendar</summary>
       <p id="calendar-state" role="status"></p>
       <button id="calendar-status" type="button">Check connection settings</button>
       <div id="calendar-actions" hidden>
         <p>Everyone using the household dashboard can see the Family calendar. Replacing or removing this login also disconnects personal calendars linked to it.</p>
-        <button id="link-family" type="button" hidden>Link this iCloud login to My Account</button>
+        <form id="link-owner" hidden autocomplete="off">
+          <label><input type="checkbox" required>This is my Apple Account. Family will stay shared.</label>
+          <button id="link-family">Link this iCloud login to My Account</button>
+        </form>
         <button id="calendar-saved" type="button" hidden>Test saved account and choose calendar</button>
         <form id="calendar-login" method="post" autocomplete="off">
           <label>Apple Account email<input id="apple-account" type="email" maxlength="512" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
@@ -123,24 +135,27 @@
         </form>
         <form id="calendar-choice" method="post" hidden>
           <label>Calendar<select id="calendar-list" required></select></label>
-          <button class="primary">Save calendar</button>
-          <button id="calendar-cancel" type="button">Cancel</button>
+          <button class="primary">Use as Family calendar</button>
+          <button id="calendar-cancel" type="button">Discard connection draft</button>
         </form>
       </div>
-      <button id="calendar-disconnect" type="button" hidden>Disconnect calendar</button>
+      <button id="calendar-disconnect" type="button" hidden>Disconnect Family calendar</button>
       <button id="calendar-cleanup" type="button" hidden>Retry credential cleanup</button>
     </details>
     <details id="panels"><summary>Household panels</summary>
-      <p>A panel has a local Whiteboard for anyone using this browser, even after sign-out. Only designate a shared household device. Removing a panel hides its board without erasing it.</p>
+      <p>Anyone using a panel can view household photos, change Family events and tasks, and use its local Whiteboard, even when signed out. Only designate a shared household device. Removing a panel hides its board without erasing it.</p>
       <div id="panel-list"></div>
       <form id="designate" method="post" hidden>
         <label>Panel name (optional)<input id="panel-name" autocomplete="off" maxlength="80"></label>
+        <label><input type="checkbox" id="panel-consent" required>Allow signed-out household access on this browser</label>
         <button>Use this device as a household panel</button>
       </form>
       <p id="panel-storage" role="status"></p>
     </details>
     <details><summary>Sign-in settings</summary>
       <form id="policy" method="post">
+        <button type="button" id="edit-policy" class="primary">Edit sign-in settings</button>
+        <fieldset id="policy-fields" disabled>
         <label>Allowed methods<select id="methods"><option value="both">Passkeys or passwords</option><option value="passkeys">Passkeys only</option><option value="passwords">Passwords only</option></select></label>
         <label>Passkey domain<input id="rp" autocapitalize="none" spellcheck="false"></label>
         <label>Administration idle minutes<input id="minutes" type="number" min="0" max="15" required></label>
@@ -151,11 +166,14 @@
         <label><input type="checkbox" id="lowercase">Require a lowercase letter</label>
         <label><input type="checkbox" id="digit">Require a number</label>
         <label><input type="checkbox" id="special">Require punctuation or a symbol</label>
+        </fieldset>
         <p>New password rules apply only to new or changed passwords. Saving ends elevated access.</p>
-        <button>Save sign-in settings</button>
+        <button type="button" id="revert-policy" hidden aria-label="Revert sign-in settings" title="Revert sign-in settings">↶</button>
+        <button id="save-policy" class="primary" hidden>Save sign-in settings</button>
       </form>
     </details>
   </section>
 </main>
+{% include "confirmation.html" %}
 </body>
 </html>

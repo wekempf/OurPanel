@@ -60,8 +60,8 @@ body:has(#sleep-display[open]) { overflow: hidden; }
   #sleep-display img { animation: photo-in .65s ease-out; }
   @keyframes photo-in { from { opacity: .55; } }
 }
-#sleep-photos { width: min(60rem, 96vw); max-height: 94dvh; padding: 1rem; }
-#sleep-photos[open] { display: flex; flex-direction: column; gap: .5rem; }
+#sleep-photos { --reading-width: 62rem; display: flex; flex-direction: column; gap: .5rem; }
+#sleep-photos .page-heading { margin-bottom: .25rem; }
 #sleep-photos h2 { font-size: 1.3em; }
 .photo-options, .photo-options label { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .photo-options { justify-content: space-between; }
@@ -78,6 +78,6 @@ body:has(#sleep-display[open]) { overflow: hidden; }
 .photo-scroll [data-transfer] { font-weight: 600; color: var(--ink); }
 .photo-scroll summary { cursor: pointer; color: var(--accent); line-height: 3rem; }
 @media (height < 30rem) {
-  #sleep-photos { padding-block: .25rem; }
+  #sleep-photos { --edge: .4rem; }
   .photo-options { font-size: .9rem; }
 }

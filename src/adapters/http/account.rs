@@ -201,6 +201,7 @@ async fn details(
         json!(channel == Channel::LocalHttps && state.decorations && state.provider.available());
     result["user"] = json!({
         "elevated":channel == Channel::LocalHttps && elevated,
+        "remoteAdministrator":channel != Channel::LocalHttps && account.membership.role == Role::Administrator,
         "owner":account.id.url_segment(),"picture":db.picture_revision(account.id).await.map_err(|_|BUSY)?,
         "username":account.username.as_str(),"display":account.display_name.as_str(),
         "administrator":channel == Channel::LocalHttps && account.membership.role==Role::Administrator,"fresh":fresh,

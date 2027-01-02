@@ -1,8 +1,9 @@
+import { openPage, finishPage } from './pages.ts'
 import { effectiveZone, localTime, zoneChoice, zoneLabel, type ZoneChoice } from './zones.ts'
 
 const key = 'ourpanel.display.zone'
 const button = document.querySelector<HTMLButtonElement>('[data-zone]')!
-const picker = document.querySelector<HTMLDialogElement>('#zones')!
+const picker = document.querySelector<HTMLElement>('#zones')!
 const search = picker.querySelector('input')!
 const list = picker.querySelector<HTMLElement>('[data-zones]')!
 let choice: ZoneChoice = { kind: 'device' }
@@ -18,7 +19,7 @@ export function displayZone(now: Date) {
   const follows = choice.kind === 'device'
   button.textContent = label + (follows ? ' *' : '')
   button.setAttribute('aria-label', `Time zone: ${label}, ${follows ? 'device' : 'pinned'}`)
-  if (picker.open) {
+  if (!picker.hidden) {
     for (const row of list.querySelectorAll('button')) {
       updatePreview(row, now, device)
     }
@@ -65,7 +66,7 @@ export function setupPicker(refresh: () => void) {
     }
     list.replaceChildren(options)
     search.value = ''
-    picker.showModal()
+    openPage(picker, button)
     list.scrollTop = 0
   })
   search.addEventListener('input', () => {
@@ -82,7 +83,7 @@ export function setupPicker(refresh: () => void) {
       if (row.value) localStorage.setItem(key, row.value)
       else localStorage.removeItem(key)
     } catch { /* The in-memory choice still applies. */ }
-    picker.close()
+    finishPage(picker)
     refresh()
   })
 }

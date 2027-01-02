@@ -1,3 +1,5 @@
+import { confirmLoss } from './pages.ts'
+
 type Status = { reuse: boolean; linkable: boolean; revision: number; available: boolean; name: string | null }
 type Choices = { ticket: string; names: string[] }
 const el = (id: string) => document.getElementById(id)!
@@ -6,6 +8,7 @@ export function connection(request: (data: unknown) => Promise<unknown>, run: (w
   const details = el('connection') as HTMLDetailsElement
   const status = el('calendar-state')
   const login = el('calendar-login') as HTMLFormElement
+  const owner = el('link-owner') as HTMLFormElement
   const choice = el('calendar-choice') as HTMLFormElement
   const list = el('calendar-list') as HTMLSelectElement
   const saved = el('calendar-saved')
@@ -17,6 +20,7 @@ export function connection(request: (data: unknown) => Promise<unknown>, run: (w
   function reset() {
     ticket = ''
     login.reset()
+    owner.reset()
     list.replaceChildren()
     choice.hidden = true
     login.hidden = false
@@ -37,7 +41,7 @@ export function connection(request: (data: unknown) => Promise<unknown>, run: (w
     status.textContent = message + (current.name === null ? 'No connected calendar.' : `Selected: ${current.name || 'Untitled calendar'}.`)
     if (!current.available) status.textContent += ' Ask the operator to configure OpenBao.'
     el('calendar-actions').hidden = !current.available
-    el('link-family').hidden = !current.linkable
+    owner.hidden = !current.linkable
     saved.hidden = !current.reuse
     disconnect.hidden = current.name === null
   }
@@ -83,11 +87,10 @@ export function connection(request: (data: unknown) => Promise<unknown>, run: (w
     else clear()
   }
   el('calendar-status').onclick = () => void run(() => load())
-  el('link-family').onclick = () => void run(async () => {
-    if (confirm('Is this your Apple Account? Link it to your own profile to choose private calendars. Family stays shared.')) {
-      await change({ action: 'link', revision }, 'Linked. Return to My Account → Calendars to choose calendars. ')
-    }
-  })
+  owner.onsubmit = event => {
+    event.preventDefault()
+    void run(() => change({ action: 'link', revision }, 'Linked. Return to My Account → Calendars to choose calendars. '))
+  }
   saved.onclick = () => void run(() => find())
   login.onsubmit = event => {
     event.preventDefault()
@@ -103,7 +106,7 @@ export function connection(request: (data: unknown) => Promise<unknown>, run: (w
     await load()
   })
   disconnect.onclick = () => void run(async () => {
-    if (confirm('Remove the calendar from every dashboard? Revoke the app-specific password separately at Apple.')) {
+    if (await confirmLoss(disconnect, 'Disconnect Family calendar', 'This removes Family from every dashboard and disconnects personal calendars using this login. Revoke the app-specific password separately at Apple.')) {
       await change({ action: 'disconnect', revision }, 'Disconnected. ')
     }
   })

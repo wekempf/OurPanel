@@ -2,6 +2,7 @@
 @import 'fullcalendar/skeleton.css' layer(vendor);
 @import 'fullcalendar/themes/monarch/theme.css' layer(vendor);
 @import 'fullcalendar/themes/monarch/palettes/green.css' layer(vendor);
+@import './pages.css' layer(theme);
 @import './calendar.css' layer(theme);
 @import './decorations.css' layer(theme);
 @import './events.css' layer(theme);
@@ -219,6 +220,7 @@
 
 @layer theme {
   [data-weather] { display: flex; align-items: center; justify-content: center; gap: .4rem; font-size: .9em; font-weight: 600; color: var(--accent); background: var(--tint); padding-inline: .7rem; white-space: nowrap; }
+  #preferences { --reading-width: 62rem; }
   #weather [data-conditions] { font-size: 1.45em; font-weight: 600; }
   #weather :is([data-observed], small) { color: var(--quiet); }
   @media (width < 66rem) { [data-summary] { display: none; } }

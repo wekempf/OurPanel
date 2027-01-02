@@ -1,3 +1,4 @@
+import { openPage } from './pages.ts'
 import { mountAlbum, photograph } from './album.ts'
 import { PhotoOrder } from './photo-order.ts'
 
@@ -8,7 +9,7 @@ export function mountSleep() {
   if (!moon) return
   const display = document.querySelector<HTMLDialogElement>('#sleep-display')!
   const slide = display.querySelector<HTMLElement>('[data-slide]')!
-  const editor = document.querySelector<HTMLDialogElement>('#sleep-photos')!
+  const editor = document.querySelector<HTMLElement>('#sleep-photos')!
   const delay = editor.querySelector<HTMLSelectElement>('[data-idle]')!
   const removed = editor.querySelector<HTMLButtonElement>('[data-removed]')!
   const status = editor.querySelector<HTMLElement>('[data-stock-count]')!
@@ -20,7 +21,7 @@ export function mountSleep() {
   const album = mountAlbum(editor, ids => {
     const changed = JSON.stringify(shared) !== JSON.stringify(ids)
     shared = ids
-    if (editor.open) render()
+    if (!editor.hidden) render()
     if (changed && display.open) play()
   })
 
@@ -48,7 +49,7 @@ export function mountSleep() {
   let previewRun = 0
   async function loadPreviews(run: number) {
     for (const card of cards) {
-      if (run !== previewRun || !editor.open) return
+      if (run !== previewRun || editor.hidden) return
       if (card.hidden) continue
       const preview = card.querySelector('img')!
       if (preview.naturalWidth) continue
@@ -92,7 +93,7 @@ export function mountSleep() {
   delay.onchange = save
   function manage() {
     trash = false
-    editor.showModal()
+    openPage(editor, document.activeElement?.matches('[data-manage-photos]') ? document.activeElement : moon)
     render()
     album.show(false)
     editor.querySelector('.photo-scroll')!.scrollTop = 0
@@ -227,7 +228,7 @@ export function mountSleep() {
     const minutes = Number(delay.value)
     if (!minutes || document.hidden || display.open || held.size) return
     idle = window.setTimeout(() => {
-      if (document.querySelector('dialog[open]')) activity()
+      if (document.querySelector('dialog[open], [data-subpage]:not([hidden]), [data-task-editor]:not([hidden])')) activity()
       else sleep()
     }, minutes * 60_000)
   }
@@ -260,7 +261,7 @@ export function mountSleep() {
     if (event.key !== key && event.key !== null) return
     const previous = new Set(deleted)
     restore()
-    if (editor.open) render()
+    if (!editor.hidden) render()
     if (display.open && (previous.size !== deleted.size || [...deleted].some(id => !previous.has(id)))) play()
     activity()
   })

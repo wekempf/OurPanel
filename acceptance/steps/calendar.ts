@@ -10,7 +10,7 @@ Given('it is April 1 at 02:30 UTC in 2026', async ({ page }) => {
 async function pinHonolulu(page: Page) {
   await expect(page.getByRole('heading', { name: 'April 2026' })).toBeVisible()
   await page.getByRole('button', { name: /^Time zone:/ }).tap()
-  const picker = page.getByRole('dialog', { name: 'Time zone' })
+  const picker = page.getByRole('region', { name: 'Time zone' })
   await picker.getByRole('searchbox').fill('Honolulu')
   await picker.getByRole('button', { name: /Pacific\/Honolulu/ }).filter({ hasNotText: '(device)' }).tap()
 }
@@ -28,7 +28,7 @@ When('I pin the time zone to Honolulu in another tab', async ({ page }) => {
 
 Then('the open lesson starts at {string}', async ({ page }, time: string) => {
   const [start, period] = time.split(' ')
-  const details = page.getByRole('dialog')
+  const details = page.locator('[data-details]')
   await expect(details.getByRole('heading', { name: 'Piano lesson' })).toBeVisible()
   await expect(details.locator('[data-when]')).toHaveText(new RegExp(`, ${start}\\s*–.*${period}$`))
 })
@@ -58,13 +58,13 @@ When('I tap a {string} event', async ({ page }, title: string) => {
 })
 
 Then('its details show {string} and {string}', async ({ page }, location: string, description: string) => {
-  const details = page.getByRole('dialog')
+  const details = page.locator('[data-details]')
   await expect(details.getByText(location, { exact: true })).toBeVisible()
   await expect(details.getByText(description, { exact: true })).toBeVisible()
 })
 
-When('I close the event details', async ({ page }) => {
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).tap()
+When('I go back from the event details', async ({ page }) => {
+  await page.locator('[data-details]').getByRole('button', { name: 'Back' }).tap()
 })
 
 Then('the dashboard header and navigation are still in view', async ({ page }) => {
@@ -92,6 +92,6 @@ When(/^I select (Month|Week|Day) view$/, async ({ page }, view: string) => {
 })
 
 Then(/^I should be (?:back )?in (Month|Week|Day) view$/, async ({ page }, view: string) => {
-  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('[data-details]')).toBeHidden()
   await expect(page.getByRole('button', { name: view, exact: true, pressed: true })).toBeVisible()
 })

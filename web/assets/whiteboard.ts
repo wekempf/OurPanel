@@ -1,5 +1,6 @@
 import { colors, Drawing, onPaper, widths, type Brush, type Point, type Size, type Stroke } from './drawing.ts'
 
+import { cancelConfirmation, confirmLoss } from './pages.ts'
 import { openEditor } from './board-editor.ts'
 import type { BoardSave } from './board-save.ts'
 
@@ -50,7 +51,7 @@ export function mountWhiteboard(root: HTMLElement, signal: AbortSignal) {
   const undo = root.querySelector<HTMLButtonElement>('[data-undo]')!
   const redo = root.querySelector<HTMLButtonElement>('[data-redo]')!
   const clear = root.querySelector<HTMLButtonElement>('[data-clear]')!
-  const confirm = root.querySelector('dialog')!
+  signal.addEventListener('abort', () => cancelConfirmation(root), { once: true })
   const expand = root.querySelector<HTMLButtonElement>('[data-enlarge]')!
   const palette = root.querySelector<HTMLElement>('[data-colors]')!
   const sizes = root.querySelector<HTMLElement>('[data-widths]')!
@@ -164,8 +165,9 @@ export function mountWhiteboard(root: HTMLElement, signal: AbortSignal) {
 
   undo.addEventListener('click', () => { drawing.undo(); editor?.changed(); replay() }, { signal })
   redo.addEventListener('click', () => { drawing.redo(); editor?.changed(); replay() }, { signal })
-  clear.addEventListener('click', () => confirm.showModal(), { signal })
-  root.querySelector('[data-confirm-clear]')!.addEventListener('click', () => {
+  clear.addEventListener('click', async () => {
+    if (!await confirmLoss(root, 'Clear board', 'Every stroke and the undo and redo history will be erased. This cannot be undone.')) return
+    if (signal.aborted || clear.disabled) return
     pointer = undefined
     drawing.clear()
     editor?.ended()
@@ -175,7 +177,6 @@ export function mountWhiteboard(root: HTMLElement, signal: AbortSignal) {
     erasing = false
     tools()
     fitPaper()
-    confirm.close()
     const target = root.classList.contains('expanded') ? expand : pen
     target.focus({ preventScroll: true })
   }, { signal })
@@ -189,7 +190,7 @@ export function mountWhiteboard(root: HTMLElement, signal: AbortSignal) {
   }
   expand.addEventListener('click', () => resize(!root.classList.contains('expanded')), { signal })
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !confirm.open && root.classList.contains('expanded')) resize(false)
+    if (event.key === 'Escape' && root.classList.contains('expanded')) resize(false)
   }, { signal })
 
   // A touch stroke can otherwise initiate a fling that consumes the next toolbar tap.

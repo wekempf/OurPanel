@@ -1,3 +1,4 @@
+import { closePages, finishPage, openPage } from './pages.ts'
 import { Calendar, type EventSourceFuncInfo } from 'fullcalendar'
 import { dateAfterRollover, eventTime, swipeDirection } from './calendar-display.ts'
 import { mountDecorations } from './decorations.ts'
@@ -47,7 +48,7 @@ import { loadToken, sameSiteRequest } from './session.ts'
 export function mountCalendar(root: HTMLElement, zone: string, today: string, signal: AbortSignal) {
   const grid = root.querySelector<HTMLElement>('[data-grid]')!
   const title = root.querySelector<HTMLElement>('[data-period]')!
-  const details = root.querySelector<HTMLDialogElement>('[data-details]')!
+  const details = root.querySelector<HTMLElement>('[data-details]')!
   type Projection = { series?: string; occurrence?: string; start: string; end: string; allDay: boolean }
   let refreshDetailsTime: ((events?: Projection[]) => void) | undefined
   const expand = root.querySelector<HTMLButtonElement>('[data-expand]')!
@@ -121,14 +122,13 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
           response = await fetch(path, options)
         }
         if (response.status === 401 || response.status === 403) {
-          details.close(); filter?.clear(); art?.reset(); calendar.removeAllEvents()
-          for (const dialog of root.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close()
+          closePages(root); filter?.clear(); art?.reset(); calendar.removeAllEvents()
         }
         if (!response.ok) throw new Error('Calendar unavailable')
         const result = await response.json()
         if (request.signal.aborted) return []
         if (revision !== result.revision) {
-          details.close()
+          finishPage(details)
           if (revision !== undefined) art?.reset()
         }
         revision = result.revision
@@ -238,20 +238,19 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
       recurrence.hidden = !recurrence.textContent
       details.querySelector('[data-location]')!.textContent = event.extendedProps.location
       details.querySelector('[data-description]')!.textContent = event.extendedProps.description
-      details.addEventListener('close', () => {
+      details.addEventListener('pageleave', () => {
         refreshDetailsTime = undefined
         if (signal.aborted) return
         const target = el.isConnected ? el : views.find(button => button.ariaPressed === 'true')
         target?.focus({ preventScroll: true })
       }, { once: true, signal })
-      details.showModal()
+      openPage(details, el)
     },
   })
   if (editor) {
     const clear = () => {
       pending?.abort()
-      details.close()
-      for (const dialog of root.querySelectorAll<HTMLDialogElement>('dialog[open]')) dialog.close()
+      closePages(root)
       filter?.clear()
       calendar.removeAllEvents()
       art?.reset()
@@ -290,7 +289,7 @@ export function mountCalendar(root: HTMLElement, zone: string, today: string, si
   }
   expand.addEventListener('click', () => resize(!root.classList.contains('expanded')), { signal })
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && !root.querySelector('dialog[open]') && root.classList.contains('expanded')) resize(false)
+    if (event.key === 'Escape' && root.classList.contains('expanded')) resize(false)
   }, { signal })
   signal.addEventListener('abort', () => {
     pending?.abort()

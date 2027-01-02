@@ -62,7 +62,8 @@ export async function browserSession(signal: AbortSignal) {
     const headers = new Headers(init.headers)
     const proofs = mutationHeaders(path, init.method ?? 'GET', location.href, current)
     for (const [name, value] of Object.entries(proofs)) headers.set(name, value)
-    const response = await fetch(path, { ...init, headers, ...sameSiteRequest, signal })
+    const requestSignal = init.signal ? AbortSignal.any([signal, init.signal]) : signal
+    const response = await fetch(path, { ...init, headers, ...sameSiteRequest, signal: requestSignal })
     if (response.status === 401 || response.status === 403) await refresh()
     return response
   }

@@ -22,11 +22,11 @@ On **Today**, the stacked layers button temporarily shows or hides calendars acr
 
 With editing enabled, tap **+** or an empty date or time slot. Check **Calendar** and the audience before saving. Choose **My calendars** to create a private local calendar or share one with everyone on the dashboard. Sharing does not let others edit it. A signed-out registered panel may edit only the Family Calendar; an ordinary signed-out browser can only read household events.
 
-When signed in, use **Event** for an appointment and **Day** for a household theme or icon. For example, choose Dentist for the event and a birthday cake for the day. **Save both** applies the day first, then the event. If the event fails, the editor tells you the day was saved and keeps the event draft. Scroll inside either icon list to see more choices.
+When signed in, use **Event** for an appointment and **Day** for a household theme or icon. For example, choose Dentist for the event and a birthday cake for the day. **Save day** and **Save event** apply only the visible tab. A dot marks a tab with unsaved changes. If you’ve changed both, saving one leaves the other open as a draft. **↶ Revert** drops changes to the visible tab only. It never undoes anything already saved. Scroll inside either icon list to see more choices.
 
 For recurring events, select **Weekly** and the practice days, including the first day. Tap an event to edit or delete just that occurrence or the entire series. If a save is not confirmed, check the destination before trying again. Invitations and unsupported provider events must be changed in the original calendar.
 
-The time zone beside the clock controls the displayed day and event times. Tap it to follow this device or choose another zone. The gear opens **Settings** for this browser's appearance. Choose a default or apply a temporary theme through a date without changing the default. If [calendar decorations](themes.md#household-schedules-and-calendar-icons) are enabled, sign in to customize dates or an event’s artwork for the household. This does not change the source calendar.
+The time zone beside the clock controls the displayed day and event times. Tap it to follow this device or choose another zone. The gear opens **Settings** for this browser’s appearance. Theme choices take effect immediately. A temporary theme lasts through the selected date (today by default). Choose **End override** to return to the usual schedule. If [calendar decorations](themes.md#household-schedules-and-calendar-icons) are enabled, sign in to customize dates or an event’s artwork for the household. This does not change the source calendar.
 
 The server checks for updates every five minutes. Use the circular arrow for an earlier check. **Synced** shows the last complete update for the dates on screen. It doesn't mean every event is current if there's a warning.
 
@@ -37,6 +37,12 @@ The server checks for updates every five minutes. Use the circular arrow for an 
 | Incomplete update | Some changes may be missing. Check the original calendar before relying on the display. |
 | Check calendar account | Ask an administrator to test the connection. Don't enter an Apple password on the dashboard. |
 | Update failed, out of date or calendar unavailable | Check Wi-Fi, then try refresh. If it continues, tell the person running the server. An empty view with a warning doesn't mean the day is free. |
+
+## Returning to your work
+
+Use **Back** at the top right, browser Back or Escape to leave a detail or editing page. For example, from Tasks open **Settings → Sleep & photos**. Go back twice to return to your task filter. Back doesn’t undo saved changes. Display names save when you leave the field or press Enter. Check the status and retry if saving fails.
+
+**Back** is navigation, not Revert. When leaving a calendar editor would lose a draft, you’ll be asked before it’s discarded. Destructive actions show a confirmation at the bottom of a small screen or in the center on larger screens. Check the item and scope before choosing the red action. **Cancel**, Escape or tapping outside leaves your work intact. Account and administration pages load separately; returning can refresh the dashboard.
 
 ## Sleep & photos
 
@@ -52,7 +58,8 @@ On your phone, sign in, tap **Today**, then **Settings → Sleep & photos → Ad
 
 Open **Tasks** to see the shared list. **Today** includes anything overdue. Pick a name to see one person's tasks, or **Everyone** to see them all. Sign in or use a designated household panel to make changes.
 
-- **Add task** needs just a title. Leave **Who?** blank for anyone. Type a name or pick one already used on the list. Clear the date if there is no deadline.
+- **Edit** opens one task in place. **Save** applies its title, person, due date and repeat together. **↶ Revert** returns to the saved task without changing it, or drops a new draft. Finish one task before editing another.
+- **Add task** starts a draft and needs just a title. Leave **Who?** blank for anyone. Type a name or pick one already used on the list. Clear the date if there is no deadline.
 - Choose daily, weekly or monthly for a repeating chore. Tap the circle to finish it. The next occurrence appears automatically, skipping missed dates. A monthly task due on the 31st uses the last day of shorter months and returns to the 31st when possible.
 - **Done** shows the last 100 completions. **Undo** restores a task unless its next occurrence has already changed. **Edit → Delete** removes the open task and stops repeats. Changes are shared, not private to this screen.
 - Other screens refresh within about 30 seconds. If a change isn't confirmed, reload the list before trying it again. Don't put passwords or private reminders on the shared list.
@@ -71,7 +78,9 @@ If weather is enabled, tap the temperature in the header for conditions, feels-l
 
 ## Change your picture
 
-In **My Account**, select **Change picture**. Choose a JPEG, PNG or WebP. Drag or use the arrow keys to position it, then pinch or adjust Zoom. Check the two small previews and choose **Save picture**. Only the cropped circle is uploaded. **Cancel** keeps your old picture. **Remove picture** returns to initials. Anyone at a shared display can see your picture while you are signed in.
+In **My Account**, use **Edit** beside a passkey name to rename it. **Save** applies the new name; **↶ Revert** keeps the previous name. The same controls apply to usernames and sign-in settings under **Administration**.
+
+To change your picture, select **Change picture**. Choose a JPEG, PNG or WebP. Drag or use the arrow keys to position it, then pinch or adjust Zoom. Check the two small previews and choose **Use picture**. Only the cropped circle is uploaded. **Back** keeps your old picture. **Remove picture** returns to initials. Anyone at a shared display can see your picture while you are signed in.
 
 ## Household administrators
 
@@ -79,6 +88,9 @@ Open **My Account**, sign in, choose **Administration** and confirm your identit
 
 - **Family calendar:** Test an Apple Account email and app-specific password, select a calendar and save. Never use your ordinary Apple password. You can choose a different calendar using the saved account. Check Today for a recent sync and a known event. A failed test leaves the prior selection in place. Disconnecting clears the server cache. An open display may still show events until its next check. This doesn't delete events or revoke the app-specific password at Apple.
 - **Household panels:** Designate the actual browser used for drawing, not the phone used to manage accounts. Remove a registration if a device is lost. Ask the operator for help before moving to a different browser or address.
-- **Accounts:** Share invitation and reset links privately with the intended person. They are single-use and expire. If nobody can sign in as an administrator, ask the operator for [account recovery](bootstrap.md). Don't run setup again.
+- **Invitations:** On home Wi-Fi, open **Administration → Invite someone**. Have the recipient scan the QR code with their own phone’s camera or privately send them the full link. They choose their own sign-in method. A link works once for 24 hours; leaving Administration doesn’t cancel it. Don’t share screenshots or post the link in a group chat.
+- **Returning later:** If Administration locks, confirm your identity again. Pending invitations appear under **Household members**. **Replace link** cancels the previous link and shows a new QR code. **Revoke link** cancels the link without releasing the username. Don’t reset an active account to resend an invitation.
+- **Connection problems:** If the phone shows a download prompt, cancel it. On home Wi-Fi reopen the original link, not a reload of the enrollment page. On iPhone try Safari. If the browser still reaches the public site, ask the operator to check local DNS. Administration and enrollment are not available remotely.
+- **Recovery:** Share reset links privately with the intended person. If nobody can sign in as an administrator, ask the operator for [account recovery](bootstrap.md). Don't run setup again.
 
 If the screen shows **Sample events**, a temporary board or an unexpected setup wizard, stop and check the address with the operator before entering anything. The [installation runbook](hardware/installation.md) is for the person maintaining the server and display.

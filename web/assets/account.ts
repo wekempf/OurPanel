@@ -1,3 +1,5 @@
+import { nameEditor } from './name-editor.ts'
+import { confirmLoss } from './pages.ts'
 import { personalCalendars } from './personal-calendars.ts'
 import { browserSession } from './session.ts'
 import { administration } from './administration.ts'
@@ -7,12 +9,17 @@ import { changes, identityChanged, type Picture } from './picture.ts'
 
 type Passkey = { id: string; label: string; created: number; used: number | null }
 type Device = { id: string; current: boolean; created: number; used: number }
-type User = Picture & { elevated: boolean; username: string; display: string; administrator: boolean; fresh: boolean; password: boolean; keys: Passkey[]; suggestion: string; devices: Device[] }
+type User = Picture & { remoteAdministrator: boolean; elevated: boolean; username: string; display: string; administrator: boolean; fresh: boolean; password: boolean; keys: Passkey[]; suggestion: string; devices: Device[] }
 type Details = { calendars?: boolean; user?: User; passkeys: boolean; passwords: boolean; minimum: number }
 const el = (id: string) => document.getElementById(id)!
 const field = (id: string) => el(id) as HTMLInputElement
 const error = el('error')
 const notice = el('notice')
+const back = el('account-back') as HTMLAnchorElement
+const originPage = location.hash.slice('#from-'.length)
+if (location.hash.startsWith('#from-') && ['tasks', 'whiteboard', 'settings'].includes(originPage)) {
+  back.href = `/${originPage}`
+} else if (location.hash === '#panels') back.href = '/settings'
 const abort = new AbortController()
 let session: Awaited<ReturnType<typeof browserSession>>
 let signedIn = false
@@ -26,22 +33,25 @@ try {
   document.documentElement.dataset.mode = mode === 'night' || (mode !== 'day' && (hour < 7 || hour >= 19)) ? 'night' : 'day'
 } catch { /* Account access does not depend on device preferences. */ }
 function showError(reason: unknown) {
-  error.textContent = reason instanceof Failure ? reason.message : reason instanceof DOMException ?
+  error.textContent = reason instanceof Failure ? reason.message : reason instanceof DOMException && reason.name === 'TimeoutError' ?
+    'OurPanel took too long to respond. Check your connection and try again.' : reason instanceof DOMException ?
     'Couldn’t use that passkey. Try again or choose another sign-in method.' : 'Couldn’t contact OurPanel. Try again.'
   error.focus()
 }
 async function run(work: () => Promise<void>) {
   if (busy) return
   busy = true
+  const opener = document.activeElement
   error.textContent = notice.textContent = ''
   document.querySelectorAll('button').forEach(button => { button.disabled = true })
   try { await work() } catch (reason) { showError(reason) } finally {
     document.querySelectorAll('button').forEach(button => { button.disabled = false })
     busy = false
+    if (document.activeElement === document.body && opener instanceof HTMLButtonElement) opener.focus({ preventScroll: true })
   }
 }
 async function send(path: string, data?: unknown) {
-  const response = await session.request('/account/' + path, data === undefined ? {} : {
+  const response = await session.request('/account/' + path, data === undefined ? { signal: AbortSignal.timeout(10000) } : {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
   })
   if (!response.ok) {
@@ -78,14 +88,13 @@ async function change(data: unknown, message: string) {
 }
 function keyCard(key: Passkey) {
   const card = document.createElement('fieldset')
-  const name = document.createElement('input')
-  name.value = key.label
-  name.setAttribute('aria-label', 'Name of ' + key.label)
+  const name = nameEditor('Passkey name', key.label, 80, label => run(() =>
+    change({ action: 'rename', id: key.id, label }, 'Passkey renamed.')))
   const info = document.createElement('p')
   info.textContent = `Added ${date(key.created)} · ${key.used === null ? 'Never used' : 'Last used ' + date(key.used)}`
-  card.append(name, info, button('Rename', () => change({ action: 'rename', id: key.id, label: name.value }, 'Passkey renamed.')),
-    button('Remove', async () => {
-      if (confirm(`Remove “${key.label}” from OurPanel? A copy may remain in your password manager.`)) {
+  card.append(name, info,
+    button('Remove passkey', async () => {
+      if (await confirmLoss(card, 'Remove passkey', 'This passkey will no longer sign you in. A copy may remain in your password manager.', key.label)) {
         await change({ action: 'remove', id: key.id }, 'Passkey removed.')
       }
     }))
@@ -120,6 +129,7 @@ async function load() {
   el('find-calendars').hidden = !user?.fresh
   if (!user?.fresh) el('personal-status').textContent = 'Confirm your identity below to choose calendars.'
   el('admin').hidden = !user?.administrator
+  el('remote-admin').hidden = !user?.remoteAdministrator
   el('verify').hidden = !!user?.fresh
   el('security').hidden = !user
   el('verify-help').hidden = !!user?.fresh
@@ -134,17 +144,28 @@ async function load() {
   el('password-fields').hidden = !password
   el('use-password').textContent = signedIn ? 'Confirm password' : 'Sign in'
   if (!user) return
-  el('identity').textContent = `${user.username} · ${user.administrator ? 'Administrator' : 'Member'}`
-  field('display').value = user.display
+  el('identity').textContent = `${user.username} · ${user.administrator || user.remoteAdministrator ? 'Administrator' : 'Member'}`
+  if (!namePending && el('name-retry').hidden) field('display').value = user.display
   field('label').value = user.suggestion
   el('keys').replaceChildren(...user.keys.map(keyCard))
   if (!user.keys.length) el('keys').textContent = 'No passkeys yet.'
   el('devices').replaceChildren(...user.devices.map(deviceCard))
-  for (const action of el('security').querySelectorAll<HTMLElement>('button')) action.hidden = !user.fresh
-  for (const input of el('keys').querySelectorAll('input')) input.readOnly = !user.fresh
+  for (const action of el('security').querySelectorAll<HTMLButtonElement>('button')) {
+    if (!action.closest('.name-editor')) action.hidden = !user.fresh
+  }
+  for (const card of el('keys').querySelectorAll('fieldset')) {
+    card.disabled = !user.fresh
+    card.querySelector<HTMLButtonElement>('.primary')!.hidden = !user.fresh
+  }
   el('add').hidden = !details.passkeys || !user.fresh
   el('change').hidden = !details.passwords || !user.fresh
   el('minimum').textContent = `Use ${details.minimum}–128 characters.`
+  return user
+}
+async function followAdminLink(user?: User) {
+  if (!user?.administrator || !['#panels', '#administration'].includes(location.hash)) return
+  if (user.elevated) await enterAdmin()
+  else promptAdmin()
 }
 async function verify(method: 'password' | 'passkey', username?: string) {
   const purpose = elevating ? 'administration' : signedIn ? 'personal' : 'login'
@@ -164,12 +185,18 @@ async function verify(method: 'password' | 'passkey', username?: string) {
     await enterAdmin()
     return
   }
-  await load()
+  const user = await load()
   notice.textContent = purpose === 'login' ? 'Signed in.' : 'Identity confirmed.'
+  if (purpose === 'login') await followAdminLink(user)
 }
 const resetCalendars = personalCalendars(data => send('calendars',data),run)
 const clearCalendar = connection(data => send('calendar', data), run)
-const admin = administration(data => send('administration', data), run, () => location.replace('/account'), clearCalendar)
+const admin = administration(data => send('administration', data), run, () => location.replace('/account'), clearCalendar, lockAdmin)
+function lockAdmin() {
+  session.forgetDocument()
+  promptAdmin()
+  notice.textContent = 'Administration locked. Confirm your identity to return. Previously shared invitations still work until used, replaced, revoked or expired.'
+}
 function promptAdmin() {
   elevating = true
   el('title').textContent = 'Confirm administrator access'
@@ -178,7 +205,8 @@ function promptAdmin() {
   el('title').scrollIntoView()
 }
 async function enterAdmin() {
-  await admin.load()
+  await admin.enter()
+  if (el('administration').hidden) return
   elevating = false
   el('title').textContent = 'Administration'
   el('cancel-admin').hidden = el('profile').hidden = el('security').hidden = el('verify').hidden = true
@@ -189,7 +217,13 @@ async function enterAdmin() {
     panels.scrollIntoView({ block: 'start' })
   } else el('exit').focus()
 }
-el('admin').onclick = promptAdmin
+el('admin').onclick = () => void run(async () => {
+  const user = await load()
+  if (user?.administrator) {
+    if (user.elevated) await enterAdmin()
+    else promptAdmin()
+  }
+})
 el('cancel-admin').onclick = () => location.replace('/account')
 el('exit').onclick = () => void run(async () => {
   const rotation = await send('administration', { action: 'exit' })
@@ -203,10 +237,34 @@ function submit(id: string, action: () => Promise<void>) {
 submit('verify', () => verify('password'))
 el('passkey').onclick = () => void run(() => verify('passkey'))
 el('named').onclick = () => void run(() => verify('passkey', field('username').value))
-submit('name', async () => {
-  await send('profile', { display: field('display').value })
-  notice.textContent = 'Display name saved.'
-})
+// Commit a completed edit (blur or Enter), not every intermediate keystroke.
+const display = field('display')
+const nameStatus = el('name-status')
+let namePending: Promise<void> | undefined
+function saveName() {
+  if (namePending || !signedIn) return
+  if (!display.value.trim()) {
+    nameStatus.textContent = 'Enter a display name. Your previous name is still in use.'
+    return
+  }
+  display.readOnly = true
+  el('name-retry').hidden = true
+  nameStatus.textContent = 'Saving…'
+  namePending = send('profile', { display: display.value }).then(() => {
+    nameStatus.textContent = 'Display name saved.'
+  }).catch(reason => {
+    nameStatus.textContent = reason instanceof Failure ? reason.message : 'Couldn’t confirm the change. Check your connection.'
+    el('name-retry').hidden = false
+  }).finally(() => { namePending = undefined; display.readOnly = false })
+}
+display.oninput = () => { nameStatus.textContent = '' }
+display.onchange = saveName
+el('name').onsubmit = event => { event.preventDefault(); saveName() }
+back.onclick = event => {
+  if (!namePending) return
+  event.preventDefault()
+  void namePending.then(() => { if (el('name-retry').hidden) location.assign(back.href) })
+}
 submit('change', async () => {
   const password = field('new-password')
   await change({ action: 'password', password: password.value }, 'Password saved.')
@@ -222,11 +280,9 @@ submit('add', async () => {
 })
 el('logout').onclick = () => void run(async () => { await send('sign-out', {}); identityChanged(); location.replace('/account') })
 el('everywhere').onclick = () => void run(async () => {
-  if (confirm('Sign out on every device, including this one?')) {
-    await send('security', { action: 'everywhere' })
-    identityChanged()
-    location.replace('/account')
-  }
+  await send('security', { action: 'everywhere' })
+  identityChanged()
+  location.replace('/account')
 })
 for (const checkbox of document.querySelectorAll<HTMLInputElement>('[data-show]')) {
   checkbox.onchange = () => { field(checkbox.dataset.show!).type = checkbox.checked ? 'text' : 'password' }
@@ -235,21 +291,22 @@ changes?.addEventListener('message', () => { picture(); location.replace('/accou
 window.addEventListener('pagehide', () => changes?.close())
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload() })
 void run(async () => {
-  session = await browserSession(abort.signal)
-  await load()
-  if (['#panels', '#administration'].includes(location.hash) && !el('admin').hidden) {
-    const identity = await send('identity')
-    if (identity?.elevated) await enterAdmin()
-    else promptAdmin()
-  }
+  notice.textContent = 'Loading your account…'
+  let user: User | undefined
+  try {
+    session = await browserSession(abort.signal)
+    user = await load()
+    el('account-retry').hidden = true
+  } finally { notice.textContent = '' }
+  await followAdminLink(user)
   for (const event of ['pointerdown', 'keydown']) document.addEventListener(event, () => {
     if (!signedIn || busy) return
     const administrative = !el('administration').hidden
     if (administrative) admin.activity()
     void session.interaction(administrative ? 'administrative' : 'ordinary').then(response => {
-      if (administrative && response && !response.ok && !el('administration').hidden) {
+      if (administrative && response && [401, 403].includes(response.status) && !el('administration').hidden) {
         admin.clear()
-        promptAdmin()
+        lockAdmin()
       }
     }).catch(() => {})
   })

@@ -4,6 +4,24 @@ Deliver the in-home Today/calendar page and panel-local persistent whiteboard de
 
 **Status:** The runnable foundation and typed operation scopes are merged. [PR #8](https://github.com/wekempf/OurPanel/pull/8) added opt-in OTLP export and the local development stack. Hosted checks pass with strict branch protection. Typed runtime release decisions are merged. Outbound resilience is merged. Today previews a read-only synthetic calendar. Whiteboard supports temporary local drawing. Live calendar integration, installed board wiring and production deployment tooling remain unimplemented. Exploratory-testing instructions exist; browser tooling and runtime validation remain incomplete.
 
+## Post-release contextual pages — Household review
+
+- [x] Keep Admin navigation through transient identity failures, return to verification after inactivity, and clear private invitation material on lock. A disposable Chromium check simulated consecutive 503 responses and idle expiry, verified removal of the link and QR, then reentered Administration and replaced the invitation.
+- [x] Explain the home connection requirement and support reopening a different invitation in the same tab. A mobile WebKit fixture checked a missing link, rejected the replaced link and enrolled a new member with the replacement. The public listener still denies enrollment.
+- [x] Household confirmed wall-panel connectivity after local DNS correction. A clean Edge session reached the LAN enrollment document with normal name resolution.
+- [x] Bundle 63 built-in calendar icons independently of installed emoji fonts. The disposable household check verified local Cheer practice artwork on Family and iCloud events. Month screenshots at 1080×1920, 1920×1080 and 390×844 confirmed the megaphone. The updated trial passed 346 Rust tests, 77 frontend tests, five Python checks and 19 browser scenarios, plus an isolated rollout rehearsal and LAN/public artwork checks.
+- [x] Confirmed the updated calendar icons display correctly on the physical wall panel.
+- [ ] Verify a physical phone camera handoff and independently explore the committed build.
+- [x] Replace weather, time zone, calendar visibility, details, entry editor, My calendars, picture crop and Sleep & photos dialogs with in-document pages. Keep installed Settings over the originating view without storing private drafts in history.
+- [x] Edit a task in its list, with one Save and a separate Revert action. Keep sign-in policy, usernames and passkey names read-only until edited. Save Event and Day independently. Disposable Chromium checks at five sizes verified rotation, conflict handling, task drafts under Settings and that a failed Day save never resubmits a successful event write.
+- [x] Apply valid temporary theme choices and display names without a separate Save. Keep explicit actions for publication, sharing, credentials and destructive changes.
+- [x] `mise run check`, calendar and appearance scenarios, and synthetic Chromium navigation through nested pages at six sizes from 320×640 to 1920×1080. Mobile WebKit checked sign-in, Settings → Sleep & photos, rotation, browser Back and time zone navigation.
+- [x] Use one destructive confirmation with explicit actions, Cancel focused first and tap-outside dismissal. Verified task, Whiteboard, calendar and passkey confirmations at five viewport sizes, including rotation. Keep non-destructive permission reviews inline.
+- [x] Provide sign-in recovery independent of the account script. The disposable two-browser check blocks the account script once and verifies recovery using the HTML reload link. A separate synthetic 1080×1920 touch check blocked the session module, recovered, elevated, checked administrator grant validation and created a member invitation.
+- [x] Final verification: `mise run check` (268 fast tests), 25 HTTP tests, 19 Playwright scenarios, the two-browser disposable household check and a mobile WebKit task add/edit/revert check passed. Rehearsed the schema-compatible image, verified encrypted restore and checked access restrictions after trial publication.
+- [ ] Verify sign-in recovery on physical hardware. A blocked module reproduces the loading symptom, but the cause on the device is unconfirmed.
+- [ ] Review on physical devices, including keyboard layout, draft handling, account returns across document loads and persistence exceptions.
+
 ## Post-release calendar follow-up — In progress
 
 The [calendar editing](calendar-roadmap.md#creating-and-changing-events) and [artwork](themes.md#household-schedules-and-calendar-icons) review builds on D04, D05b/c and D13. The opt-in editor adds provider writes outside the Christmas release scope.

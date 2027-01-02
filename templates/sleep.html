@@ -5,8 +5,8 @@
     <span class="wake-hint">Tap to wake</span>
   </button>
 </dialog>
-<dialog id="sleep-photos" aria-labelledby="photos-title" data-panel="{{ panel }}">
-  <form method="dialog"><h2 id="photos-title">Sleep &amp; photos</h2><button autofocus aria-label="Close">×</button></form>
+<section hidden tabindex="-1" data-subpage="Sleep &amp; photos" id="sleep-photos" aria-labelledby="photos-title" data-panel="{{ panel }}">
+  <div class="page-heading"><h2 id="photos-title">Sleep &amp; photos</h2>{% include "back.html" %}</div>
   <div class="photo-options">
     <label>Sleep after
       <select data-idle>
@@ -49,4 +49,4 @@
       {% endfor %}
     </details>
   </div>
-</dialog>
+</section>

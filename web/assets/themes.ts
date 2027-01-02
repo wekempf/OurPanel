@@ -28,6 +28,7 @@ let settings: HTMLElement | undefined
 let request: AbortController | undefined
 let unavailable = false
 let failed = false
+let unsaved = false
 let recovery = new URLSearchParams(location.search).get('theme') === 'default'
 
 function restore() {
@@ -54,8 +55,8 @@ function describe() {
   active.textContent = recovery ? 'Using OurPanel · Recovery mode' :
     failed ? 'Using OurPanel · Theme unavailable' : `Active: ${theme.name} · ${reason}`
   const warning = settings.querySelector<HTMLElement>('[data-warning]')!
-  warning.hidden = !unavailable && !catalog.warnings && !scheduleFailed
-  warning.textContent = scheduleFailed ? 'Couldn’t refresh today’s schedule.' : unavailable ? 'Couldn’t refresh themes. Reopen Settings to try again.' :
+  warning.hidden = !unsaved && !unavailable && !catalog.warnings && !scheduleFailed
+  warning.textContent = unsaved ? 'Theme changed for now. Browser storage is unavailable. Choose the theme again to retry.' : scheduleFailed ? 'Couldn’t refresh today’s schedule.' : unavailable ? 'Couldn’t refresh themes. Reopen Settings to try again.' :
     'Some theme packages or schedules couldn’t be loaded. Check the installation.'
 }
 
@@ -82,27 +83,40 @@ function apply(force = false) {
   describe()
 }
 
+export function settingsMode(active: boolean) {
+  document.body.toggleAttribute('data-built-in', active)
+  apply(true)
+}
+
 function save(next: Choice) {
   recovery = false
   choice = next
   const value = next.temporary ? `${next.id}:${next.temporary.id}:${next.temporary.through}` : next.id
-  try { localStorage.setItem(key, value) } catch { /* Session-only preference. */ }
+  try { localStorage.setItem(key, value); unsaved = false } catch { unsaved = true }
   apply(true)
 }
 
 function cards(root: HTMLElement) {
   const temporary = root.querySelector<HTMLSelectElement>('[data-temporary]')!
   const through = root.querySelector<HTMLInputElement>('[data-through]')!
-  temporary.replaceChildren(...themeChoices().map(theme => new Option(theme.name, theme.id)))
+  temporary.replaceChildren(new Option('No override', ''), ...themeChoices().map(theme => new Option(theme.name, theme.id)))
   through.min = today
   const active = choice.temporary && choice.temporary.through >= today ? choice.temporary : undefined
-  temporary.value = active?.id ?? 'default'
+  temporary.value = active?.id ?? ''
   through.value = active?.through ?? today
-  root.querySelector<HTMLFormElement>('.temporary-theme')!.onsubmit = event => {
-    event.preventDefault()
-    save({ id: choice.id, temporary: { id: temporary.value, through: through.value } })
+  const form = root.querySelector<HTMLFormElement>('.temporary-theme')!
+  function update() {
+    if (!temporary.value) {
+      save({ id: choice.id })
+      through.value = today
+    } else if (through.reportValidity()) {
+      save({ id: choice.id, temporary: { id: temporary.value, through: through.value } })
+    }
   }
-  root.querySelector<HTMLButtonElement>('[data-resume]')!.onclick = () => save({ id: choice.id })
+  temporary.onchange = update
+  through.onchange = () => { if (temporary.value) update() }
+  form.onsubmit = event => { event.preventDefault(); update() }
+  root.querySelector<HTMLButtonElement>('[data-resume]')!.onclick = () => { temporary.value = ''; update() }
   const grid = root.querySelector('.theme-grid')!
   const themes = Object.values(catalog.themes).sort((a, b) => a.name.localeCompare(b.name))
   grid.replaceChildren(...[builtin, ...themes].map(theme => {
@@ -180,7 +194,10 @@ export function themeDay(day: string, displayZone: string) {
     today = day
     zone = displayZone
     scheduled = undefined
-    if (choice.temporary && today > choice.temporary.through) save({ id: choice.id })
+    if (choice.temporary && today > choice.temporary.through) {
+      save({ id: choice.id })
+      if (settings) cards(settings)
+    }
     if (settings) settings.querySelector<HTMLInputElement>('[data-through]')!.min = today
     apply()
   }

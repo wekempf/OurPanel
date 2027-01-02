@@ -466,9 +466,11 @@ async fn embedded_assets_have_browser_compatible_content_types() {
         ("ourpanel-512.png", "image/png"),
         ("ourpanel-maskable.png", "image/png"),
         ("app.js", "text/javascript; charset=utf-8"),
+        ("pages.js", "text/javascript; charset=utf-8"),
         ("shell.css", "text/css; charset=utf-8"),
         ("icons.woff2", "font/woff2"),
         ("inter-latin-wght-normal.woff2", "font/woff2"),
+        ("calendar-icons.webp", "image/webp"),
         ("day.webp", "image/webp"),
         ("night.webp", "image/webp"),
     ] {

@@ -11,7 +11,6 @@ When('I choose Spring as my default but use the built-in theme through today', a
   await page.getByRole('link', { name: 'Settings' }).tap()
   await page.getByRole('button', { name: /Spring/ }).tap()
   await page.getByLabel('Temporary theme').selectOption('default')
-  await page.getByRole('button', { name: 'Apply temporarily' }).tap()
   await expect(page.getByText('Active: OurPanel · Temporary through 2026-03-31')).toBeVisible()
 })
 

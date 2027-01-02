@@ -34,10 +34,10 @@ Replace `<page>` with `Today` or `Whiteboard`. Do not include the angle brackets
 | `Then its details show "Music studio" and "Bring the new sheet music."` | Check the location and description in the details panel. |
 | `When I pin the time zone to Honolulu in another tab` | Change the shared display preference without dismissing the original details. |
 | `Then the open lesson starts at "11:00 AM"` | Check the local start time in the still-open Piano lesson. |
-| `When I close the event details` | Dismiss the panel. |
+| `When I go back from the event details` | Return to the calendar using the page’s Back button. |
 | `When I refresh the sample calendar` | Request samples again and observe the temporary timestamp. |
 | `When I select Week view` | Tap Month, Week or Day. |
-| `Then I should be in Week view` | Check the selected view without an open dialog. `back in` is also accepted. |
+| `Then I should be in Week view` | Check the selected view after leaving event details. `back in` is also accepted. |
 
 ## Developer commands
 

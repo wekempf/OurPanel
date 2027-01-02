@@ -1,3 +1,5 @@
+import { finishPage, openPage } from './pages.ts'
+
 type Source = { id: string; name: string; color?: string; status?: string }
 const colors = ['#2676ad', '#a0588f', '#478251', '#c66c21', '#6958ac', '#008383']
 function color(source: Source) {
@@ -6,13 +8,13 @@ function color(source: Source) {
 }
 export function calendarFilter(root: HTMLElement, reload: () => void) {
   const button = root.querySelector<HTMLButtonElement>('[data-filter-calendars]')
-  const dialog = root.querySelector<HTMLDialogElement>('[data-calendar-list]')
-  if (!button || !dialog) return
-  const list = dialog.querySelector<HTMLElement>('[data-calendar-choices]')!
+  const page = root.querySelector<HTMLElement>('[data-calendar-list]')
+  if (!button || !page) return
+  const list = page.querySelector<HTMLElement>('[data-calendar-choices]')!
   let sources: Source[] = [], viewer: string | null = null
   const hidden = new Set<string>()
   function clear() {
-    dialog!.close(); button!.hidden = true; sources = []; hidden.clear(); list.replaceChildren()
+    finishPage(page); button!.hidden = true; sources = []; hidden.clear(); list.replaceChildren()
   }
   button.onclick = () => {
     list.replaceChildren()
@@ -28,7 +30,7 @@ export function calendarFilter(root: HTMLElement, reload: () => void) {
       const state = source.status && source.status !== 'fresh' ? ` · ${source.status}` : ''
       row.append(check, dot, source.name + state); list.append(row)
     }
-    dialog.showModal()
+    openPage(page, button)
   }
   return {
     clear,
@@ -39,7 +41,7 @@ export function calendarFilter(root: HTMLElement, reload: () => void) {
         clear(); viewer = next.viewer
         if (retry) queueMicrotask(reload)
       }
-      if (sources.some(s => !next.sources.some(n => n.id === s.id))) { dialog.close(); list.replaceChildren() }
+      if (sources.some(s => !next.sources.some(n => n.id === s.id))) { finishPage(page); list.replaceChildren() }
       sources = next.sources
       for (const id of hidden) if (!sources.some(s => s.id === id)) hidden.delete(id)
       button.hidden = sources.length < 2 && !hidden.size

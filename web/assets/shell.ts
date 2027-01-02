@@ -4,7 +4,8 @@ import { displayZone, setupPicker } from './zone-picker.ts'
 import { localDay, localTime } from './zones.ts'
 import { mountCalendar } from './calendar.ts'
 import { mountWhiteboard } from './whiteboard.ts'
-import { mountThemes, themeDay } from './themes.ts'
+import { cancelConfirmation, openPage } from './pages.ts'
+import { mountThemes, themeDay, settingsMode } from './themes.ts'
 import { mountIdentity } from './identity.ts'
 import { mountWeather } from './weather.ts'
 import { mountSleep } from './sleep.ts'
@@ -71,7 +72,7 @@ setupPicker(refresh)
 window.addEventListener('pageshow', restore)
 window.addEventListener('focus', refresh)
 document.addEventListener('click', event => {
-  if (event.target instanceof HTMLDialogElement) {
+  if (event.target instanceof HTMLDialogElement && event.target.id === 'sleep-display') {
     const rect = event.target.getBoundingClientRect()
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) {
       event.target.close()
@@ -85,8 +86,40 @@ restore()
 document.querySelector<HTMLElement>('[data-header]')!.hidden = false
 if (document.body.hasAttribute('data-installed')) {
   mountIdentity()
+  installedSettings()
   mountSleep()
   watchDesignation()
+}
+
+// Keep the dashboard mounted beneath Settings, including unsaved ink. The
+// direct /settings URL remains available without a previous dashboard.
+function installedSettings() {
+  const page = document.getElementById('preferences')
+  if (!page) return
+  const link = document.querySelector<HTMLAnchorElement>('.settings-link')!
+  const appearance = page.querySelector<HTMLElement>('.appearance')!
+  bindModes(appearance)
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || !(event.target instanceof Element) || !link.contains(event.target)) return
+    if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey || event.button !== 0) return
+    event.preventDefault()
+    const visit = new AbortController()
+    settingsMode(true)
+    mountThemes(appearance, visit.signal)
+    page.addEventListener('pageleave', () => {
+      visit.abort()
+      settingsMode(false)
+    }, { once: true })
+    openPage(page, link)
+  }, true)
+}
+
+function bindModes(appearance: HTMLElement, signal?: AbortSignal) {
+  for (const button of appearance.querySelectorAll<HTMLElement>('[data-choice]')) {
+    button.setAttribute('aria-pressed', String(button.dataset.choice === choice))
+    button.addEventListener('click', () => changeMode(button.dataset.choice!), { signal })
+  }
+  appearance.hidden = false
 }
 
 function watchDesignation() {
@@ -102,7 +135,7 @@ function watchDesignation() {
       if (response.ok && await response.json() === false) {
         link!.hidden = true
         if (board) {
-          board.querySelector('dialog')?.close()
+          cancelConfirmation(board)
           board.classList.remove('expanded')
           board.hidden = true
           document.querySelector<HTMLElement>('[data-board-revoked]')!.hidden = false
@@ -178,11 +211,7 @@ function mountPage() {
   const appearance = page.querySelector<HTMLElement>('.appearance')
   if (appearance) {
     appearance.querySelector<HTMLAnchorElement>('[data-back]')!.href = previous
-    for (const button of appearance.querySelectorAll<HTMLElement>('[data-choice]')) {
-      button.setAttribute('aria-pressed', String(button.dataset.choice === choice))
-      button.addEventListener('click', () => changeMode(button.dataset.choice!), { signal: lifetime.signal })
-    }
-    appearance.hidden = false
+    bindModes(appearance, lifetime.signal)
   } else {
     previous = page.dataset.page === '/whiteboard' ? '/whiteboard' : '/'
   }

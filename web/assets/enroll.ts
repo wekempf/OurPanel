@@ -1,6 +1,9 @@
-export {}
+import { loadToken } from './session.ts'
 const token = location.hash.slice(1)
 history.replaceState(null, '', location.pathname)
+// Opening a new invitation in this same tab may only change the fragment.
+// Start a clean document rather than reusing the previous recipient or proof.
+window.addEventListener('hashchange', () => { if (location.hash) location.reload() })
 const el = (id: string) => document.getElementById(id)!
 const field = (id: string) => el(id) as HTMLInputElement
 const error = el('error')
@@ -25,6 +28,7 @@ async function run(work: () => Promise<void>) {
   error.textContent = ''
   document.querySelectorAll('button').forEach(button => { button.disabled = true })
   try { await work() } catch (reason) {
+    if (el('key').hidden && el('password').hidden) el('recipient').textContent = ''
     error.textContent = reason instanceof EnrollmentError ? reason.message : reason instanceof DOMException ? 'Couldn’t create the passkey. Try again.' : 'Couldn’t finish. Check the connection and try again.'
   } finally {
     document.querySelectorAll('button').forEach(button => { button.disabled = false })
@@ -48,9 +52,11 @@ el('password').onsubmit = event => {
 }
 el('show').onchange = () => { field('secret').type = field('show').checked ? 'text' : 'password' }
 void run(async () => {
-  const response = await fetch('/session/csrf', { cache: 'no-store', redirect: 'error' })
-  if (!response.ok) throw new EnrollmentError('Reopen your original link.')
-  csrf = await response.text()
+  if (!token) {
+    el('recipient').textContent = ''
+    throw new EnrollmentError('Scan the original QR code or open the complete private link on home Wi-Fi. Reloading this page doesn’t restore a link.')
+  }
+  csrf = await loadToken()
   const user = await request({ action: 'view' })
   el('recipient').textContent = `${user.display} (${user.username}) — choose one sign-in method.`
   if (user.recovery) {
