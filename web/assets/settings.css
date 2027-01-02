@@ -1,10 +1,10 @@
 #page:has(.appearance) { padding: clamp(1rem, 3vmin, 2.5rem); min-width: 0; }
-#page:has(.appearance) h1 { padding-left: 6rem; font-size: 1.55em; min-height: 3.75rem; }
+#page:has(.appearance) h1 { padding-right: 6rem; font-size: 1.55em; min-height: 3.75rem; }
 .appearance { margin-inline: auto; width: min(100%, 62rem); padding-block: 1.25em; }
 .appearance [data-back] {
   position: absolute;
   top: clamp(1rem, 3vmin, 2.5rem);
-  left: clamp(1rem, 3vmin, 2.5rem);
+  right: clamp(1rem, 3vmin, 2.5rem);
   display: grid;
   align-items: center;
   min-height: 3rem;
@@ -15,6 +15,7 @@
   font-size: 1rem;
   text-decoration: none;
 }
+.appearance [data-household]:not([hidden]) { display: flex; align-items: center; min-height: 3rem; color: var(--accent); margin-bottom: .75rem; }
 .appearance h2 { font-size: 1.3em; }
 .appearance h3 { font-size: 1em; margin: 0; }
 .mode-row { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; justify-content: space-between; margin-block: 1em; }

@@ -35,7 +35,7 @@ main:has(.board) { min-height: 0; grid-template-rows: minmax(0, 1fr); padding: .
 .board-bar:has(.board-status:not(:empty)) { flex-wrap: wrap; }
 .board-tools[inert] { opacity: .5; }
 .board[data-panel-board] .board-actions { margin-inline-start: auto; }
-.board-actions button, .board [data-confirm-clear] {
+.board-actions button {
   display: grid;
   place-items: center;
   min-height: var(--target);
@@ -48,8 +48,6 @@ main:has(.board) { min-height: 0; grid-template-rows: minmax(0, 1fr); padding: .
 .board-actions svg { width: 1.45em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 [data-clear] { padding-inline: 1em; }
 [data-enlarge][aria-pressed=true] path { d: path('M9 4v5H4m11-5v5h5M4 15h5v5m6 0v-5h5'); }
-.board dialog form { justify-content: end; margin-top: 1.25em; }
-.board [data-confirm-clear] { padding-inline: 1em; }
 .paper {
   display: grid;
   place-items: center;

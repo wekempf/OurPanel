@@ -1,3 +1,4 @@
+import { confirmLoss, finishPage, openPage } from './pages.ts'
 import { identityChanged, pictureView, type Picture } from './picture.ts'
 
 type Point = { x: number; y: number }
@@ -7,10 +8,10 @@ export function pictureEditor(update: (owner: string, png?: Blob) => Promise<voi
   const byId = (id: string) => document.getElementById(id)!
   const view = pictureView(byId('current-picture') as HTMLCanvasElement)
   const input = byId('photo-file') as HTMLInputElement
-  const dialog = byId('crop') as HTMLDialogElement
+  const page = byId('crop')
   const canvas = byId('position') as HTMLCanvasElement
   const zoom = byId('zoom') as HTMLInputElement
-  const previews = [...dialog.querySelectorAll<HTMLCanvasElement>('[data-preview]')]
+  const previews = [...page.querySelectorAll<HTMLCanvasElement>('[data-preview]')]
   const points = new Map<number, Point>()
   let user: Picture | undefined
   let photo: ImageBitmap | undefined
@@ -57,7 +58,7 @@ export function pictureEditor(update: (owner: string, png?: Blob) => Promise<voi
     photo = undefined
     input.value = ''
     for (const item of [canvas, ...previews]) item.getContext('2d')!.clearRect(0, 0, item.width, item.height)
-    dialog.close()
+    finishPage(page)
   }
   byId('choose-picture').onclick = () => input.click()
   input.onchange = async () => {
@@ -81,7 +82,7 @@ export function pictureEditor(update: (owner: string, png?: Blob) => Promise<voi
       zoom.value = '1'
       byId('crop-error').textContent = ''
       draw()
-      dialog.showModal()
+      openPage(page, byId('choose-picture'))
       canvas.focus()
     } catch { error.textContent = 'Choose a JPEG, PNG or WebP up to 12 MiB and 32 megapixels.' }
   }
@@ -119,8 +120,8 @@ export function pictureEditor(update: (owner: string, png?: Blob) => Promise<voi
     draw()
   }
   canvas.onlostpointercapture = e => { points.delete(e.pointerId) }
-  dialog.oncancel = e => { e.preventDefault(); if (!saving) clear() }
-  byId('cancel-picture').onclick = () => { if (!saving) clear() }
+  page.addEventListener('pageback', e => { if (saving) e.preventDefault() })
+  page.addEventListener('pageleave', () => { if (photo) clear() })
   async function commit(remove: boolean) {
     if (!user || saving) return
     saving = true
@@ -136,13 +137,17 @@ export function pictureEditor(update: (owner: string, png?: Blob) => Promise<voi
     finally { saving = false }
   }
   byId('save-picture').onclick = () => void commit(false)
-  byId('remove-picture').onclick = () => { if (confirm('Remove your profile picture?')) void commit(true) }
+  const removal = byId('remove-picture')
+  removal.onclick = async () => {
+    const owner = user?.owner
+    if (await confirmLoss(removal, 'Remove picture', 'Your initials will replace this picture on every device. You’ll need the original file to add it again.') && user?.owner === owner) await commit(true)
+  }
   window.addEventListener('pagehide', () => { clear(); void view() })
   return (next?: Picture & { elevated: boolean }) => {
-    dialog.toggleAttribute('data-elevated', !!next?.elevated)
+    page.toggleAttribute('data-elevated', !!next?.elevated)
     if (next?.owner !== user?.owner) clear()
     user = next
-    byId('remove-picture').hidden = !user?.picture
+    removal.hidden = !user?.picture
     void view(user)
   }
 }

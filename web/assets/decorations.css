@@ -21,7 +21,7 @@ body:not([data-signed-in]) .art-edit { display: none; }
     [data-expand] { grid-column: 6; }
   }
 }
-[data-calendar-list] { width: min(26rem, 94vw); max-height: 88dvh; overflow: auto; }
+[data-calendar-list] { --reading-width: 36rem; }
 [data-calendar-choices] label { display: flex; align-items: center; gap: .6rem; min-height: 3rem; overflow-wrap: anywhere; cursor: pointer; }
 [data-calendar-choices] input { width: 1.4rem; height: 1.4rem; flex: none; }
 [data-calendar-choices] i { width: .8rem; height: .8rem; border-radius: 50%; flex: none; }

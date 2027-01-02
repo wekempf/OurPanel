@@ -41,8 +41,10 @@
 ## Interaction design
 - Use pages instead of dialogs, especially on phones. A page may be reachable only from the action that opens it; it does not need a separate navigation entry.
 - Put **Back** in the upper-right corner of each page that replaces a dialog. Return to the previous page, not always Today. Restore the user's context, including the selected view, scroll position and focus. Back navigates; it does not undo changes.
-- Apply and persist each valid change immediately by default. Avoid OK/Cancel and separate Save steps. Make save failures visible and preserve input for correction or retry. If immediate persistence would be unsafe or confusing, discuss the specific workflow before choosing an alternative.
-- Use confirmation dialogs sparingly and only for destructive changes that cannot be undone. Prefer undo or restore when possible.
+- Prefer immediate persistence for independent, valid changes. When related fields must be validated or published together, use a visually bounded editing island for the smallest meaningful unit. Never make a single Save publish unrelated changes. Keep security, sharing and external operations deliberate.
+- Show saved values read-only with a prominent **Edit** action. **Add** starts an unsaved draft. While editing, provide a prominent local **Save** and a quieter, accessible **Revert** control. Save returns to the persisted read-only state; Revert restores saved values or removes a new draft without writing. Keep Revert visually and behaviorally distinct from Back. Preserve drafts across navigation where possible and guard against accidental loss.
+- Make failures visible in the affected island and retain input for correction or retry. Never automatically replay an uncertain external write.
+- Use confirmation dialogs sparingly and only for destructive changes that cannot be undone. Prefer undo or restore when possible. Use the shared confirmation (bottom sheet on small screens, compact centered dialog otherwise), name the action and its scope, and make Cancel the safe default.
 
 ## Domain and application design
 - Separate domain, application and adapter modules. Keep HTTP/SQL/provider-specific types out of domain APIs.

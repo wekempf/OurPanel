@@ -223,7 +223,12 @@ pub async fn installed_with_provider(
                 .layer(middleware::from_fn(super::remote::gate))
                 .layer(middleware::from_fn(boundary))
                 .layer(Extension(state.clone()));
-            Some(health.clone().merge(remote))
+            Some(
+                health
+                    .clone()
+                    .merge(remote)
+                    .fallback(super::remote::missing),
+            )
         }
     };
     let lan = app

@@ -1,5 +1,6 @@
 import { loadToken, sameSiteRequest } from './session.ts'
 import { changes } from './picture.ts'
+import { cancelConfirmation, confirmLoss } from './pages.ts'
 
 type Photo = { id: string; revision: string; deleted: boolean }
 type Collection = { manage: boolean; photos: Photo[] }
@@ -49,7 +50,7 @@ async function post(path: string, body: Blob | string) {
   return fetch(path, { ...local, ...sameSiteRequest, headers, method: 'POST', body, signal: AbortSignal.timeout(30000) })
 }
 
-export function mountAlbum(editor: HTMLDialogElement, update: (ids: string[]) => void) {
+export function mountAlbum(editor: HTMLElement, update: (ids: string[]) => void) {
   const section = editor.querySelector<HTMLElement>('[data-album]')!
   const grid = editor.querySelector<HTMLElement>('[data-shared]')!
   const input = editor.querySelector<HTMLInputElement>('[data-files]')!
@@ -63,9 +64,9 @@ export function mountAlbum(editor: HTMLDialogElement, update: (ids: string[]) =>
   let identity = 0
   let busy = false
 
-  async function change(photo: Photo, action: 'delete' | 'restore' | 'purge') {
+  async function change(photo: Photo, action: 'delete' | 'restore' | 'purge', preview: HTMLImageElement) {
     if (busy || !collection.manage) return
-    if (action === 'purge' && !confirm('Permanently delete this household photo? It cannot be restored here.')) return
+    if (action === 'purge' && !await confirmLoss(preview, 'Delete photo permanently', 'Nobody in the household will be able to restore this photo from Deleted.', preview)) return
     busy = add.disabled = true
     try {
       const response = await post('/album/change', JSON.stringify({ id: photo.id, revision: photo.revision, action }))
@@ -77,7 +78,7 @@ export function mountAlbum(editor: HTMLDialogElement, update: (ids: string[]) =>
     const ticket = ++rendering
     grid.replaceChildren()
     section.hidden = !collection.manage
-    if (!editor.open || section.hidden) return
+    if (editor.hidden || section.hidden) return
     add.hidden = trash
     for (const photo of collection.photos.filter(photo => photo.deleted === trash)) {
       const card = document.createElement('div')
@@ -87,7 +88,9 @@ export function mountAlbum(editor: HTMLDialogElement, update: (ids: string[]) =>
       const action = (name: string, kind: 'delete' | 'restore' | 'purge') => {
         const button = document.createElement('button')
         button.textContent = name
-        button.onclick = () => void change(photo, kind)
+        button.disabled = kind === 'purge'
+        if (kind === 'purge') image.onload = () => { button.disabled = false }
+        button.onclick = () => void change(photo, kind, image)
         card.append(button)
       }
       if (trash) { action('Restore', 'restore'); action('Delete permanently', 'purge') }
@@ -101,6 +104,7 @@ export function mountAlbum(editor: HTMLDialogElement, update: (ids: string[]) =>
   }
   function apply(next: Collection) {
     if (JSON.stringify(next) === JSON.stringify(collection)) return
+    cancelConfirmation(editor)
     collection = next
     update(next.photos.filter(p => !p.deleted).map(p => p.id))
     void render()
@@ -166,7 +170,8 @@ export function mountAlbum(editor: HTMLDialogElement, update: (ids: string[]) =>
   changes?.addEventListener('message', () => { clear(); void refresh() })
   window.addEventListener('pagehide', clear)
   document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); else void refresh() })
-  editor.addEventListener('close', () => { rendering++; grid.replaceChildren() })
+  editor.addEventListener('pageback', event => { if (busy) event.preventDefault() })
+  editor.addEventListener('pageleave', () => { rendering++; grid.replaceChildren() })
   window.setInterval(() => { if (!busy && !document.hidden) void refresh() }, 30_000)
   void refresh()
   return {

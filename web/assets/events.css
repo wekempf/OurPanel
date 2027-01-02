@@ -1,4 +1,4 @@
-[data-appointment], [data-personal] { width: min(37rem, 96vw); max-height: 93dvh; padding: clamp(.85rem, 3vw, 1.6rem); overscroll-behavior: contain; }
+[data-appointment], [data-personal] { --reading-width: 48rem; }
 .calendar :is([data-appointment], [data-personal]) form, [data-inputs], [data-repeat-fields] { display: grid; grid-template-columns: minmax(0,1fr); gap: .8rem; align-items: stretch; border: 0; min-width: 0; padding: 0; margin: 0; }
 .calendar .event-pair { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
 [data-inputs] small, [data-personal] small, [data-event-source] { color: var(--quiet); }
@@ -13,7 +13,12 @@
 .calendar [data-delete-event] { margin-right: auto; }
 .calendar [data-event-status]:empty { display: none; }
 .calendar [data-event-status]:not(:empty) { padding: .6rem; border-left: .3rem solid var(--accent); background: var(--tint); }
-.calendar [data-appointment][open] { display: flex; flex-direction: column; overflow: hidden; gap: .5rem; height: min(60rem, 96dvh); max-height: 96dvh; }
+.calendar [data-appointment]:not([hidden]) { display: flex; flex-direction: column; gap: .5rem; }
+[data-appointment] .page-heading { margin-bottom: 0; }
+.calendar :is([data-appointment], [data-personal]) .art-actions { border-top: 1px solid var(--line); padding-top: .45rem; align-items: center; }
+.calendar .art-actions :is([data-revert-event], [data-revert-calendar]) { background: transparent; font-size: 1.45rem; padding: 0; min-width: 3rem; min-height: 3rem; }
+.calendar [data-editor-tabs] [data-draft]::after { content: ' •'; }
+.calendar .art-actions :is([data-alter], [data-series]) { color: var(--on-accent); background: var(--accent); }
 [data-appointment] .editor-content { flex: 1; min-height: 0; overflow-y: auto; padding: .25rem; overscroll-behavior: contain; }
 .calendar [data-appointment] .art-actions { margin: 0; }
 [data-editor-tabs] { display: flex; gap: .25rem; padding: .2rem; border-radius: 2rem; background: var(--tint); }
@@ -21,8 +26,8 @@
 .calendar [data-editor-tabs] [aria-selected=true] { color: var(--on-accent); background: var(--accent); }
 .calendar [data-appointment] [data-event-status] { font-size: .9em; overflow: auto; max-height: 18dvh; margin: 0; }
 @media (max-height: 450px) {
-  .calendar [data-appointment][open] { padding: .5rem; gap: .2rem; }
-  .calendar [data-appointment] .art-heading { display: none; }
+  .calendar [data-appointment]:not([hidden]) { gap: .2rem; }
+  [data-appointment] .editor-content { min-height: 7rem; }
 }
 @media (max-width: 390px) {
   .calendar [data-appointment] .art-actions { gap: .25rem; }

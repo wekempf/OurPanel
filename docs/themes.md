@@ -72,13 +72,15 @@ The [calendar styles](../web/assets/calendar.css) adapt FullCalendar’s Monarch
 
 ### Household schedules and calendar icons
 
-Use `mise run demo` to review this feature. The [calendar editing gate](development.md#release-toggles) also enables event writes. Sign in and use **Customize day** or tap an empty space in Month and select **Day**. Switch between Event and Day without losing either draft. Save applies changes on both tabs. Day settings are shared even if an event is private. A day-only change does not require an event title. Choose a theme, an icon or both. For example, schedule Christmas for December 20–25 and independently choose a Birthday cake for December 23. Use separate rules for different repeats. Saved choices are visible to everyone on the household dashboard.
+Use `mise run demo` to review this feature. The [calendar editing gate](development.md#release-toggles) also enables event writes. Sign in and use **Customize day** or tap an empty space in Month and select **Day**. Switch between Event and Day without losing either draft. Save applies only to the active tab. Day settings are shared even if an event is private. A day-only change does not require an event title. Choose a theme, an icon or both. For example, schedule Christmas for December 20–25 and independently choose a Birthday cake for December 23. Use separate rules for different repeats. Saved choices are visible to everyone on the household dashboard.
 
 **Through** ends the first range (1–366 days inclusive); each repetition covers the same number of days. For three practices a week, start on Monday, leave Through on Monday, select Weekly and check Monday, Wednesday and Friday. End after a count or choose the last permitted start. Advanced date patterns allow one daily, weekly, monthly or yearly `RRULE` plus `RDATE` and `EXDATE` lines, e.g. `RRULE:FREQ=MONTHLY;BYDAY=-1FR`. Annual February 29 skips non-leap years. Date rules do not create events.
 
 One-time dates outrank repeats, then the most recently saved choice wins, independently for theme and icon. Event details allow a series choice and a separate occurrence override. Event suggestions fill unset choices, all-day first, then earliest start. Month shows at most one icon per date. **No icon** suppresses automatic selection. Artwork is never written to iCloud.
 
 ## Asset sources
+
+- [Built-in calendar artwork](../web/public/assets/calendar-icons.webp) renders 63 symbols from [Noto Color Emoji 2.047](https://github.com/googlefonts/noto-emoji) (Google Inc. and Arjen Nienhuis, [SIL OFL 1.1](https://openfontlicense.org/open-font-license-official-text/)). Only rendered images are bundled, not the font. The 8×8 sheet uses 96-pixel transparent tiles; each glyph is cropped to its visible bounds and centered within 88×88 pixels. Keep its rows in sync with `artwork` in `web/assets/decorations.ts`. Existing calendar IDs and theme-provided images are independent of the sheet.
 
 - [FullCalendar Standard](https://fullcalendar.io/license), its core and headless calendar, Preact, temporal-polyfill and temporal-utils use MIT licenses; temporal-spec uses Apache 2.0. The Vite build combines their package notices in `/assets/calendar-licenses.txt`.
 

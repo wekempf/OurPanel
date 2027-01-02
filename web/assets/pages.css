@@ -1,0 +1,115 @@
+/* In-document destinations keep the caller's scroll containers mounted. */
+html:has([data-subpage]:not([hidden])) { overflow: hidden; }
+/* Sticky navigation can otherwise paint above a page inside a view-transition
+   stacking context. Keep its layout space so returning doesn't reflow the caller. */
+body:has([data-subpage]:not([hidden])) > :is(header, nav)[inert] { visibility: hidden; }
+[data-subpage] {
+  --reading-width: 42rem;
+  --edge: clamp(.85rem, 3vmin, 2rem);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  margin: 0;
+  height: 100dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--paper);
+  color: var(--ink);
+  padding-block: max(var(--edge), env(safe-area-inset-top)) max(var(--edge), env(safe-area-inset-bottom));
+  padding-inline: max(var(--edge), (100% - var(--reading-width)) / 2, env(safe-area-inset-left), env(safe-area-inset-right));
+  font-size: clamp(1rem, 2vmin, 1.25rem);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  scroll-padding-block: 5rem 2rem;
+}
+[data-subpage]:focus { outline: none; }
+[data-subpage][inert] { visibility: hidden; }
+[data-subpage] > .page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1rem;
+  padding-block: .25rem .65rem;
+  text-align: start;
+}
+.page-heading h2 { font-size: clamp(1.2rem, 4vmin, 1.65rem); margin: 0; }
+.page-heading > [data-page-back], #account-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 48px;
+  padding: .5rem 1rem;
+  flex: none;
+  background: var(--tint, var(--soft));
+  color: var(--accent);
+  font-size: 1rem;
+  font-weight: 650;
+  border-radius: 2rem;
+  text-decoration: none;
+}
+[data-subpage] p { margin-block: .85em; }
+
+html:has(.confirmation[open]) { overflow: hidden; }
+.confirmation {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(28rem, 94vw);
+  max-width: none;
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1.5rem;
+  border: none;
+  border-radius: 1.5rem;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 1rem 4rem #081b1740;
+  font: inherit;
+  font-size: clamp(1rem, 2vmin, 1.2rem);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.confirmation::backdrop { background: #06181099; }
+.confirmation h2 { margin: 0; font-size: 1.35em; line-height: 1.2; }
+.confirmation p { margin: .7em 0 0; }
+#confirmation-item { font-weight: 650; }
+#confirmation-item:empty { display: none; }
+#confirmation-item img { display: block; max-width: 100%; max-height: min(9rem, 22dvh); border-radius: .75rem; }
+.confirmation > div { display: grid; gap: .75rem; margin-top: 1.4rem; }
+.confirmation button {
+  border: none;
+  border-radius: 1rem;
+  min-height: 3.25rem;
+  padding: .65rem 1rem;
+  background: var(--tint, var(--soft));
+  color: var(--ink);
+  font: inherit;
+  font-weight: 650;
+}
+.confirmation [data-destructive] { background: #b52c29; color: white; }
+.confirmation button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+@media (width <= 40rem), (height <= 30rem) {
+  .confirmation {
+    inset: auto 0 0;
+    margin: 0;
+    width: 100%;
+    max-height: calc(100dvh - max(1rem, env(safe-area-inset-top)));
+    border-radius: 1.5rem 1.5rem 0 0;
+    padding: 1.25rem max(1.25rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1.25rem, env(safe-area-inset-left));
+  }
+}
+@media (height <= 30rem) and (width >= 32rem) {
+  .confirmation > div { grid-template-columns: 1fr 1fr; margin-top: .9rem; }
+}
+@media (height < 29rem) {
+  [data-subpage] { --edge: .5rem; }
+  [data-subpage] > .page-heading { margin-bottom: .3rem; padding-block: 0 .2rem; }
+}

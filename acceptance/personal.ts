@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
 
 export async function linkPersonal(page: Page) {
-  page.once('dialog', dialog => dialog.accept())
+  await page.locator('#link-owner input').check()
   await page.click('#link-family')
   await page.locator('#calendar-state').filter({ hasText: 'Linked.' }).waitFor()
   await Promise.all([page.waitForNavigation(), page.click('#exit')])

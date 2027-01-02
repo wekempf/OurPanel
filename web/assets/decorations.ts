@@ -1,3 +1,4 @@
+import { closePages } from './pages.ts'
 import { icons, refreshSchedule, themeChoices } from './themes.ts'
 import { decodeRepeat, encodeRepeat, weekday, weekdays } from './repeats.ts'
 import { loadToken, sameSiteRequest } from './session.ts'
@@ -9,6 +10,18 @@ type Rule = { target: Dates | EventTarget; art: Art }
 type Book = { revision: number; entries: [number, Rule][] }
 export type Source = { series: string; occurrence?: string; title: string; artwork?: Art }
 type Days = Record<string, Art>
+
+// Rows of calendar-icons.webp. Match by symbol, not server catalog order.
+const artwork = [
+  '📣 ⚽ 🎒 🩺 🦷 👓 💊 🏥',
+  '💉 ✂️ 💆 🏀 ⚾ 🏈 🏐 🎾',
+  '⛳ 🏊 🩰 🤸 🏃 🚲 🏋️ ⛺',
+  '🏖️ 🚗 🚆 🏨 🚌 📚 📝 🎓',
+  '💼 🤝 💰 🧾 🛒 📦 🔧 🧹',
+  '🌱 ♻️ 🍽️ ☕ 🍕 🧺 🎬 🎭',
+  '🎤 🎹 🎨 🎲 💍 👶 🎁 ✈️',
+  '🐾 💞 🎂 🎉 🎵 🏠 ⭐',
+].flatMap(row => row.split(' '))
 
 function iconNode(id?: string | null) {
   const icon = id && icons().get(id)
@@ -24,7 +37,15 @@ function iconNode(id?: string | null) {
     image.src = icon.image
     image.onerror = () => { node.textContent = '★' }
     node.append(image)
-  } else node.textContent = icon.symbol!
+  } else if (icon.symbol) {
+    const tile = artwork.indexOf(icon.symbol)
+    if (tile < 0) node.textContent = icon.symbol
+    else {
+      node.style.backgroundImage = 'url(/assets/calendar-icons.webp)'
+      node.style.backgroundSize = '800% 800%'
+      node.style.backgroundPosition = `${tile % 8 * 100 / 7}% ${Math.floor(tile / 8) * 100 / 7}%`
+    }
+  }
   return node
 }
 
@@ -55,7 +76,7 @@ export function mountDecorations(root: HTMLElement, signal: AbortSignal) {
   const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement
   const select = (name: string) => form.elements.namedItem(name) as HTMLSelectElement
   const remove = editor.querySelector<HTMLButtonElement>('[data-art-remove]')!
-  const popup = root.querySelector<HTMLDialogElement>('[data-appointment]')!
+  const entry = root.querySelector<HTMLElement>('[data-appointment]')!
   const fields = editor.querySelector<HTMLFieldSetElement>('[data-art-fields]')!
   const status = get('[data-art-status]')
   const scope = select('scope')
@@ -65,7 +86,7 @@ export function mountDecorations(root: HTMLElement, signal: AbortSignal) {
   const frequency = select('frequency')
   const theme = select('theme')
   const eventEdit = root.querySelector<HTMLButtonElement>('[data-event-edit]')!
-  const details = root.querySelector<HTMLDialogElement>('[data-details]')!
+
   const grid = root.querySelector<HTMLElement>('[data-grid]')!
   let days: Days = {}
   let book: Book
@@ -90,7 +111,11 @@ export function mountDecorations(root: HTMLElement, signal: AbortSignal) {
     }
   }
   document.addEventListener('ourpanel:catalog', draw, { signal })
-  form.oninput = e => { if (e.target !== saved && e.target !== scope) dirty = true }
+  form.oninput = e => {
+    if (e.target === saved || e.target === scope) return
+    dirty = true
+    saved.disabled = scope.disabled = true
+  }
 
   const weekdaysInputs = weekdays.map((value, index) => {
     const label = document.createElement('label')
@@ -144,6 +169,7 @@ export function mountDecorations(root: HTMLElement, signal: AbortSignal) {
   }
   function choose() {
     dirty = deleting = false
+    saved.disabled = scope.disabled = false
     remove.textContent = 'Remove customization'
     fields.disabled = false
     status.textContent = ''
@@ -209,7 +235,7 @@ export function mountDecorations(root: HTMLElement, signal: AbortSignal) {
   }
 
   async function submit() {
-    if (!ready || !dirty) return
+    if (!ready || (!dirty && !deleting)) return
     const art = { theme: theme.value || null, icon: field('icon').value || null }
     if (!deleting && !art.theme && !art.icon) {
       throw new Error('Choose a theme or icon, or remove the existing rule to return to automatic.')
@@ -220,23 +246,24 @@ export function mountDecorations(root: HTMLElement, signal: AbortSignal) {
     const selected = source ? target() : { kind: 'date', first: first.value, through: through.value, repeat: repeat() }
     const body = JSON.stringify({ revision: book.revision, id, rule: deleting ? null : { target: selected, art } })
     const csrf = await loadToken()
-    if (!popup.open || signal.aborted) throw new Error('Editor closed.')
+    if (entry.hidden || signal.aborted) throw new Error('Editor closed.')
     const response = await fetch('/calendar/rules', { method: 'POST', body, ...sameSiteRequest,
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, signal: AbortSignal.timeout(12000) })
     if (!response.ok) throw new Error([409,422].includes(response.status) ? await response.text() : 'Couldn’t save. Check your sign-in and try again.')
-    dirty = false
+    dirty = deleting = false
     void refreshSchedule()
   }
-  form.onsubmit = event => { event.preventDefault(); popup.querySelector<HTMLButtonElement>('[data-commit-event]')!.click() }
+  form.onsubmit = event => { event.preventDefault(); entry.querySelector<HTMLButtonElement>('[data-commit-event]')!.click() }
   remove.onclick = () => {
-    deleting = !deleting; dirty = deleting; fields.disabled = deleting
+    deleting = !deleting; fields.disabled = deleting
     remove.textContent = deleting ? 'Undo removal' : 'Remove customization'
     status.textContent = deleting ? 'Save to remove this customization for everyone.' : ''
   }
 
   return {
     open, clear, submit, form,
-    get dirty() { return dirty },
+    get dirty() { return dirty || deleting },
+    get deleting() { return deleting },
     get ready() { return ready },
     update(next: Days) { days = next; draw() },
     draw,
@@ -247,6 +274,6 @@ export function mountDecorations(root: HTMLElement, signal: AbortSignal) {
       eventEdit.hidden = !event.series
       eventEdit.onclick = () => root.dispatchEvent(new CustomEvent('customize-event', { detail: event }))
     },
-    reset() { popup.close(); details.close(); days = {}; draw() },
+    reset() { closePages(root); days = {}; draw() },
   }
 }

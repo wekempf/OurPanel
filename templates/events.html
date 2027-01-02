@@ -1,5 +1,5 @@
-<dialog data-appointment aria-labelledby="appointment-title">
-  <div class="art-heading"><h2 id="appointment-title">Add event</h2><button type="button" data-dismiss aria-label="Close event editor">×</button></div>
+<section hidden tabindex="-1" data-subpage="Calendar entry" data-appointment aria-labelledby="appointment-title">
+  <div class="page-heading"><h2 id="appointment-title">Add event</h2>{% include "back.html" %}</div>
   <div role="tablist" aria-label="Calendar editor" data-editor-tabs>
     <button type="button" role="tab" id="event-tab" aria-controls="event-panel">Event</button>
     <button type="button" role="tab" id="day-tab" aria-controls="day-panel">Day</button>
@@ -28,15 +28,23 @@
   {% include "decorations.html" %}
   </div>
   <p role="status" data-event-status></p>
-  <div class="art-actions"><button type="button" data-delete-event>Delete</button><button type="button" data-cancel-event>Cancel</button><button type="button" data-commit-event class="art-save">Save</button></div>
-</dialog>
-<dialog data-personal aria-labelledby="personal-title">
-  <div class="art-heading"><h2 id="personal-title">My calendars</h2><button type="button" data-close-owner aria-label="Close calendars">×</button></div>
+  <div class="art-actions">
+    <button type="button" data-delete-event>Delete</button>
+    <button type="button" data-revert-event aria-label="Revert event changes" title="Revert event changes">↶</button>
+    <button type="button" data-commit-event class="art-save">Save event</button>
+  </div>
+</section>
+<section hidden tabindex="-1" data-subpage="My calendars" data-personal aria-labelledby="personal-title">
+  <div class="page-heading"><h2 id="personal-title">My calendars</h2>{% include "back.html" %}</div>
   <form data-art-form autocomplete="off">
     <label>Personal calendar<select name="owned"></select></label>
     <label>Name<input name="calendarName" required maxlength="64"></label>
     <label class="check-line"><input type="checkbox" name="shared">Share with household</label>
     <small>Shared events, including notes and locations, are visible to everyone on the dashboard. Only you can edit them.</small>
-    <p role="status"></p><div class="art-actions"><button type="submit">Save calendar</button></div>
+    <label class="check-line" hidden><input type="checkbox" name="publish">Allow signed-out guests to see all events, locations and notes</label>
+    <p role="status"></p><div class="art-actions">
+      <button type="button" data-revert-calendar title="Revert calendar changes" aria-label="Revert calendar changes">↶</button>
+      <button type="submit">Save calendar</button>
+    </div>
   </form>
-</dialog>
+</section>

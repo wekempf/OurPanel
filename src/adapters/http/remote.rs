@@ -12,6 +12,29 @@ use axum::{
 };
 use std::sync::Arc;
 
+// Enrollment isn't mounted remotely. Give QR scanners a readable error instead
+// of an empty download. No scripts, redirects, session or enrollment handlers.
+pub(super) async fn missing(request: Request) -> Response {
+    if request.method() != axum::http::Method::GET || request.uri().path() != "/enroll" {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    (
+        StatusCode::NOT_FOUND,
+        [
+            (axum::http::header::CACHE_CONTROL, "no-store"),
+            (axum::http::header::REFERRER_POLICY, "no-referrer"),
+            (axum::http::header::CONTENT_SECURITY_POLICY, "default-src 'none'; frame-ancestors 'none'"),
+        ],
+        axum::response::Html(
+            "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'>\
+             <title>Home connection required</title><h1>Home connection required</h1>\
+             <p>This browser reached the public site. Connect to home Wi-Fi and scan the original QR code again or reopen the private link.</p>\
+             <p>Already on home Wi-Fi? Ask your administrator to check local DNS.</p>",
+        ),
+    )
+        .into_response()
+}
+
 pub(super) async fn gate(
     Extension(state): Extension<Arc<State>>,
     Extension(channel): Extension<Channel>,

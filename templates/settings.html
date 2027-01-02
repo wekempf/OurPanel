@@ -1,9 +1,11 @@
 <section class="appearance" aria-labelledby="appearance-title" hidden>
+  {% if page == Page::Settings %}
   <a data-back href="/" {% if !installed %}hx-boost="true" hx-target="#content" hx-select="#page"
      hx-swap="innerHTML transition:true show:none" hx-sync="#content:replace"{% endif %}>← Back</a>
+  {% endif %}
   {% if installed %}<a data-household href="/account#panels" hidden>Administration · Household panels</a>{% endif %}
   <h2 id="appearance-title">Appearance</h2>
-  {% if !photos.is_empty() %}<button data-manage-photos aria-haspopup="dialog">Sleep &amp; photos</button>{% endif %}
+  {% if !photos.is_empty() %}<button data-manage-photos>Sleep &amp; photos</button>{% endif %}
   <div class="mode-row">
     <h3>Display mode</h3>
     <div role="group" aria-label="Display mode" class="modes">
@@ -17,7 +19,6 @@
   <form class="temporary-theme">
     <label>Temporary theme<select data-temporary required></select></label>
     <label>Through<input data-through type="date" required></label>
-    <button type="submit">Apply temporarily</button>
     <button type="button" data-resume hidden>End override</button>
   </form>
   <h3>Default theme</h3>

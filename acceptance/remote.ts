@@ -23,18 +23,27 @@ export async function remoteCheck(panel: Page, session: CDPSession, authenticato
     const { credentials } = await session.send('WebAuthn.getCredentials', { authenticatorId })
     await client.send('WebAuthn.addCredential', { authenticatorId: reader.authenticatorId, credential: credentials[0]! })
     const status = (path: string) => phone.evaluate(async path => (await fetch(path, { redirect: 'manual' })).status, path)
+    // Recovery must work even if the account module never runs.
+    await phone.route('**/assets/account.js', route => route.abort(), { times: 1 })
     await phone.goto(origin)
     assert.equal(phone.url(), `${origin}/account`)
+    await phone.getByRole('link', { name: 'Reload account' }).tap()
     await phone.locator('#passkey').waitFor()
+    assert(await phone.locator('#account-retry').isHidden())
     for (const path of ['/album', '/tasks/data', '/calendar/events', '/calendar/window', '/weather', '/themes']) {
       assert.equal(await status(path), 401, path)
     }
     await phone.click('#passkey')
     await phone.locator('#logout').waitFor()
     assert(!await phone.isVisible('#admin'))
-    for (const path of ['/setup', '/panel', '/whiteboard', '/account/administration', '/enroll']) {
+    await phone.locator('#remote-admin').waitFor()
+    for (const path of ['/setup', '/panel', '/whiteboard', '/account/administration']) {
       assert.equal(await status(path), 404, path)
     }
+    const blocked = await phone.goto(`${origin}/enroll`)
+    assert.equal(blocked?.status(), 404)
+    await phone.getByRole('heading', { name: 'Home connection required' }).waitFor()
+    assert.equal(await phone.locator('script, form').count(), 0)
     await phone.goto(`${origin}/settings`)
     await phone.click('[data-manage-photos]')
     await phone.locator('[data-upload]').waitFor()
@@ -60,6 +69,11 @@ export async function remoteCheck(panel: Page, session: CDPSession, authenticato
     await phone.getByText('Deleted (1)').waitFor()
     assert.equal(await ids(), 1)
     await phone.click('[data-removed]')
+    await cards.first().getByText('Delete permanently').click()
+    const purge = phone.getByRole('dialog', { name: 'Delete photo permanently?' })
+    await purge.getByRole('img', { name: 'Household photo' }).waitFor()
+    await phone.touchscreen.tap(30, 60)
+    await purge.waitFor({ state: 'hidden' })
     await cards.first().getByText('Restore').click()
     await phone.getByText('Collection updated.').waitFor()
     assert.equal(await ids(), 2)

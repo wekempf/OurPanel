@@ -1,3 +1,4 @@
+import { cancelConfirmation, confirmLoss } from './pages.ts'
 import { loadToken, sameSiteRequest } from './session.ts'
 
 type Cadence = 'once' | 'daily' | 'weekly' | 'monthly'
@@ -20,7 +21,7 @@ export function mountTasks(root: HTMLElement, zone: string, today: string, signa
   const message = root.querySelector<HTMLElement>('[data-task-message]')!
   const retry = root.querySelector<HTMLButtonElement>('[data-task-retry]')!
   const add = root.querySelector<HTMLButtonElement>('[data-task-new]')!
-  const editor = root.querySelector<HTMLDialogElement>('dialog')!
+  const editor = root.querySelector<HTMLElement>('[data-task-editor]')!
   const form = editor.querySelector('form')!
   const field = (name: string) => form.elements.namedItem(name) as HTMLInputElement
   const repeat = editor.querySelector('select')!
@@ -41,9 +42,22 @@ export function mountTasks(root: HTMLElement, zone: string, today: string, signa
     field('due').required = repeat.value !== 'once'
     editor.querySelector('small')!.hidden = !field('due').required
   }
-  function edit(item?: Task) {
+  let dirty = false
+  let previousScroll = 0
+  const revert = editor.querySelector<HTMLButtonElement>('[data-task-revert]')!
+  function controls() {
+    for (const control of root.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>('button, input, select')) {
+      control.disabled = saving || (!editor.hidden && !editor.contains(control) && control !== retry)
+    }
+  }
+  function edit(item?: Task, row?: HTMLElement) {
+    if (!editor.hidden || saving || !board?.edit) return
+    previousScroll = rows.scrollTop
+    if (retry.hidden) notify('')
     editing = item
-    editor.querySelector('h2')!.textContent = item ? 'Edit task' : 'Add task'
+    editor.querySelector('h2')!.textContent = item ? 'Edit task' : 'New task'
+    revert.title = item ? 'Revert task changes' : 'Discard new task'
+    revert.setAttribute('aria-label', revert.title)
     problem.textContent = ''
     field('title').value = item?.title ?? ''
     field('assignee').value = item ? item.assignee ?? '' : person.value
@@ -51,7 +65,33 @@ export function mountTasks(root: HTMLElement, zone: string, today: string, signa
     repeat.value = item?.repeat ?? 'once'
     remove.hidden = !item
     schedule()
-    editor.showModal()
+    if (row) row.replaceWith(editor)
+    else rows.prepend(editor)
+    editor.hidden = false
+    controls()
+    editor.scrollIntoView({ block: 'start' })
+    field('title').focus({ preventScroll: true })
+  }
+  window.addEventListener('resize', () => {
+    const focused = document.activeElement
+    if (!editor.hidden && focused instanceof HTMLElement && editor.contains(focused)) {
+      focused.scrollIntoView({ block: 'nearest' })
+    }
+  }, { signal })
+  function endEdit() {
+    cancelConfirmation(editor)
+    const revision = editing?.revision
+    editing = undefined
+    dirty = false
+    editor.hidden = true
+    root.append(editor)
+    form.reset()
+    problem.textContent = ''
+    render()
+    controls()
+    rows.scrollTop = previousScroll
+    const target = revision ? [...rows.querySelectorAll<HTMLButtonElement>('.task-edit')].find(button => button.value === revision) ?? rows : add
+    target.focus({ preventScroll: true })
   }
   function displayDate(iso: string) {
     if (iso === today) return 'Today'
@@ -91,13 +131,23 @@ export function mountTasks(root: HTMLElement, zone: string, today: string, signa
     if (board?.edit && (!completed || item.undo)) {
       const button = element('button', completed ? 'Undo' : 'Edit')
       button.setAttribute('aria-label', `${button.textContent} ${item.title}`)
-      button.onclick = () => completed ? void change({ action: 'undo', revision: item.revision }, 'Returned to Open.') : edit(item)
+      if (!completed) { button.className = 'task-edit'; button.value = item.revision }
+      button.onclick = () => completed ? void change({ action: 'undo', revision: item.revision }, 'Returned to Open.') : edit(item, row)
       row.append(button)
     }
     return row
   }
   function render() {
     if (!board) return
+    // Polls can update the snapshot, but must not detach an active form or
+    // silently substitute a newer revision for the one being edited.
+    if (!editor.hidden) {
+      if (!board.edit) endEdit()
+      else if (editing && !board.open.some(task => task.revision === editing?.revision)) {
+        problem.textContent = 'This task changed elsewhere. Revert to see the current list.'
+      }
+      return
+    }
     const selected = person.value
     const match = (task: Task) => !selected || task.assignee === selected
     const open = board.open.filter(match)
@@ -127,8 +177,8 @@ export function mountTasks(root: HTMLElement, zone: string, today: string, signa
     }
     rows.replaceChildren(fragment)
   }
-  async function reload(manual = false) {
-    if (saving || reading || document.hidden) return
+  async function reload(manual = false, afterWrite = false) {
+    if ((saving && !afterWrite) || reading || document.hidden) return
     const request = new AbortController()
     reading = request
     try {
@@ -160,7 +210,7 @@ export function mountTasks(root: HTMLElement, zone: string, today: string, signa
     reading = undefined
     problem.textContent = ''
     notify('Saving…')
-    for (const control of root.querySelectorAll<HTMLButtonElement>('button, input, select')) control.disabled = true
+    controls()
     let failure = ''
     try {
       const csrf = await loadToken()
@@ -169,25 +219,21 @@ export function mountTasks(root: HTMLElement, zone: string, today: string, signa
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(body),
       })
       if (result.ok) {
-        if (editor.open) {
-          editor.close()
-          list = 'open'
-          person.value = ''
-          render()
-        }
         notify(success)
+        await reload(false, true)
+        if (!editor.hidden) endEdit()
       } else if (result.status === 409 || result.status === 422) failure = await result.text()
       else if ([401, 403].includes(result.status)) failure = 'Check your sign-in or panel access, then try again.'
       else failure = 'Couldn’t save. Check the list before retrying.'
     } catch { failure = 'Couldn’t confirm the change. Check the list before retrying.' }
     finally {
       saving = false
-      for (const control of root.querySelectorAll<HTMLButtonElement>('button, input, select')) control.disabled = false
+      controls()
     }
-    await reload()
     if (failure) {
+      await reload()
       notify(failure, true)
-      if (editor.open) problem.textContent = failure
+      if (!editor.hidden) problem.textContent = failure
     }
   }
   for (const tab of tabs) tab.onclick = () => { list = tab.dataset.list!; rows.scrollTop = 0; render() }
@@ -195,10 +241,18 @@ export function mountTasks(root: HTMLElement, zone: string, today: string, signa
   retry.onclick = () => void reload(true)
   add.onclick = () => edit()
   repeat.onchange = schedule
-  editor.oncancel = e => { if (saving) e.preventDefault() }
-  editor.querySelector<HTMLButtonElement>('[data-task-cancel]')!.onclick = () => editor.close()
-  remove.onclick = () => {
-    if (editing && confirm('Delete this open task and stop any repeats?')) void change({ action: 'delete', revision: editing.revision }, 'Task deleted.')
+  form.oninput = () => { dirty = true }
+  revert.onclick = () => { if (!saving) endEdit() }
+  window.addEventListener('beforeunload', event => {
+    if (dirty || saving) event.preventDefault()
+  }, { signal })
+  remove.onclick = async () => {
+    const task = editing
+    if (!task || saving) return
+    const effect = task.repeat === 'once' ? 'This cannot be undone.' : 'This also stops future repeats. This cannot be undone.'
+    if (await confirmLoss(editor, 'Delete task', effect, task.title)) {
+      await change({ action: 'delete', revision: task.revision }, 'Task deleted.')
+    }
   }
   form.onsubmit = event => {
     event.preventDefault()
